@@ -16,12 +16,16 @@ export interface GearItem {
   name?: string;
   /** Villager it belongs to (lost or stolen items). */
   owner?: number;
+  /** Books: hours read so far. */
+  read?: number;
 }
 
 export interface StyleState {
   level: number;
   xp: number;
   aptitude: Aptitude;
+  /** Extra levels past your natural ceiling (a master's special teaching). */
+  bonusCap?: number;
 }
 
 export interface Foe {
@@ -39,6 +43,8 @@ export interface Foe {
   out: null | "dead" | "ko" | "fled" | "surrendered";
   /** Chokehold progress. */
   choke: number;
+  /** Moves they use that you can learn by watching (insight). */
+  moves?: MoveId[];
   /** Stats of a particular person (spars, bullies), overriding the creature's. */
   att?: number;
   def?: number;
@@ -76,6 +82,8 @@ export interface FightState {
   village?: "guard" | "raid";
   /** Arrows, stones, knives and shot used (some can be picked up afterwards). */
   ammoUsed?: Partial<Record<AmmoId, number>>;
+  /** Moves you saw them use (insight checks afterwards). */
+  seen?: MoveId[];
 }
 
 export interface EncounterState {

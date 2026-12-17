@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.5.2 — 2026-12-17 — Milestone 6, part 2: Books, mentors, insight, school
+- **Books:** 19 books. Skill books (a primer, an almanac, herbs, knots and stars, ledgers, surgery,
+  tales of the Grand Line…) teach up to their level; two rare ones teach past your natural limit.
+  Move books teach Body Blow, Low Sweep, Stun Stone, Pinning Arrow, Flurry Cut, Double Nock and
+  Fan of Knives. You need the Literacy for each book and the style level for the move. Read an hour
+  at a time from the Here tab (not after 22:00). Sold in shops; rare ones come with traders to the
+  auction.
+- **Mentors:** anyone who's much better than you at their trade skill or their fighting style can
+  teach you (Ask for a lesson…). Friends teach free; acquaintances want paying; proud,
+  traditional and lone types only teach friends; people far stronger ignore you until you're
+  friends. Two hours, one lesson a day each. Strict teachers push harder (and hit harder). Fighters
+  teach their moves over 3–5 lessons. Masters (Expert and up) teach past your natural limit.
+- **The retired legend** (village feature): an old fighter at level 40–55 in one style. Once you're
+  close friends, ten lessons raise your limit in that style by 10.
+- **Friendly spars:** ask fighters (guards, marines, hunters, dockhands…) to spar. Nobody gets hurt
+  badly; you get style XP and they like you a little more.
+- **Insight:** people fight with real moves now (bandits, smugglers, thieves, sparring partners).
+  Watch a move a few times and you may work it out yourself, if your style level allows its tier.
+- **School:** classmates. You sit next to other kids and get to know them.
+- Debug: five books and Literacy 40. Saves load (the legend moves in if your village has one).
+
 ## v0.5.1 — 2026-12-17 — Milestone 6, part 1: Sniper, weapon skill, loadouts
 - **Sniper style:** slingshots, slings, short and hunting bows, throwing knives and (on the black
   market) a flintlock pistol. Aimed Shot, Snap Shot, Leg Shot, Steady Breath to start; Stun Stone,

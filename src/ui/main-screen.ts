@@ -125,19 +125,20 @@ function wireOverlay(): void {
       talk.transcript.push(...out.lines);
       talk.sub = null;
     }
-    if (app.state?.player?.dead) { talk = null; return; }
+    if (app.state?.player?.dead || app.state?.player?.fight) { talk = null; render(); return; }
     render();
     const tr = maybeById("transcript");
     if (tr) tr.scrollTop = tr.scrollHeight;
   };
   onClickAll(o, "[data-say]", (el) => {
     const kind = el.dataset.say as TalkKind;
-    if (kind === "gift" || kind === "other") { talk!.sub = kind; refreshOverlay(); return; }
+    if (kind === "gift" || kind === "other" || kind === "lesson") { talk!.sub = kind; refreshOverlay(); return; }
     say(kind);
   });
   onClickAll(o, "[data-sub]", () => { talk!.sub = null; refreshOverlay(); });
   onClickAll(o, "[data-gift]", (el) => say("gift", el.dataset.gift as GoodId | "coin"));
   onClickAll(o, "[data-ask]", (el) => say("other", Number(el.dataset.ask)));
+  onClickAll(o, "[data-lesson]", (el) => say("lesson", Number(el.dataset.lesson)));
 }
 
 function wireTab(): void {
@@ -331,6 +332,7 @@ function debugPanel(): string {
       <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
       <button id="dbg-xp">+500 style XP each</button>
       <button id="dbg-bow">Hunting bow, 40 arrows, 40 stones</button>
+      <button id="dbg-books">Five books, Literacy 40</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
       <button id="dbg-event">Next story event</button>
@@ -398,6 +400,10 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-books").onclick = () => app.change(() => {
+      for (const b of ["primer", "herbBook", "streetFighter", "footworkBook", "flurryBook"] as const) addGear(p.combat, b, 1);
+      p.skills.literacy.level = Math.max(p.skills.literacy.level, 40);
+    });
     byId("dbg-bow").onclick = () => app.change(() => {
       const b = addGear(p.combat, "huntingBow", 1);
       equip(p, b.uid, "weapon");

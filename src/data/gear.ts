@@ -1,9 +1,22 @@
 // Weapons, armour and outdoor kit (design 09). Each item you own is an instance with its own
 // quality and condition; these are the types.
 import type { LocationId } from "./locations";
-import type { StyleId } from "./moves";
+import type { MoveId, StyleId } from "./moves";
+import type { SkillId } from "./skills";
 
-export type GearSlot = "weapon" | "armour" | "kit" | "valuable";
+export type GearSlot = "weapon" | "armour" | "kit" | "valuable" | "book";
+
+/** Books (design 04 §5, 05 §3): read over many hours; need Literacy. Never called "manuals". */
+export interface BookInfo {
+  kind: "skill" | "move";
+  skills?: SkillId[];
+  /** Skill books teach up to this level (rare ones past your natural ceiling). */
+  upTo?: number;
+  breaksCeiling?: boolean;
+  move?: MoveId;
+  literacy: number;
+  hours: number;
+}
 
 /** Rarity for items (design 01 §3). Quality is separate. */
 export const RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical"] as const;
@@ -50,6 +63,7 @@ export interface GearDef {
   sold: LocationId[];
   description: string;
   rarity?: Rarity;
+  book?: BookInfo;
 }
 
 export const GEAR = {
@@ -86,6 +100,26 @@ export const GEAR = {
   carvedIdol: { name: "Carved idol", slot: "valuable", weight: 1, price: 300, sold: [], rarity: "Epic", description: "Black wood, from no island anyone here knows." },
   fineCutlass: { name: "Officer's cutlass", slot: "weapon", style: "swordsman", prof: "sabre", damage: 2.6, acc: 4, parry: 10, str: 16, weight: 1.5, price: 420, sold: [], rarity: "Rare", description: "Balanced like a feather. Someone important lost this." },
   huntersKnife: { name: "Hunter's knife", slot: "weapon", style: "swordsman", prof: "knife", damage: 1.55, acc: 8, parry: 3, weight: 0.3, price: 90, sold: [], rarity: "Uncommon", description: "Razor-sharp and worn smooth by one hand for years." },
+  // ---------- Books ----------
+  primer: { name: "A Primer of Letters", slot: "book", weight: 0.3, price: 15, sold: ["generalStore", "school", "shrine"], book: { kind: "skill", skills: ["literacy"], upTo: 25, literacy: 3, hours: 15 }, description: "Big letters, little words. Everyone starts somewhere." },
+  almanac: { name: "The Fisher's Almanac", slot: "book", weight: 0.4, price: 35, sold: ["generalStore"], book: { kind: "skill", skills: ["fishing", "weatherSense"], upTo: 35, literacy: 15, hours: 20 }, description: "Tides, moons, which fish bite when. Every fisher's grandfather swore by it." },
+  tracksBook: { name: "Tracks in the Mud", slot: "book", weight: 0.3, price: 45, sold: ["generalStore", "woodcutters"], book: { kind: "skill", skills: ["hunting", "tracking"], upTo: 35, literacy: 15, hours: 20 }, description: "Drawings of prints, droppings and broken twigs. Smells of the forest." },
+  herbBook: { name: "Herbs of the Blues", slot: "book", weight: 0.4, price: 60, sold: ["herbalist", "generalStore"], book: { kind: "skill", skills: ["herbalism", "foraging"], upTo: 40, literacy: 20, hours: 25 }, description: "Pressed leaves between the pages. Which ones heal, which ones kill." },
+  starsBook: { name: "Knots and Stars", slot: "book", weight: 0.4, price: 55, sold: ["generalStore"], book: { kind: "skill", skills: ["navigation", "sailing"], upTo: 35, literacy: 20, hours: 25 }, description: "A sailor's book: forty knots and the stars of four seas." },
+  smithBook: { name: "The Smith's Fire", slot: "book", weight: 0.5, price: 60, sold: ["smithy"], book: { kind: "skill", skills: ["blacksmithing"], upTo: 35, literacy: 20, hours: 25 }, description: "Colours of hot iron, how to quench, how not to lose a finger." },
+  ledgerBook: { name: "Ledger and Coin", slot: "book", weight: 0.4, price: 70, sold: ["generalStore", "school"], book: { kind: "skill", skills: ["commerce", "numeracy"], upTo: 40, literacy: 25, hours: 25 }, description: "Bookkeeping, interest, and why the merchant always wins." },
+  tongueBook: { name: "The Honest Merchant's Lies", slot: "book", weight: 0.3, price: 50, sold: ["generalStore"], book: { kind: "skill", skills: ["haggling", "persuasion", "deception"], upTo: 35, literacy: 20, hours: 20 }, description: "How to talk a price down, and people round." },
+  surgeonBook: { name: "The Ship's Surgeon", slot: "book", weight: 0.6, price: 80, sold: ["clinic"], book: { kind: "skill", skills: ["firstAid", "medicine"], upTo: 40, literacy: 25, hours: 30 }, description: "Stitches, splints, fevers, and the saw. Not for the squeamish." },
+  talesBook: { name: "Tales of the Grand Line", slot: "book", weight: 0.5, price: 90, sold: ["shrine", "generalStore"], rarity: "Uncommon", book: { kind: "skill", skills: ["history", "geography"], upTo: 45, literacy: 30, hours: 30 }, description: "Islands in the sky, giants, a sea that eats ships. Half of it must be lies." },
+  navigatorLog: { name: "An Old Navigator's Logbook", slot: "book", weight: 0.5, price: 420, sold: [], rarity: "Rare", book: { kind: "skill", skills: ["navigation", "weatherSense"], upTo: 70, breaksCeiling: true, literacy: 40, hours: 60 }, description: "Thirty years of someone's voyages, in tiny handwriting. Teaches past what you thought you could learn." },
+  fieldSurgery: { name: "Field Surgery", slot: "book", weight: 0.6, price: 380, sold: [], rarity: "Rare", book: { kind: "skill", skills: ["medicine", "firstAid"], upTo: 65, breaksCeiling: true, literacy: 40, hours: 60 }, description: "A Marine doctor's notes from a war. Teaches past what you thought you could learn." },
+  streetFighter: { name: "Notes of a Street Fighter", slot: "book", weight: 0.3, price: 120, sold: ["dojo", "blackMarket"], rarity: "Uncommon", book: { kind: "move", move: "bodyBlow", literacy: 15, hours: 25 }, description: "Scrawled by someone who won a lot of fights in a lot of alleys. Teaches Body Blow." },
+  footworkBook: { name: "The Swordsman's Footwork", slot: "book", weight: 0.4, price: 150, sold: ["dojo", "smithy"], rarity: "Uncommon", book: { kind: "move", move: "lowSweep", literacy: 20, hours: 30 }, description: "Diagrams of feet. More about where you stand than how you cut. Teaches Low Sweep." },
+  slingBook: { name: "Stones and Slings", slot: "book", weight: 0.2, price: 60, sold: ["generalStore"], book: { kind: "move", move: "stunStone", literacy: 15, hours: 20 }, description: "A shepherd's little book. Teaches Stun Stone." },
+  bowBook: { name: "Bow and Quarry", slot: "book", weight: 0.4, price: 160, sold: ["woodcutters"], rarity: "Uncommon", book: { kind: "move", move: "pinningArrow", literacy: 20, hours: 30 }, description: "A hunter's book of shots. Teaches Pinning Arrow." },
+  flurryBook: { name: "Three Cuts in a Breath", slot: "book", weight: 0.3, price: 450, sold: [], rarity: "Rare", book: { kind: "move", move: "flurryCut", literacy: 35, hours: 45 }, description: "A swordswoman's notes from the South Blue. Teaches Flurry Cut (Advanced)." },
+  archerBook: { name: "The Archer of the Shell Isles", slot: "book", weight: 0.4, price: 480, sold: [], rarity: "Rare", book: { kind: "move", move: "doubleNock", literacy: 35, hours: 45 }, description: "Legend says she shot two gulls with one draw. Teaches Double Nock (Advanced)." },
+  knifeBook: { name: "The Knife Thrower's Notebook", slot: "book", weight: 0.3, price: 380, sold: ["blackMarket"], rarity: "Rare", book: { kind: "move", move: "fanOfKnives", literacy: 30, hours: 40 }, description: "From a circus act, or an assassin. Teaches Fan of Knives (Advanced)." },
 } satisfies Record<string, GearDef>;
 
 export type GearId = keyof typeof GEAR;

@@ -23,6 +23,8 @@ import { guardNightDone, onGroupBeaten } from "../board/contracts";
 import { raidResult } from "../board/events";
 import { addDeed, addKill, takeLoot } from "../board/deeds";
 import type { FightState } from "./types";
+import { insightChecks } from "../growth/mentors";
+import { changeCloseness } from "../people/talk";
 
 export interface FightReport {
   lines: string[];
@@ -117,7 +119,8 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
     if (g) { g.state = "wander"; g.aware = false; const home = state.island.sites.find((s) => s.id === g.home); if (home) { g.tx = home.x + 0.5; g.ty = home.y + 0.5; } }
   } else if (f.result === "lost" && f.spar) {
     title = "You yielded";
-    lines.push(f.spar.why === "bully" ? "They laugh and take what's in your pockets. It stings more than the bruises." : "You lost. The crowd goes back to its business.");
+    lines.push(f.spar.why === "bully" ? "They laugh and take what's in your pockets. It stings more than the bruises." : f.spar.why === "friendly" ? "You raise a hand. They help you up and tell you what you did wrong." : "You lost. The crowd goes back to its business.");
+    if (f.spar.why === "friendly") { const npc = living(state).find((n) => n.id === f.spar!.npc); if (npc) changeCloseness(npc, 1); }
     if (f.spar.why === "bully") { const took = Math.min(5, Math.floor(p.money)); p.money -= took; if (took) lines.push(`They took ${took} b.`); }
   } else if (f.result === "lost") {
     const out = knockedOut(state, rng, f);
@@ -126,6 +129,7 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
   }
   if (f.village === "raid") lines.push(...raidResult(state, f.result === "won"));
   if (f.village === "guard" && !p.dead) lines.push(...guardNightDone(state, f.result === "won" || f.result === "escaped"));
+  if (!p.dead && f.seen?.length) lines.push(...insightChecks(p, f, rng));
   const found = checkDiscoveries(p);
   for (const m of found) lines.push(`You've worked out a new move through practice: ${m}!`);
   if (!p.dead && !p.captive && f.result !== "lost") advancePlayer(state, rng, minutes, { kind: "train", effort: 2 });
@@ -139,9 +143,14 @@ function sparWon(state: GameState, f: FightState): string[] {
   const p = state.player!;
   const lines: string[] = [];
   const npc = f.spar?.npc !== null && f.spar?.npc !== undefined ? living(state).find((n) => n.id === f.spar!.npc) : undefined;
-  deed(state, "tough", 3, npc ? [npc.id, ...npc.ties.map((t) => t.id).slice(0, 5)] : [], npc);
+  deed(state, "tough", f.spar?.why === "friendly" ? 0.5 : 3, npc ? [npc.id, ...npc.ties.map((t) => t.id).slice(0, 5)] : [], npc);
   if (npc) {
     npc.player.met = true;
+    if (f.spar!.why === "friendly") {
+      changeCloseness(npc, 2);
+      lines.push(`${npc.first} laughs, rubbing their arm. "Not bad. Again tomorrow?"`);
+      return lines;
+    }
     if (f.spar!.why === "rival") {
       npc.player.closeness = Math.min(54, npc.player.closeness + 4);
       lines.push(`${npc.first} spits, then grins despite themselves. "Next month. I'll be ready."`);

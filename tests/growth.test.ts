@@ -93,3 +93,113 @@ describe("Sniper and proficiencies", () => {
     expect(validateState(loaded)).toEqual([]);
   });
 });
+
+import { addRetiredLegend } from "../src/systems/people/generate";
+import { living } from "../src/systems/people/gossip";
+import { readBlocker, readBook } from "../src/systems/growth/books";
+import { fighterOf, insightChecks, lessonBlocker, lessonsFrom, startSpar, takeLesson } from "../src/systems/growth/mentors";
+import { converse } from "../src/systems/people/conversation";
+import { whereIs } from "../src/systems/people/schedule";
+
+describe("books", () => {
+  it("a primer teaches you to read; hard books wait until you can", () => {
+    const { s, rng } = game(5);
+    const p = s.player!;
+    p.skills.literacy.level = 4;
+    const primer = addGear(p.combat, "primer");
+    const herbs = addGear(p.combat, "herbBook");
+    expect(readBlocker(p, herbs)).toMatch(/Literacy 20/);
+    const before = p.skills.literacy.level;
+    for (let i = 0; i < 15; i++) readBook(s, rng, primer.uid);
+    expect(p.skills.literacy.level).toBeGreaterThan(before + 3);
+    expect(p.combat.counters.booksDone).toBe(1);
+  });
+  it("a move book teaches its move after enough hours, if your style is high enough", () => {
+    const { s, rng } = game(6);
+    const p = s.player!;
+    p.skills.literacy.level = 40;
+    p.attributes.intelligence.level = 40;
+    const book = addGear(p.combat, "flurryBook");
+    expect(readBlocker(p, book)).toMatch(/Too advanced/);
+    p.combat.styles.swordsman.level = 20;
+    const street = addGear(p.combat, "streetFighter");
+    p.combat.styles.brawler.level = 10;
+    for (let i = 0; i < 60 && !p.combat.moves.bodyBlow; i++) readBook(s, rng, street.uid);
+    expect(p.combat.moves.bodyBlow).toBeDefined();
+    expect(readBlocker(p, street)).toMatch(/already know/);
+    expect(validateState(s)).toEqual([]);
+  });
+});
+
+describe("mentors, spars and insight", () => {
+  it("a guard teaches Swordsman to a friend, and moves after a few lessons", () => {
+    const { s, rng } = game(7);
+    const p = s.player!;
+    const guard = living(s).find((n) => n.profession === "guard" && (fighterOf(n)?.level ?? 0) >= 6)!;
+    expect(guard).toBeDefined();
+    guard.player.met = true;
+    guard.player.closeness = 30;
+    const l = lessonsFrom(s, guard).find((x) => x.kind === "style")!;
+    expect(l).toBeDefined();
+    const xp0 = p.combat.styles.swordsman.xp;
+    p.needs.energy = 90;
+    expect(lessonBlocker(s, guard, l)).toBeNull();
+    takeLesson(s, rng, guard, l);
+    expect(p.combat.styles.swordsman.xp).toBeGreaterThan(xp0);
+    expect(lessonBlocker(s, guard, l)).toMatch(/tomorrow/);
+    guard.player.closeness = 2;
+    guard.player.lastLessonDay = -1;
+    expect(lessonBlocker(s, guard, l)).toMatch(/well enough/);
+  });
+  it("strangers won't teach; acquaintances want paying", () => {
+    const { s } = game(8);
+    const p = s.player!;
+    const n = living(s).find((x) => lessonsFrom(s, x).length && !["proud", "traditional", "loner"].includes(x.personality) && Math.floor((0 - x.born) / 120) >= 20)!;
+    const l = lessonsFrom(s, n)[0]!;
+    expect(lessonBlocker(s, n, l)).toMatch(/well enough/);
+    n.player.closeness = 10;
+    p.money = 0;
+    const why = lessonBlocker(s, n, l);
+    expect(why === null || /want|seriously/.test(why)).toBe(true);
+  });
+  it("a friendly spar through conversation; watching moves can teach them", () => {
+    const { s, rng } = game(9);
+    const p = s.player!;
+    const guard = living(s).find((n) => n.profession === "guard")!;
+    guard.player.met = true;
+    guard.player.closeness = 10;
+    // Find them where they are, awake and not working.
+    for (let h = 0; h < 48; h++) {
+      const w = whereIs(s, guard);
+      if (w && w.doing !== "sleeping" && w.doing !== "working" && w.doing !== "sick") { p.location = w.at; break; }
+      s.time += 60;
+    }
+    p.needs.energy = 90;
+    const out = converse(s, rng, guard.id, "spar");
+    expect(out.lines.length).toBeGreaterThan(0);
+    expect(p.fight?.spar?.why).toBe("friendly");
+    p.fight = null;
+    const f = startSpar(s, guard);
+    f.seen = Array(8).fill("bodyBlow");
+    p.attributes.perception.level = 30;
+    insightChecks(p, f, rng);
+    expect(p.combat.moves.bodyBlow).toBeUndefined(); // a Trained move: needs Brawler 10 first
+    p.combat.styles.brawler.level = 10;
+    let learned = false;
+    for (let i = 0; i < 12 && !learned; i++) { insightChecks(p, f, rng); learned = !!p.combat.moves.bodyBlow; }
+    expect(learned).toBe(true);
+  });
+  it("the retired legend is a master who can push you past your talent", () => {
+    const { s, rng } = game(10);
+    const p = s.player!;
+    const legend = addRetiredLegend(s, s.people);
+    expect(legend.legend).toBe(true);
+    expect(fighterOf(legend)!.level).toBeGreaterThanOrEqual(40);
+    legend.player.met = true;
+    legend.player.closeness = 60;
+    const l = lessonsFrom(s, legend).find((x) => x.kind === "style")!;
+    for (let i = 0; i < 10; i++) { legend.player.lastLessonDay = -1; p.needs.energy = 90; takeLesson(s, rng, legend, l); }
+    expect(p.combat.styles[l.kind === "style" ? l.style : "brawler"].bonusCap).toBe(10);
+    expect(validateState(s)).toEqual([]);
+  });
+});

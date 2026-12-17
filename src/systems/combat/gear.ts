@@ -193,14 +193,20 @@ export function gainStyleXp(p: Player, style: StyleId, amount: number): number {
 
 export function canRaiseStyle(p: Player, style: StyleId): boolean {
   const st = p.combat.styles[style];
-  return st.xp >= styleCost(st.level) && st.level < APTITUDE_INFO[st.aptitude].ceiling;
+  return st.xp >= styleCost(st.level) && st.level < styleCeiling(p, style);
+}
+
+/** Highest style level your talent allows (a master's teaching can push it further). */
+export function styleCeiling(p: Player, style: StyleId): number {
+  const st = p.combat.styles[style];
+  return Math.min(100, APTITUDE_INFO[st.aptitude].ceiling + (st.bonusCap ?? 0));
 }
 
 export function raiseStyle(p: Player, style: StyleId): string {
   const st = p.combat.styles[style];
   const cost = styleCost(st.level);
   if (st.xp < cost) return `You need ${cost} ${style} XP.`;
-  if (st.level >= APTITUDE_INFO[st.aptitude].ceiling) return "You've reached the limit of your talent for this style.";
+  if (st.level >= styleCeiling(p, style)) return "You've reached the limit of your talent for this style. Only a true master could take you further.";
   st.xp -= cost;
   st.level++;
   return `${styleName(style)} is now level ${st.level}.${loadoutSlots(st.level) > loadoutSlots(st.level - 1) ? " You can bring one more move into fights." : ""}`;

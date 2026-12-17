@@ -14,7 +14,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -179,6 +179,7 @@ export function validateState(state: GameState): string[] {
       if (n.ties.length > 40) p.push(`${n.first} has too many ties`);
     }
     for (const n of ppl.npcs) for (const t of n.ties) if (!ids.has(t.id)) p.push(`${n.first} tied to missing person ${t.id}`);
+    if (ppl.npcs.filter((n) => n.legend).length > 1) p.push("more than one retired legend");
     for (const [r, id] of Object.entries(ppl.roles)) {
       const holder = ppl.npcs.find((n) => n.id === id);
       if (!holder) p.push(`role ${r} held by missing person`);
@@ -208,6 +209,8 @@ export function validateState(state: GameState): string[] {
     for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
     for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
     if (!pl.combat.styles.sniper) p.push("no sniper style");
+    for (const g of pl.combat.gear) if (g.read !== undefined && (bad(g.read) || g.read < 0)) p.push(`book ${g.id} read invalid`);
+    for (const st of Object.values(pl.combat.styles)) if (st.bonusCap !== undefined && (st.bonusCap < 0 || st.bonusCap > 20)) p.push("style bonus cap invalid");
     for (const [k, v] of Object.entries(pl.combat.prof)) if (bad(v) || v < 0 || v > 100) p.push(`proficiency ${k} invalid`);
     for (const [k, v] of Object.entries(pl.combat.ammo)) if (bad(v) || v < 0) p.push(`ammo ${k} invalid`);
     for (const [k, lo] of Object.entries(pl.combat.loadouts)) {

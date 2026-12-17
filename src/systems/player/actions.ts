@@ -11,12 +11,15 @@ import { addLog, isMarketDay } from "../simulation";
 import { guardContractHere, guardNightDone } from "../board/contracts";
 import { talkToVisitor, visitorHere } from "../board/events";
 import { startFightWith } from "../combat/fight";
+import { GEAR, type GearDef } from "../../data/gear";
+import { bookProgress, books, bookTeaches, readBlocker, readBook } from "../growth/books";
 import { fullName } from "../people/generate";
 import { hearRumour, living, pickRumour } from "../people/gossip";
 import { curfewNow, isFestival } from "../people/leaders";
 import { peopleAt, whereIs } from "../people/schedule";
 import { changeCloseness, curfewCheck, gapFactor, jobName, noticed } from "../people/talk";
 import { hasFamily } from "./creation";
+import { PLAYER_HOUSEHOLD } from "../people/family";
 import { injure, isBleeding, remember } from "./health";
 import { eat, edibleInInventory, foodValue, PROTEIN_FOODS } from "./needs";
 import { trainAttribute, trainSkill } from "./progress";
@@ -275,10 +278,11 @@ export function availableActions(state: GameState): Action[] {
           trainSkill(pl, subj, 5, s.time, 60);
           trainAttribute(pl, "intelligence", 0.8, s.time, 40);
           noticed(s, "studious", 0.5);
+          const mates = classmates(s, _r);
           const per = pl.hidden.personality;
           if (per === "curious") pl.needs.stress = Math.max(0, pl.needs.stress - 4);
           if (per === "freespirit" || per === "lazy") pl.needs.stress = Math.min(100, pl.needs.stress + 3);
-          return [`Three hours of ${label}. Your head is full.`];
+          return [`Three hours of ${label}. Your head is full.`, ...mates];
         } });
     }
   }
@@ -314,6 +318,13 @@ export function availableActions(state: GameState): Action[] {
   if (loc === "harbour") {
     add({ ...trainingAction("swim", "Swim in the harbour", "Laps between the boats.", 60, { endurance: 1 }, { swimming: 2 }, 25, p, 0.01),
       blocked: state.weather.kind === "Storm" ? "Not in a storm. You'd drown." : null });
+  }
+
+  // Books you own (design 04 §5): an hour at a time.
+  for (const b of books(p)) {
+    const name = (GEAR[b.id] as GearDef).name;
+    add({ id: `read-${b.uid}`, label: `Read: ${name} (1 h)`, detail: `${bookTeaches(b)}. ${bookProgress(b)}.`, minutes: 60, activity: { kind: "study", effort: 0.7 },
+      blocked: readBlocker(p, b) ?? (d.hour >= 22 || d.hour < 5 ? "Too dark to read." : null), run: (s, r) => { noticed(s, "studious", 0.2); return readBook(s, r, b.uid, 1); } });
   }
 
   // Contract: keep watch at night.
@@ -353,6 +364,17 @@ export function availableActions(state: GameState): Action[] {
 }
 
 // ---------- helpers ----------
+/** School: the other kids in the lesson (design 04 §5: classmates, friends and rivals). */
+function classmates(state: GameState, rng: Rng): string[] {
+  const day = toDate(state.time).dayIndex;
+  const kids = living(state).filter((n) => { const a = Math.floor((day - n.born) / 120); return a >= 10 && a <= 17 && n.household !== PLAYER_HOUSEHOLD; });
+  if (!kids.length) return [];
+  const n = rng.pick(kids);
+  const first = !n.player.met;
+  n.player.met = true;
+  changeCloseness(n, n.personality === "proud" || n.personality === "vengeful" ? -0.5 : 1.2);
+  return [first ? `You sit next to ${n.first} ${n.family}. You've seen them around, but never really talked.` : `${n.first} ${n.personality === "proud" ? "shows off every answer" : "whispers jokes through the lesson"}.`];
+}
 function sleepMinutes(state: GameState): number {
   const d = toDate(state.time);
   const now = d.hour * 60 + d.minute;

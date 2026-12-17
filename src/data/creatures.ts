@@ -1,3 +1,4 @@
+import type { MoveId } from "./moves";
 // Creatures and enemies of the Coastal Forest (design 13 §2). No monsters in the Blues:
 // animals, people, and at most one legendary beast. A 14-year-old is tier 1.
 import type { GoodId } from "./goods";
@@ -20,6 +21,8 @@ export interface Attack {
 }
 
 export interface CreatureDef {
+  /** Moves people of this kind use in fights (you can learn them by watching: insight). */
+  moves?: MoveId[];
   name: string;
   plural: string;
   tier: number;
@@ -107,19 +110,19 @@ export const CREATURES = {
     attacks: [{ name: "swipes", power: 10, acc: 0, dmg: "cut", bleed: 1.5, knockdown: 0.3 }, { name: "bites", power: 12, acc: -5, dmg: "cut", bleed: 1.5 }],
     drops: { meat: [30, 50], hides: [2, 3] }, season: { Autumn: 1.6, Winter: 0.3 }, description: "Running won't work.",
   },
-  bandit: {
+  bandit: { moves: ["bodyBlow", "lowSweep"],
     name: "Forest bandit", plural: "forest bandits", tier: 3, human: true, behaviour: "robber", group: [2, 4], hp: 65, att: 48, def: 36, armour: 2, str: 1.1,
     speed: 7, sight: 5, active: "any", terrain: { deep: 2, edge: 2, road: 0.5 }, cap: 2, home: "banditCamp",
     attacks: [{ name: "swings at you", power: 5, acc: 0, dmg: "blunt", knockdown: 0.1 }], weapons: ["club", "knife", "hatchet", "belayingPin"],
     drops: {}, description: "They'd rather rob you than kill you. Usually.",
   },
-  smuggler: {
+  smuggler: { moves: ["lowSweep", "retreatingShot"],
     name: "Smuggler", plural: "smugglers", tier: 3, human: true, behaviour: "killer", group: [2, 3], hp: 62, att: 50, def: 36, armour: 2, str: 1.1,
     speed: 7, sight: 4, active: "night", terrain: { beach: 3 }, cap: 1, home: "smugglerCove",
     attacks: [{ name: "slashes", power: 5, acc: 5, dmg: "cut", bleed: 1 }], weapons: ["knife", "cutlass", "belayingPin"],
     drops: { rum: [0, 2], spices: [0, 1] }, description: "Witnesses end up in the sea.",
   },
-  thief: {
+  thief: { moves: ["lowSweep"],
     name: "Thief", plural: "thieves", tier: 2, human: true, behaviour: "robber", group: [1, 2], hp: 45, att: 34, def: 30, armour: 1, str: 1,
     speed: 7, sight: 3, active: "night", terrain: {}, cap: 0,
     attacks: [{ name: "swings at you", power: 4, acc: 0, dmg: "blunt" }], weapons: ["knife", "club"],

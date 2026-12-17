@@ -10,8 +10,9 @@ import {
   giveGift, insult, questReady, questSummary, type TalkResult,
 } from "./talk";
 import type { Npc } from "./types";
+import { fighterOf, lessonBlocker, lessonName, lessonsFrom, sparBlocker, startSpar, takeLesson } from "../growth/mentors";
 
-export type TalkKind = "chat" | "self" | "other" | "rumours" | "gift" | "help" | "insult" | "accept" | "decline" | "complete";
+export type TalkKind = "chat" | "self" | "other" | "rumours" | "gift" | "help" | "insult" | "accept" | "decline" | "complete" | "lesson" | "spar";
 
 export interface TalkOption {
   kind: TalkKind;
@@ -32,6 +33,9 @@ export function talkOptions(state: GameState, n: Npc): TalkOption[] {
     if (acquaintancesOf(state, n).length) add("other", "Ask about someone they know…");
     add("gift", "Give a gift…");
     add("help", "Ask for help", c < 25 ? "Only friends will help you." : null);
+    const lessons = lessonsFrom(state, n);
+    if (lessons.length) add("lesson", `Ask for a lesson… (${lessons.map(lessonName).join(", ")})`, lessons.every((l) => lessonBlocker(state, n, l)) ? lessonBlocker(state, n, lessons[0]!) : null);
+    if (fighterOf(n)) add("spar", "Ask to spar", sparBlocker(state, n));
     const q = n.player.quest;
     if (q?.status === "offered") {
       add("accept", `Accept their favour: ${questSummary(state, n)}`);
@@ -64,6 +68,19 @@ export function converse(state: GameState, rng: Rng, npcId: number, kind: TalkKi
     case "accept": r = acceptQuest(state, n); break;
     case "decline": r = declineQuest(state, n); break;
     case "complete": r = completeQuest(state, rng, n); break;
+    case "lesson": {
+      const l = lessonsFrom(state, n)[Number(arg ?? 0)];
+      const why = l ? lessonBlocker(state, n, l) : "They can't teach you that.";
+      if (!l || why) { r = { lines: [{ who: "note", text: why ?? "" }], minutes: 0 }; break; }
+      const lines = takeLesson(state, rng, n, l);
+      r = { lines: [{ who: "you", text: `Will you teach me ${lessonName(l).toLowerCase()}?` }, ...lines.map((text) => ({ who: "note" as const, text }))], minutes: 0 };
+      const adv = advancePlayer(state, rng, 120, { kind: "train", effort: l.kind === "style" ? 1.6 : 0.9 });
+      return { ...r, advance: adv };
+    }
+    case "spar":
+      state.player.fight = startSpar(state, n);
+      r = { lines: [{ who: "them", text: "Alright. Don't cry if I knock you down." }], minutes: 0 };
+      break;
   }
   const adv = r.minutes > 0 ? advancePlayer(state, rng, r.minutes, { kind: "social", effort: 0.5 }) : null;
   return { ...r, advance: adv };

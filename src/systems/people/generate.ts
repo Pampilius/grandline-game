@@ -1,5 +1,7 @@
 // Generates the village's interactable people (design 07 §1): households, families,
 // people in charge, personalities, goals, tastes, friendships and rivalries.
+import { maxMoveTier, type MoveDef, MOVE_IDS, MOVES, type StyleId } from "../../data/moves";
+import type { Proficiency } from "../../data/gear";
 import { CLASS_IDS, type ClassId } from "../../data/classes";
 import type { GoodId } from "../../data/goods";
 import type { LocationId } from "../../data/locations";
@@ -92,7 +94,27 @@ export function generatePeople(state: GameState): PeopleState {
   makeSocialTies(g);
   // 4. Goals that need someone else (revenge → rival, love → sweetheart).
   for (const n of g.people.npcs) fixGoalTargets(g, n);
+  if (state.village.features.retiredLegend) addRetiredLegend(state, g.people);
   return g.people;
+}
+
+/** The retired legend (design 02 §3): an old fighter living quietly. The best mentor on the island. */
+export function addRetiredLegend(state: GameState, people: PeopleState): Npc {
+  const rng = createRng((state.seed ^ 0x1e9e7d) >>> 0);
+  const g: Gen = { state, v: state.village, rng, people, used: {}, usedNames: new Set(people.npcs.map((n) => `${n.first} ${n.family}`)), nextHousehold: Math.max(0, ...people.npcs.map((n) => n.household)) + 1 };
+  const n = makeNpc(g, { family: rng.pick(FAMILY_NAMES), household: g.nextHousehold++, home: "lanes", cls: "working", age: rng.int(58, 71), profession: null });
+  n.legend = true;
+  n.personality = rng.pick(["calm", "proud", "traditional", "brooding", "humble", "loner"] as PersonalityId[]);
+  n.attributes = { strength: rng.int(38, 50), agility: rng.int(36, 48), toughness: rng.int(40, 52), endurance: rng.int(30, 42), perception: rng.int(40, 55), intelligence: rng.int(25, 45), charisma: rng.int(15, 35) };
+  n.skills = { ...n.skills, dodge: rng.int(55, 70), parry: rng.int(55, 70), athletics: rng.int(35, 50), unarmedDefence: rng.int(45, 60), intimidation: rng.int(40, 60) };
+  const style = rng.pick(["brawler", "swordsman", "sniper"] as StyleId[]);
+  const level = rng.int(40, 55);
+  const prof: Proficiency | null = style === "swordsman" ? rng.pick(["sabre", "katana", "longsword"] as Proficiency[]) : style === "sniper" ? "bow" : null;
+  n.fighter = { style, level, prof, moves: MOVE_IDS.filter((m) => { const d = MOVES[m] as MoveDef; return d.style === style && d.tier <= maxMoveTier(level) && (!d.profs || (prof !== null && d.profs.includes(prof))); }) };
+  n.haunts = ["shrine", "harbour", "graveyard"];
+  n.goal = "peace" in GOALS ? ("peace" as GoalId) : n.goal;
+  n.willingness = "unwilling";
+  return n;
 }
 
 export function roleAvailable(v: Village, role: RoleId): boolean {

@@ -26,6 +26,7 @@ export function foeFromGroup(g: Group, i: number): Foe {
   return {
     name: def.name, creature: g.creature, hp: g.hp[i] ?? def.hp, maxHp: def.hp, stamina: 50, momentum: 0, bleed: 0, stagger: 0,
     down: false, slowed: false, weapon: g.weapons[i] ?? null, out: null, choke: 0,
+    ...(def.moves ? { moves: def.moves } : {}),
   };
 }
 
@@ -357,6 +358,16 @@ function foeTurn(state: GameState, rng: Rng, f: FightState, i: number): void {
     return;
   }
   if (f.range === "mid" && atk.range === "mid") f.range = "close";
+  // People fight with real moves you can learn by watching (insight).
+  if (foe.moves?.length && def.human && rng.chance(0.35)) {
+    const usableMoves = foe.moves.filter((m) => (MOVES[m] as MoveDef).ranges.includes(f.range) && !(MOVES[m] as MoveDef).stance);
+    if (usableMoves.length) {
+      const mv = rng.pick(usableMoves);
+      const md = MOVES[mv] as MoveDef;
+      atk = { ...atk, name: `uses ${md.name}`, power: atk.power * 1.15, ...(md.effects?.knockdown ? { knockdown: md.effects.knockdown * 0.6 } : {}) };
+      (f.seen ??= []).push(mv);
+    }
+  }
   const w = weaponOf(p);
   const wdef = w ? gearDef(w) : null;
   const stance = f.stance ? (MOVES[f.stance] as MoveDef) : null;

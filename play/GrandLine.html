@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.5.1</title>
+<title>Grand Line v0.5.2</title>
 <style>:root {
   --bg: #0f1a24;
   --panel: #172636;
@@ -461,7 +461,7 @@ button.move { border-color: #5d7a9a; }
   };
 
   // src/core/state.ts
-  var SAVE_VERSION = 7;
+  var SAVE_VERSION = 8;
   var PRICE_MIN_FACTOR = 0.3;
   var PRICE_MAX_FACTOR = 3.5;
   var LOG_LIMIT = 400;
@@ -533,6 +533,7 @@ button.move { border-color: #5d7a9a; }
         if (n.ties.length > 40) p.push(`${n.first} has too many ties`);
       }
       for (const n of ppl.npcs) for (const t of n.ties) if (!ids.has(t.id)) p.push(`${n.first} tied to missing person ${t.id}`);
+      if (ppl.npcs.filter((n) => n.legend).length > 1) p.push("more than one retired legend");
       for (const [r, id] of Object.entries(ppl.roles)) {
         const holder = ppl.npcs.find((n) => n.id === id);
         if (!holder) p.push(`role ${r} held by missing person`);
@@ -562,6 +563,8 @@ button.move { border-color: #5d7a9a; }
       for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
       for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
       if (!pl.combat.styles.sniper) p.push("no sniper style");
+      for (const g of pl.combat.gear) if (g.read !== void 0 && (bad(g.read) || g.read < 0)) p.push(`book ${g.id} read invalid`);
+      for (const st of Object.values(pl.combat.styles)) if (st.bonusCap !== void 0 && (st.bonusCap < 0 || st.bonusCap > 20)) p.push("style bonus cap invalid");
       for (const [k, v2] of Object.entries(pl.combat.prof)) if (bad(v2) || v2 < 0 || v2 > 100) p.push(`proficiency ${k} invalid`);
       for (const [k, v2] of Object.entries(pl.combat.ammo)) if (bad(v2) || v2 < 0) p.push(`ammo ${k} invalid`);
       for (const [k, lo] of Object.entries(pl.combat.loadouts)) {
@@ -1751,7 +1754,28 @@ button.move { border-color: #5d7a9a; }
     }
     makeSocialTies(g);
     for (const n of g.people.npcs) fixGoalTargets(g, n);
+    if (state.village.features.retiredLegend) addRetiredLegend(state, g.people);
     return g.people;
+  }
+  function addRetiredLegend(state, people) {
+    const rng = createRng((state.seed ^ 2006653) >>> 0);
+    const g = { state, v: state.village, rng, people, used: {}, usedNames: new Set(people.npcs.map((n2) => `${n2.first} ${n2.family}`)), nextHousehold: Math.max(0, ...people.npcs.map((n2) => n2.household)) + 1 };
+    const n = makeNpc(g, { family: rng.pick(FAMILY_NAMES), household: g.nextHousehold++, home: "lanes", cls: "working", age: rng.int(58, 71), profession: null });
+    n.legend = true;
+    n.personality = rng.pick(["calm", "proud", "traditional", "brooding", "humble", "loner"]);
+    n.attributes = { strength: rng.int(38, 50), agility: rng.int(36, 48), toughness: rng.int(40, 52), endurance: rng.int(30, 42), perception: rng.int(40, 55), intelligence: rng.int(25, 45), charisma: rng.int(15, 35) };
+    n.skills = { ...n.skills, dodge: rng.int(55, 70), parry: rng.int(55, 70), athletics: rng.int(35, 50), unarmedDefence: rng.int(45, 60), intimidation: rng.int(40, 60) };
+    const style = rng.pick(["brawler", "swordsman", "sniper"]);
+    const level = rng.int(40, 55);
+    const prof = style === "swordsman" ? rng.pick(["sabre", "katana", "longsword"]) : style === "sniper" ? "bow" : null;
+    n.fighter = { style, level, prof, moves: MOVE_IDS.filter((m) => {
+      const d = MOVES[m];
+      return d.style === style && d.tier <= maxMoveTier(level) && (!d.profs || prof !== null && d.profs.includes(prof));
+    }) };
+    n.haunts = ["shrine", "harbour", "graveyard"];
+    n.goal = "peace" in GOALS ? "peace" : n.goal;
+    n.willingness = "unwilling";
+    return n;
   }
   function roleAvailable(v, role) {
     const def = ROLES[role];
@@ -2468,7 +2492,27 @@ button.move { border-color: #5d7a9a; }
     bottledMap: { name: "Map in a bottle", slot: "valuable", weight: 0.4, price: 60, sold: [], rarity: "Uncommon", description: "Sealed with wax. Something is drawn inside." },
     carvedIdol: { name: "Carved idol", slot: "valuable", weight: 1, price: 300, sold: [], rarity: "Epic", description: "Black wood, from no island anyone here knows." },
     fineCutlass: { name: "Officer's cutlass", slot: "weapon", style: "swordsman", prof: "sabre", damage: 2.6, acc: 4, parry: 10, str: 16, weight: 1.5, price: 420, sold: [], rarity: "Rare", description: "Balanced like a feather. Someone important lost this." },
-    huntersKnife: { name: "Hunter's knife", slot: "weapon", style: "swordsman", prof: "knife", damage: 1.55, acc: 8, parry: 3, weight: 0.3, price: 90, sold: [], rarity: "Uncommon", description: "Razor-sharp and worn smooth by one hand for years." }
+    huntersKnife: { name: "Hunter's knife", slot: "weapon", style: "swordsman", prof: "knife", damage: 1.55, acc: 8, parry: 3, weight: 0.3, price: 90, sold: [], rarity: "Uncommon", description: "Razor-sharp and worn smooth by one hand for years." },
+    // ---------- Books ----------
+    primer: { name: "A Primer of Letters", slot: "book", weight: 0.3, price: 15, sold: ["generalStore", "school", "shrine"], book: { kind: "skill", skills: ["literacy"], upTo: 25, literacy: 3, hours: 15 }, description: "Big letters, little words. Everyone starts somewhere." },
+    almanac: { name: "The Fisher's Almanac", slot: "book", weight: 0.4, price: 35, sold: ["generalStore"], book: { kind: "skill", skills: ["fishing", "weatherSense"], upTo: 35, literacy: 15, hours: 20 }, description: "Tides, moons, which fish bite when. Every fisher's grandfather swore by it." },
+    tracksBook: { name: "Tracks in the Mud", slot: "book", weight: 0.3, price: 45, sold: ["generalStore", "woodcutters"], book: { kind: "skill", skills: ["hunting", "tracking"], upTo: 35, literacy: 15, hours: 20 }, description: "Drawings of prints, droppings and broken twigs. Smells of the forest." },
+    herbBook: { name: "Herbs of the Blues", slot: "book", weight: 0.4, price: 60, sold: ["herbalist", "generalStore"], book: { kind: "skill", skills: ["herbalism", "foraging"], upTo: 40, literacy: 20, hours: 25 }, description: "Pressed leaves between the pages. Which ones heal, which ones kill." },
+    starsBook: { name: "Knots and Stars", slot: "book", weight: 0.4, price: 55, sold: ["generalStore"], book: { kind: "skill", skills: ["navigation", "sailing"], upTo: 35, literacy: 20, hours: 25 }, description: "A sailor's book: forty knots and the stars of four seas." },
+    smithBook: { name: "The Smith's Fire", slot: "book", weight: 0.5, price: 60, sold: ["smithy"], book: { kind: "skill", skills: ["blacksmithing"], upTo: 35, literacy: 20, hours: 25 }, description: "Colours of hot iron, how to quench, how not to lose a finger." },
+    ledgerBook: { name: "Ledger and Coin", slot: "book", weight: 0.4, price: 70, sold: ["generalStore", "school"], book: { kind: "skill", skills: ["commerce", "numeracy"], upTo: 40, literacy: 25, hours: 25 }, description: "Bookkeeping, interest, and why the merchant always wins." },
+    tongueBook: { name: "The Honest Merchant's Lies", slot: "book", weight: 0.3, price: 50, sold: ["generalStore"], book: { kind: "skill", skills: ["haggling", "persuasion", "deception"], upTo: 35, literacy: 20, hours: 20 }, description: "How to talk a price down, and people round." },
+    surgeonBook: { name: "The Ship's Surgeon", slot: "book", weight: 0.6, price: 80, sold: ["clinic"], book: { kind: "skill", skills: ["firstAid", "medicine"], upTo: 40, literacy: 25, hours: 30 }, description: "Stitches, splints, fevers, and the saw. Not for the squeamish." },
+    talesBook: { name: "Tales of the Grand Line", slot: "book", weight: 0.5, price: 90, sold: ["shrine", "generalStore"], rarity: "Uncommon", book: { kind: "skill", skills: ["history", "geography"], upTo: 45, literacy: 30, hours: 30 }, description: "Islands in the sky, giants, a sea that eats ships. Half of it must be lies." },
+    navigatorLog: { name: "An Old Navigator's Logbook", slot: "book", weight: 0.5, price: 420, sold: [], rarity: "Rare", book: { kind: "skill", skills: ["navigation", "weatherSense"], upTo: 70, breaksCeiling: true, literacy: 40, hours: 60 }, description: "Thirty years of someone's voyages, in tiny handwriting. Teaches past what you thought you could learn." },
+    fieldSurgery: { name: "Field Surgery", slot: "book", weight: 0.6, price: 380, sold: [], rarity: "Rare", book: { kind: "skill", skills: ["medicine", "firstAid"], upTo: 65, breaksCeiling: true, literacy: 40, hours: 60 }, description: "A Marine doctor's notes from a war. Teaches past what you thought you could learn." },
+    streetFighter: { name: "Notes of a Street Fighter", slot: "book", weight: 0.3, price: 120, sold: ["dojo", "blackMarket"], rarity: "Uncommon", book: { kind: "move", move: "bodyBlow", literacy: 15, hours: 25 }, description: "Scrawled by someone who won a lot of fights in a lot of alleys. Teaches Body Blow." },
+    footworkBook: { name: "The Swordsman's Footwork", slot: "book", weight: 0.4, price: 150, sold: ["dojo", "smithy"], rarity: "Uncommon", book: { kind: "move", move: "lowSweep", literacy: 20, hours: 30 }, description: "Diagrams of feet. More about where you stand than how you cut. Teaches Low Sweep." },
+    slingBook: { name: "Stones and Slings", slot: "book", weight: 0.2, price: 60, sold: ["generalStore"], book: { kind: "move", move: "stunStone", literacy: 15, hours: 20 }, description: "A shepherd's little book. Teaches Stun Stone." },
+    bowBook: { name: "Bow and Quarry", slot: "book", weight: 0.4, price: 160, sold: ["woodcutters"], rarity: "Uncommon", book: { kind: "move", move: "pinningArrow", literacy: 20, hours: 30 }, description: "A hunter's book of shots. Teaches Pinning Arrow." },
+    flurryBook: { name: "Three Cuts in a Breath", slot: "book", weight: 0.3, price: 450, sold: [], rarity: "Rare", book: { kind: "move", move: "flurryCut", literacy: 35, hours: 45 }, description: "A swordswoman's notes from the South Blue. Teaches Flurry Cut (Advanced)." },
+    archerBook: { name: "The Archer of the Shell Isles", slot: "book", weight: 0.4, price: 480, sold: [], rarity: "Rare", book: { kind: "move", move: "doubleNock", literacy: 35, hours: 45 }, description: "Legend says she shot two gulls with one draw. Teaches Double Nock (Advanced)." },
+    knifeBook: { name: "The Knife Thrower's Notebook", slot: "book", weight: 0.3, price: 380, sold: ["blackMarket"], rarity: "Rare", book: { kind: "move", move: "fanOfKnives", literacy: 30, hours: 40 }, description: "From a circus act, or an assassin. Teaches Fan of Knives (Advanced)." }
   };
   var GEAR_IDS = Object.keys(GEAR);
 
@@ -2628,13 +2672,17 @@ button.move { border-color: #5d7a9a; }
   }
   function canRaiseStyle(p, style) {
     const st = p.combat.styles[style];
-    return st.xp >= styleCost(st.level) && st.level < APTITUDE_INFO[st.aptitude].ceiling;
+    return st.xp >= styleCost(st.level) && st.level < styleCeiling(p, style);
+  }
+  function styleCeiling(p, style) {
+    const st = p.combat.styles[style];
+    return Math.min(100, APTITUDE_INFO[st.aptitude].ceiling + (st.bonusCap ?? 0));
   }
   function raiseStyle(p, style) {
     const st = p.combat.styles[style];
     const cost = styleCost(st.level);
     if (st.xp < cost) return `You need ${cost} ${style} XP.`;
-    if (st.level >= APTITUDE_INFO[st.aptitude].ceiling) return "You've reached the limit of your talent for this style.";
+    if (st.level >= styleCeiling(p, style)) return "You've reached the limit of your talent for this style. Only a true master could take you further.";
     st.xp -= cost;
     st.level++;
     return `${styleName(style)} is now level ${st.level}.${loadoutSlots(st.level) > loadoutSlots(st.level - 1) ? " You can bring one more move into fights." : ""}`;
@@ -2829,6 +2877,11 @@ button.move { border-color: #5d7a9a; }
         }
       }
       raw.saveVersion = 7;
+    }
+    if (raw.saveVersion === 7) {
+      const s = raw;
+      if (s.village.features.retiredLegend && !s.people.npcs.some((n) => n.legend)) addRetiredLegend(s, s.people);
+      raw.saveVersion = 8;
     }
     return raw;
   }
@@ -4499,14 +4552,14 @@ button.move { border-color: #5d7a9a; }
   function learnerMultiplier(p) {
     return p.traits.includes("quickLearner") ? 1.15 : 1;
   }
-  function trainSkill(p, skill, base2, time, taskLevel) {
+  function trainSkill(p, skill, base2, time, taskLevel, breakCeiling) {
     const s = p.skills[skill];
     const apt = APTITUDE_INFO[s.aptitude];
     const def = SKILLS[skill];
     let mult = apt.growth * difficultyFactor(taskLevel ?? s.level, s.level) * conditionXpMultiplier(p) * learnerMultiplier(p);
     if (def.category === "Knowledge" || def.category === "Crafting" || def.category === "Sea")
       mult *= 0.8 + p.attributes.intelligence.level / 100;
-    if (s.level >= apt.ceiling) mult *= 0.1;
+    if (s.level >= apt.ceiling && !(breakCeiling !== void 0 && s.level < breakCeiling)) mult *= 0.1;
     const gained = addXp(s, base2 * mult, 100);
     trainAttribute(p, def.attribute, base2 * 0.12, time);
     return gained;
@@ -5768,6 +5821,7 @@ button.move { border-color: #5d7a9a; }
       description: "Running won't work."
     },
     bandit: {
+      moves: ["bodyBlow", "lowSweep"],
       name: "Forest bandit",
       plural: "forest bandits",
       tier: 3,
@@ -5791,6 +5845,7 @@ button.move { border-color: #5d7a9a; }
       description: "They'd rather rob you than kill you. Usually."
     },
     smuggler: {
+      moves: ["lowSweep", "retreatingShot"],
       name: "Smuggler",
       plural: "smugglers",
       tier: 3,
@@ -5814,6 +5869,7 @@ button.move { border-color: #5d7a9a; }
       description: "Witnesses end up in the sea."
     },
     thief: {
+      moves: ["lowSweep"],
       name: "Thief",
       plural: "thieves",
       tier: 2,
@@ -7133,7 +7189,8 @@ button.move { border-color: #5d7a9a; }
       slowed: false,
       weapon: g.weapons[i] ?? null,
       out: null,
-      choke: 0
+      choke: 0,
+      ...def.moves ? { moves: def.moves } : {}
     };
   }
   function startFightWith(p, creature, n, opener, extra = {}, custom) {
@@ -7514,6 +7571,15 @@ button.move { border-color: #5d7a9a; }
       return;
     }
     if (f.range === "mid" && atk.range === "mid") f.range = "close";
+    if (foe.moves?.length && def.human && rng.chance(0.35)) {
+      const usableMoves = foe.moves.filter((m) => MOVES[m].ranges.includes(f.range) && !MOVES[m].stance);
+      if (usableMoves.length) {
+        const mv = rng.pick(usableMoves);
+        const md = MOVES[mv];
+        atk = { ...atk, name: `uses ${md.name}`, power: atk.power * 1.15, ...md.effects?.knockdown ? { knockdown: md.effects.knockdown * 0.6 } : {} };
+        (f.seen ?? (f.seen = [])).push(mv);
+      }
+    }
     const w = weaponOf(p);
     const wdef = w ? gearDef(w) : null;
     const stance = f.stance ? MOVES[f.stance] : null;
@@ -7638,6 +7704,181 @@ button.move { border-color: #5d7a9a; }
       f.result = "fled";
       f.log.push("Exhausted, both sides break apart.");
     }
+  }
+
+  // src/systems/growth/mentors.ts
+  var FIGHTER_STYLE = {
+    guard: "swordsman",
+    marine: "swordsman",
+    woodcutter: "swordsman",
+    butcher: "swordsman",
+    hunter: "sniper",
+    dockhand: "brawler",
+    labourer: "brawler",
+    smith: "brawler",
+    sailor: "brawler",
+    saltworker: "brawler"
+  };
+  var FIGHTER_PROF = {
+    guard: "sabre",
+    marine: "sabre",
+    woodcutter: "axe",
+    butcher: "knife",
+    hunter: "bow"
+  };
+  function hash2(a, b2) {
+    let h = a * 2654435761;
+    for (let i = 0; i < b2.length; i++) h = Math.imul(h ^ b2.charCodeAt(i), 16777619);
+    return (h >>> 0) % 1e3;
+  }
+  function fighterOf(n) {
+    if (n.fighter) return n.fighter;
+    const style = n.profession ? FIGHTER_STYLE[n.profession] : void 0;
+    if (!style) return null;
+    const pr = powerRating(n.attributes, n.skills);
+    const level = Math.max(1, Math.min(40, Math.round((pr - 6) / 2.2)));
+    const tier = maxMoveTier(level);
+    const moves = MOVE_IDS.filter((m) => {
+      const d = MOVES[m];
+      if (d.style !== style || d.tier > tier) return false;
+      if (START_MOVES.includes(m)) return true;
+      if (d.profs && !d.profs.includes(FIGHTER_PROF[n.profession] ?? "fists")) return false;
+      return (d.sources?.length ?? 0) > 0 && hash2(n.id, m) < 550;
+    });
+    return { style, level, moves, prof: FIGHTER_PROF[n.profession] ?? null };
+  }
+  function lessonName(l) {
+    return l.kind === "skill" ? SKILLS[l.skill].name : styleName(l.style);
+  }
+  function lessonsFrom(state, n) {
+    const p = state.player;
+    const out = [];
+    const skills = new Set(n.profession ? PROF_SKILLS[n.profession] ?? [] : []);
+    for (const sk of Object.keys(n.skills)) if ((n.skills[sk] ?? 0) >= 45) skills.add(sk);
+    for (const sk of skills) {
+      const lvl = Math.floor(n.skills[sk] ?? 0);
+      if (lvl >= 20 && lvl >= p.skills[sk].level + 8) out.push({ kind: "skill", skill: sk, level: lvl });
+    }
+    const f = fighterOf(n);
+    if (f && f.level >= p.combat.styles[f.style].level + 2) out.push({ kind: "style", style: f.style, level: f.level });
+    return out;
+  }
+  function lessonFee(n, l) {
+    return Math.round(6 + l.level * 0.4 + (n.personality === "greedy" ? 6 : 0));
+  }
+  var STRICT = ["diligent", "commanding", "ruthless", "proud", "traditional", "hotheaded"];
+  var GENTLE = ["compassionate", "calm", "cheerful", "generous", "forgiving", "humble"];
+  function lessonBlocker(state, n, l) {
+    const p = state.player;
+    const c2 = n.player.closeness;
+    const day = toDate(state.time).dayIndex;
+    if (ageOf(n, day) < 16) return "They're just a kid themselves.";
+    if (n.player.lastLessonDay === day) return "One lesson a day. Come back tomorrow.";
+    if (c2 < 5) return "They don't know you well enough to teach you.";
+    if (gapFactor(state, n) === 0 && c2 < 25) return "They don't take a kid like you seriously. Be their friend first.";
+    if (c2 < 25) {
+      if (n.personality === "proud" || n.personality === "traditional" || n.personality === "loner") return "They only teach people they trust. Be their friend first.";
+      const fee = lessonFee(n, l);
+      if (p.money < fee) return `They want ${fee} b for a lesson.`;
+    }
+    const w = whereIs(state, n);
+    if (w?.doing === "working" && l.kind === "style") return "Not while they're working.";
+    if (p.needs.energy < 20) return "You're too tired for a lesson.";
+    return null;
+  }
+  function takeLesson(state, rng, n, l) {
+    const p = state.player;
+    const day = toDate(state.time).dayIndex;
+    const out = [];
+    const friend = n.player.closeness >= 25;
+    if (!friend) {
+      const fee = lessonFee(n, l);
+      p.money -= fee;
+      n.money += fee;
+      out.push(`You pay ${n.first} ${fee} b.`);
+    }
+    n.player.lastLessonDay = day;
+    const strict = STRICT.includes(n.personality);
+    const gentle = GENTLE.includes(n.personality);
+    const quality = (1.5 + Math.min(0.3, n.attributes.intelligence / 150) + (strict ? 0.2 : 0)) * (n.mood < 30 ? 0.8 : 1);
+    if (l.kind === "skill") {
+      const breaks = l.level >= 60 ? l.level : void 0;
+      const up = trainSkill(p, l.skill, 4 * quality, state.time, l.level, breaks);
+      out.push(`${n.first} shows you how they do it. ${strict ? "Again. And again. No praise." : gentle ? "Patiently, step by step." : "Sharp, practical advice."}`);
+      if (up) out.push(`${SKILLS[l.skill].name} is now ${p.skills[l.skill].level}.`);
+    } else {
+      const f = fighterOf(n);
+      const xp = gainStyleXp(p, l.style, (25 + l.level * 1.5) * quality);
+      out.push(`${n.first} drills you in ${styleName(l.style)} until your arms shake. (+${Math.round(xp)} ${styleName(l.style)} XP)`);
+      if (f.prof) gainProf(p, f.prof, 1.5);
+      const teachable = f.moves.filter((m2) => !p.combat.moves[m2] && MOVES[m2].sources?.includes("mentor") && MOVES[m2].tier <= maxMoveTier(p.combat.styles[l.style].level));
+      const m = teachable[0];
+      if (m) {
+        const key = `teach:${m}`;
+        count(p, key);
+        const need = MOVES[m].tier >= 3 ? 5 : 3;
+        if ((p.combat.counters[key] ?? 0) >= need) {
+          learnMove(p, m);
+          out.push(`At last it clicks: ${n.first} has taught you ${MOVES[m].name}!`);
+        } else out.push(`${n.first} is teaching you ${MOVES[m].name}. (${p.combat.counters[key]} of ${need} lessons)`);
+      }
+      if (strict && rng.chance(0.1)) out.push(`${n.first} doesn't pull a punch: ${injure(p, rng, "bruise")}.`);
+      if (l.level >= 35 && n.player.closeness >= 55) {
+        const st = p.combat.styles[l.style];
+        count(p, `master:${l.style}`);
+        if ((p.combat.counters[`master:${l.style}`] ?? 0) >= 10 && (st.bonusCap ?? 0) < 10) {
+          st.bonusCap = 10;
+          out.push(`${n.first} looks at you for a long time. "You were never meant to get this far. Good. Let's go further." (Your ${styleName(l.style)} limit rises by 10.)`);
+        }
+      }
+    }
+    changeCloseness(n, 1 + (gentle ? 0.5 : 0));
+    return out;
+  }
+  function sparBlocker(state, n) {
+    const f = fighterOf(n);
+    const day = toDate(state.time).dayIndex;
+    if (!f) return "They don't fight.";
+    if (n.player.closeness < 5) return "They don't know you well enough.";
+    if (n.player.lastSparDay === day) return "You've already sparred today.";
+    if (n.injured > 0 || n.sick > 0) return "They're in no state to fight.";
+    if (whereIs(state, n)?.doing === "working") return "Not while they're working.";
+    if (state.player.needs.energy < 25) return "You're too tired.";
+    return null;
+  }
+  function npcFoe(n) {
+    const f = fighterOf(n);
+    const lvl = f?.level ?? 1;
+    return {
+      name: n.first,
+      maxHp: 30 + n.attributes.toughness * 1.2,
+      att: 15 + n.attributes.agility + (n.skills.dodge ?? 0) * 0.5 + lvl * 0.8,
+      def: 12 + n.attributes.agility * 0.7 + (n.skills.dodge ?? 0) * 0.4 + lvl * 0.5,
+      power: 2 + n.attributes.strength / 7 + lvl * 0.06,
+      moves: f?.moves ?? []
+    };
+  }
+  function startSpar(state, n) {
+    const p = state.player;
+    n.player.lastSparDay = toDate(state.time).dayIndex;
+    return startFightWith(p, "villager", 1, null, { spar: { npc: n.id, why: "friendly" } }, npcFoe(n));
+  }
+  function insightChecks(p, f, rng) {
+    const out = [];
+    for (const m of new Set(f.seen ?? [])) {
+      const def = MOVES[m];
+      if (p.combat.moves[m] || !def.sources?.includes("insight")) continue;
+      if (def.tier > maxMoveTier(p.combat.styles[def.style].level)) continue;
+      const key = `insight:${m}`;
+      count(p, key);
+      const seen = p.combat.counters[key] ?? 1;
+      const chance = (0.06 + p.attributes.perception.level / 300 + p.attributes.intelligence.level / 400) * (1 + seen / 2) * (f.spar ? 1.5 : 1);
+      if (rng.chance(Math.min(0.9, chance))) {
+        learnMove(p, m);
+        out.push(`You watched how they did it, and you think you can do it too. You've learned ${def.name}!`);
+      } else if (seen === 1) out.push(`You notice how they used ${def.name}. If you see it again, you might work it out.`);
+    }
+    return out;
   }
 
   // src/systems/player/work.ts
@@ -8134,7 +8375,7 @@ button.move { border-color: #5d7a9a; }
       case "rivalChallenge":
         if (!npc) return out;
         if (choice === "spar") {
-          p.fight = startFightWith(p, "villager", 1, null, { spar: { npc: npc.id, why: "rival" } }, { name: npc.first, maxHp: 30 + npc.attributes.toughness * 1.2, att: 15 + npc.attributes.agility + (npc.skills.dodge ?? 0) * 0.5, def: 12 + npc.attributes.agility * 0.7 + (npc.skills.dodge ?? 0) * 0.4, power: 2 + npc.attributes.strength / 7 });
+          p.fight = startFightWith(p, "villager", 1, null, { spar: { npc: npc.id, why: "rival" } }, npcFoe(npc));
           out.push(`A crowd forms. ${npc.first} raises their fists.`);
         } else {
           deed(state, "lazy", 1, [npc.id, ...npc.ties.map((t) => t.id).slice(0, 4)]);
@@ -8644,12 +8885,18 @@ button.move { border-color: #5d7a9a; }
       }
     }
   }
+  var RARE_BOOKS = ["navigatorLog", "fieldSurgery", "flurryBook", "archerBook", "knifeBook", "talesBook", "katana"];
   function marketDaily(state, rng, dayIndex) {
     if (dayIndex % 7 === state.village.marketDay) auctionDayEnd(state, rng);
     if ((dayIndex + 1) % 7 === state.village.marketDay) {
       if (state.world.trader && rng.chance(0.6)) {
         const good = rng.pick(["spices", "rum", "honey", "tools"]);
         state.board.lots.push({ id: state.board.nextId++, item: { kind: "goods", good, qty: rng.int(3, 8) }, seller: null, sellerName: `the trader ${state.world.trader.ship}`, start: Math.round(GOODS[good].base * 3), value: Math.round(state.village.goods[good].price * 5) });
+      }
+      if (state.world.trader && rng.chance(0.2)) {
+        const item = newItem(state, rng.pick(RARE_BOOKS), 0.9 + rng.next() * 0.2);
+        const value = GEAR[item.id].price;
+        state.board.lots.push({ id: state.board.nextId++, item: { kind: "gear", item }, seller: null, sellerName: `the trader ${state.world.trader.ship}`, start: Math.round(value * 0.35), value });
       }
       for (const n of state.people.npcs) {
         if (n.alive || !n.gone || n.gone.day < dayIndex - 7 || n.money < 20) continue;
@@ -9030,6 +9277,79 @@ button.move { border-color: #5d7a9a; }
     if (s) parts.push(`${s} s`);
     if (r || parts.length === 0) parts.push(`${r} b`);
     return parts.join(" ");
+  }
+
+  // src/systems/growth/boosters.ts
+  function boostMult(_p, _time, _kind) {
+    return 1;
+  }
+
+  // src/systems/growth/books.ts
+  function bookInfo(item) {
+    return GEAR[item.id].book ?? null;
+  }
+  function books(p) {
+    return p.combat.gear.filter((g) => bookInfo(g));
+  }
+  function readBlocker(p, item) {
+    const b2 = bookInfo(item);
+    if (!b2) return "That's not a book.";
+    if (p.skills.literacy.level < b2.literacy) return `Too hard to read yet (Literacy ${b2.literacy}).`;
+    if (b2.kind === "move" && b2.move) {
+      const def = MOVES[b2.move];
+      if (p.combat.moves[b2.move]) return "You already know everything in it.";
+      if (def.tier > maxMoveTier(p.combat.styles[def.style].level)) return `Too advanced for you yet (${styleName(def.style)} level ${[0, 1, 10, 20, 35, 50, 70, 90][def.tier]}).`;
+    }
+    if (b2.kind === "skill" && (b2.skills ?? []).every((sk) => p.skills[sk].level >= (b2.upTo ?? 0))) return "It has nothing more to teach you.";
+    return null;
+  }
+  function bookTeaches(item) {
+    const b2 = bookInfo(item);
+    if (!b2) return "";
+    if (b2.kind === "move" && b2.move) return `teaches ${MOVES[b2.move].name}`;
+    return `${(b2.skills ?? []).map((s) => SKILLS[s].name).join(", ")} up to ${b2.upTo}${b2.breaksCeiling ? ", past your natural limit" : ""}`;
+  }
+  function readBook(state, rng, uid, hours = 1) {
+    const p = state.player;
+    const item = p.combat.gear.find((g) => g.uid === uid);
+    if (!item) return ["You don't have that book."];
+    const b2 = bookInfo(item);
+    const blocked = readBlocker(p, item);
+    if (blocked) return [blocked];
+    const name = GEAR[item.id].name;
+    const before = item.read ?? 0;
+    item.read = before + hours;
+    const study = boostMult(p, state.time, "study");
+    const out = [];
+    trainSkill(p, "literacy", 0.3 * hours * study, state.time, b2.literacy + 10);
+    if (b2.kind === "skill") {
+      for (const sk of b2.skills ?? []) {
+        const up = trainSkill(p, sk, 2.4 / Math.max(1, (b2.skills ?? []).length - 0.5) * 1.25 * hours * study, state.time, b2.upTo, b2.breaksCeiling ? b2.upTo : void 0);
+        if (up) out.push(`${SKILLS[sk].name} is now ${p.skills[sk].level}.`);
+      }
+      if (before < b2.hours && item.read >= b2.hours) {
+        count(p, "booksDone");
+        out.unshift(`You finish ${name}. You'll get more from it if you read it again.`);
+      } else out.unshift(`You read ${name} for ${hours === 1 ? "an hour" : `${hours} hours`}.`);
+      return out;
+    }
+    const move = b2.move;
+    const def = MOVES[move];
+    if (item.read < b2.hours) return [`You read ${name} and practise the drawings in your head. (${Math.floor(item.read)} of ${b2.hours} hours)`];
+    const chance = Math.min(0.95, 0.45 + p.attributes.intelligence.level / 100 + p.skills.literacy.level / 200);
+    if (rng.chance(chance)) {
+      learnMove(p, move);
+      count(p, "booksDone");
+      return [`You finish ${name} and try it in the yard until it works. You've learned ${def.name}!`];
+    }
+    item.read = b2.hours * 0.75;
+    return [`You reach the end of ${name}, but something doesn't click. You'll have to go over the hard parts again.`];
+  }
+  function bookProgress(item) {
+    const b2 = bookInfo(item);
+    if (!b2) return "";
+    const r = Math.floor(item.read ?? 0);
+    return r >= b2.hours ? "read" : `${r} of ${b2.hours} hours read`;
   }
 
   // src/systems/player/creation.ts
@@ -9480,10 +9800,11 @@ button.move { border-color: #5d7a9a; }
             trainSkill(pl, subj, 5, s.time, 60);
             trainAttribute(pl, "intelligence", 0.8, s.time, 40);
             noticed(s, "studious", 0.5);
+            const mates = classmates(s, _r);
             const per = pl.hidden.personality;
             if (per === "curious") pl.needs.stress = Math.max(0, pl.needs.stress - 4);
             if (per === "freespirit" || per === "lazy") pl.needs.stress = Math.min(100, pl.needs.stress + 3);
-            return [`Three hours of ${label}. Your head is full.`];
+            return [`Three hours of ${label}. Your head is full.`, ...mates];
           }
         });
       }
@@ -9526,6 +9847,21 @@ button.move { border-color: #5d7a9a; }
       add({
         ...trainingAction("swim", "Swim in the harbour", "Laps between the boats.", 60, { endurance: 1 }, { swimming: 2 }, 25, p, 0.01),
         blocked: state.weather.kind === "Storm" ? "Not in a storm. You'd drown." : null
+      });
+    }
+    for (const b2 of books(p)) {
+      const name = GEAR[b2.id].name;
+      add({
+        id: `read-${b2.uid}`,
+        label: `Read: ${name} (1 h)`,
+        detail: `${bookTeaches(b2)}. ${bookProgress(b2)}.`,
+        minutes: 60,
+        activity: { kind: "study", effort: 0.7 },
+        blocked: readBlocker(p, b2) ?? (d.hour >= 22 || d.hour < 5 ? "Too dark to read." : null),
+        run: (s, r) => {
+          noticed(s, "studious", 0.2);
+          return readBook(s, r, b2.uid, 1);
+        }
       });
     }
     const guard = guardContractHere(state);
@@ -9581,6 +9917,19 @@ button.move { border-color: #5d7a9a; }
       }
     }
     return acts;
+  }
+  function classmates(state, rng) {
+    const day = toDate(state.time).dayIndex;
+    const kids = living(state).filter((n2) => {
+      const a = Math.floor((day - n2.born) / 120);
+      return a >= 10 && a <= 17 && n2.household !== PLAYER_HOUSEHOLD;
+    });
+    if (!kids.length) return [];
+    const n = rng.pick(kids);
+    const first = !n.player.met;
+    n.player.met = true;
+    changeCloseness(n, n.personality === "proud" || n.personality === "vengeful" ? -0.5 : 1.2);
+    return [first ? `You sit next to ${n.first} ${n.family}. You've seen them around, but never really talked.` : `${n.first} ${n.personality === "proud" ? "shows off every answer" : "whispers jokes through the lesson"}.`];
   }
   function sleepMinutes(state) {
     const d = toDate(state.time);
@@ -10264,6 +10613,9 @@ button.move { border-color: #5d7a9a; }
       if (acquaintancesOf(state, n).length) add("other", "Ask about someone they know\u2026");
       add("gift", "Give a gift\u2026");
       add("help", "Ask for help", c2 < 25 ? "Only friends will help you." : null);
+      const lessons = lessonsFrom(state, n);
+      if (lessons.length) add("lesson", `Ask for a lesson\u2026 (${lessons.map(lessonName).join(", ")})`, lessons.every((l) => lessonBlocker(state, n, l)) ? lessonBlocker(state, n, lessons[0]) : null);
+      if (fighterOf(n)) add("spar", "Ask to spar", sparBlocker(state, n));
       const q = n.player.quest;
       if (q?.status === "offered") {
         add("accept", `Accept their favour: ${questSummary(state, n)}`);
@@ -10310,6 +10662,22 @@ button.move { border-color: #5d7a9a; }
         break;
       case "complete":
         r = completeQuest(state, rng, n);
+        break;
+      case "lesson": {
+        const l = lessonsFrom(state, n)[Number(arg ?? 0)];
+        const why = l ? lessonBlocker(state, n, l) : "They can't teach you that.";
+        if (!l || why) {
+          r = { lines: [{ who: "note", text: why ?? "" }], minutes: 0 };
+          break;
+        }
+        const lines = takeLesson(state, rng, n, l);
+        r = { lines: [{ who: "you", text: `Will you teach me ${lessonName(l).toLowerCase()}?` }, ...lines.map((text) => ({ who: "note", text }))], minutes: 0 };
+        const adv2 = advancePlayer(state, rng, 120, { kind: "train", effort: l.kind === "style" ? 1.6 : 0.9 });
+        return { ...r, advance: adv2 };
+      }
+      case "spar":
+        state.player.fight = startSpar(state, n);
+        r = { lines: [{ who: "them", text: "Alright. Don't cry if I knock you down." }], minutes: 0 };
         break;
     }
     const adv = r.minutes > 0 ? advancePlayer(state, rng, r.minutes, { kind: "social", effort: 0.5 }) : null;
@@ -10963,6 +11331,14 @@ ${e.stack ?? ""}` : String(e);
       <button data-gift="coin" ${p.money < 10 ? "disabled" : ""}>10 b</button>
       ${goods.length ? "" : `<span class="fine">Your bag is empty. Buy something to give.</span>`}
       <button data-sub="">Cancel</button></div>`;
+    } else if (view.sub === "lesson") {
+      const ls = lessonsFrom(state, n);
+      sub = `<div class="sub"><span class="fine">Two hours. Friends teach free; others want paying.${n.player.closeness < 25 ? "" : " They'll teach you for nothing."}</span>
+      ${ls.map((l, i) => {
+        const why = lessonBlocker(state, n, l);
+        return `<button data-lesson="${i}" ${why ? "disabled" : ""} title="${esc(why ?? "")}">${esc(lessonName(l))} <span class="fine">(they're ${l.level}${n.player.closeness < 25 ? `, ${lessonFee(n, l)} b` : ""})${why ? ` \xB7 ${esc(why)}` : ""}</span></button>`;
+      }).join("")}
+      <button data-sub="">Cancel</button></div>`;
     } else if (view.sub === "other") {
       const others = acquaintancesOf(state, n);
       sub = `<div class="sub"><span class="fine">Ask about:</span>
@@ -11154,7 +11530,11 @@ ${e.stack ?? ""}` : String(e);
       }
     } else if (f.result === "lost" && f.spar) {
       title = "You yielded";
-      lines.push(f.spar.why === "bully" ? "They laugh and take what's in your pockets. It stings more than the bruises." : "You lost. The crowd goes back to its business.");
+      lines.push(f.spar.why === "bully" ? "They laugh and take what's in your pockets. It stings more than the bruises." : f.spar.why === "friendly" ? "You raise a hand. They help you up and tell you what you did wrong." : "You lost. The crowd goes back to its business.");
+      if (f.spar.why === "friendly") {
+        const npc = living(state).find((n) => n.id === f.spar.npc);
+        if (npc) changeCloseness(npc, 1);
+      }
       if (f.spar.why === "bully") {
         const took = Math.min(5, Math.floor(p.money));
         p.money -= took;
@@ -11167,6 +11547,7 @@ ${e.stack ?? ""}` : String(e);
     }
     if (f.village === "raid") lines.push(...raidResult(state, f.result === "won"));
     if (f.village === "guard" && !p.dead) lines.push(...guardNightDone(state, f.result === "won" || f.result === "escaped"));
+    if (!p.dead && f.seen?.length) lines.push(...insightChecks(p, f, rng));
     const found = checkDiscoveries(p);
     for (const m of found) lines.push(`You've worked out a new move through practice: ${m}!`);
     if (!p.dead && !p.captive && f.result !== "lost") advancePlayer(state, rng, minutes, { kind: "train", effort: 2 });
@@ -11179,9 +11560,14 @@ ${e.stack ?? ""}` : String(e);
     const p = state.player;
     const lines = [];
     const npc = f.spar?.npc !== null && f.spar?.npc !== void 0 ? living(state).find((n) => n.id === f.spar.npc) : void 0;
-    deed(state, "tough", 3, npc ? [npc.id, ...npc.ties.map((t) => t.id).slice(0, 5)] : [], npc);
+    deed(state, "tough", f.spar?.why === "friendly" ? 0.5 : 3, npc ? [npc.id, ...npc.ties.map((t) => t.id).slice(0, 5)] : [], npc);
     if (npc) {
       npc.player.met = true;
+      if (f.spar.why === "friendly") {
+        changeCloseness(npc, 2);
+        lines.push(`${npc.first} laughs, rubbing their arm. "Not bad. Again tomorrow?"`);
+        return lines;
+      }
       if (f.spar.why === "rival") {
         npc.player.closeness = Math.min(54, npc.player.closeness + 4);
         lines.push(`${npc.first} spits, then grins despite themselves. "Next month. I'll be ready."`);
@@ -11642,8 +12028,8 @@ ${e.stack ?? ""}` : String(e);
     const gear = c2.gear.map((g) => {
       const def = gearDef(g);
       const on = c2.equipped.weapon === g.uid || c2.equipped.armour === g.uid;
-      const btn = g.id === "bottledMap" ? `<button class="mini" data-openbottle>Open it</button>` : def.slot === "kit" || def.slot === "valuable" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
-      return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? ' <span class="tag good">in use</span>' : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}${def.prof && PROFICIENCIES[def.prof] ? ` (${esc(PROFICIENCIES[def.prof].name.toLowerCase())})` : ""}${def.ammo ? `, fires ${esc(AMMO[def.ammo].name.toLowerCase())}` : ""}, damage \xD7${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : "kit"} \xB7 quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` \xB7 edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
+      const btn = g.id === "bottledMap" ? `<button class="mini" data-openbottle>Open it</button>` : def.slot === "kit" || def.slot === "valuable" || def.slot === "book" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
+      return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? ' <span class="tag good">in use</span>' : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}${def.prof && PROFICIENCIES[def.prof] ? ` (${esc(PROFICIENCIES[def.prof].name.toLowerCase())})` : ""}${def.ammo ? `, fires ${esc(AMMO[def.ammo].name.toLowerCase())}` : ""}, damage \xD7${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : def.slot === "book" ? `book: ${esc(bookTeaches(g))}; needs Literacy ${def.book?.literacy ?? 0}; ${esc(bookProgress(g))} (read it from the Here tab)` : "kit"} \xB7 quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` \xB7 edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
     }).join("");
     return `<section class="panel">
     <h2>Fighting</h2>
@@ -12157,7 +12543,7 @@ ${e.stack ?? ""}` : String(e);
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.5.1")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.5.2")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -12751,8 +13137,9 @@ ${e.stack ?? ""}` : String(e);
         talk2.transcript.push(...out.lines);
         talk2.sub = null;
       }
-      if (app.state?.player?.dead) {
+      if (app.state?.player?.dead || app.state?.player?.fight) {
         talk2 = null;
+        render3();
         return;
       }
       render3();
@@ -12761,7 +13148,7 @@ ${e.stack ?? ""}` : String(e);
     };
     onClickAll(o, "[data-say]", (el) => {
       const kind = el.dataset.say;
-      if (kind === "gift" || kind === "other") {
+      if (kind === "gift" || kind === "other" || kind === "lesson") {
         talk2.sub = kind;
         refreshOverlay();
         return;
@@ -12774,6 +13161,7 @@ ${e.stack ?? ""}` : String(e);
     });
     onClickAll(o, "[data-gift]", (el) => say2("gift", el.dataset.gift));
     onClickAll(o, "[data-ask]", (el) => say2("other", Number(el.dataset.ask)));
+    onClickAll(o, "[data-lesson]", (el) => say2("lesson", Number(el.dataset.lesson)));
   }
   function wireTab() {
     const s = app.state;
@@ -12971,6 +13359,7 @@ ${e.stack ?? ""}` : String(e);
       <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
       <button id="dbg-xp">+500 style XP each</button>
       <button id="dbg-bow">Hunting bow, 40 arrows, 40 stones</button>
+      <button id="dbg-books">Five books, Literacy 40</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
       <button id="dbg-event">Next story event</button>
@@ -13058,6 +13447,10 @@ ${e.stack ?? ""}` : String(e);
       });
       byId("dbg-xp").onclick = () => app.change(() => {
         for (const st of Object.values(p.combat.styles)) st.xp += 500;
+      });
+      byId("dbg-books").onclick = () => app.change(() => {
+        for (const b2 of ["primer", "herbBook", "streetFighter", "footworkBook", "flurryBook"]) addGear(p.combat, b2, 1);
+        p.skills.literacy.level = Math.max(p.skills.literacy.level, 40);
       });
       byId("dbg-bow").onclick = () => app.change(() => {
         const b2 = addGear(p.combat, "huntingBow", 1);

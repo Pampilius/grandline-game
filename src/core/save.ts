@@ -1,6 +1,6 @@
 import { GOODS } from "../data/goods";
 import { type GameState, SAVE_VERSION, validateState } from "./state";
-import { generatePeople } from "../systems/people/generate";
+import { addRetiredLegend, generatePeople } from "../systems/people/generate";
 import { addPlayerFamily } from "../systems/people/family";
 import { generateIsland } from "../systems/island/generate";
 import { newCombatState, START_LOADOUTS } from "../systems/combat/gear";
@@ -102,6 +102,12 @@ function migrate(raw: { saveVersion: number }): GameState {
       for (const g of c.gear) { const prof = (GEAR[g.id] as GearDef).prof; if (prof && PROFICIENCIES[prof]) c.prof[prof] = Math.max(c.prof[prof] ?? 0, 10); }
     }
     raw.saveVersion = 7;
+  }
+  if (raw.saveVersion === 7) {
+    // v0.5.1: the retired legend joins villages that have the feature.
+    const s = raw as unknown as GameState;
+    if (s.village.features.retiredLegend && !s.people.npcs.some((n) => n.legend)) addRetiredLegend(s, s.people);
+    raw.saveVersion = 8;
   }
   return raw as GameState;
 }

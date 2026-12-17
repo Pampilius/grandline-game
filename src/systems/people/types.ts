@@ -6,6 +6,8 @@ import type { GoalId, QuestHook, RepTag, RoleId, Willingness } from "../../data/
 import type { PersonalityId } from "../../data/personalities";
 import type { ProfessionId } from "../../data/professions";
 import type { AttributeId, SkillId } from "../../data/skills";
+import type { MoveId, StyleId } from "../../data/moves";
+import type { Proficiency } from "../../data/gear";
 
 export type TieKind = "parent" | "child" | "spouse" | "sibling" | "friend" | "rival" | "sweetheart";
 
@@ -42,6 +44,9 @@ export interface PlayerTie {
   recentLines: number[];
   /** Things they remember about you (short). */
   memories: string[];
+  /** Last day they gave you a lesson / sparred with you. */
+  lastLessonDay?: number;
+  lastSparDay?: number;
 }
 
 export interface Npc {
@@ -76,6 +81,10 @@ export interface Npc {
   alive: boolean;
   /** Left the island (or died); kept for history. */
   gone: null | { day: number; why: string };
+  /** A fighter set by hand (the retired legend); others are derived from their trade. */
+  fighter?: { style: StyleId; level: number; moves: MoveId[]; prof: Proficiency | null };
+  /** The retired legend (design 02 §3 feature). */
+  legend?: boolean;
 }
 
 export interface Gossip {

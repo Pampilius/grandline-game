@@ -1,6 +1,6 @@
 // The weekly auction, the listing board and buy orders (design 08 §4). NPCs bid with their own
 // money and wants; you can consign, list, and post orders.
-import { GEAR, type GearDef } from "../../data/gear";
+import { GEAR, type GearDef, type GearId } from "../../data/gear";
 import { GOODS, type GoodId } from "../../data/goods";
 import type { Rng } from "../../core/rng";
 import type { GameState } from "../../core/state";
@@ -12,7 +12,7 @@ import { trainSkill } from "../player/progress";
 import { advancePlayer } from "../player/time";
 import { gearDef } from "../combat/gear";
 import { atBoard, today } from "./contracts";
-import { addDeed, itemName, itemValue } from "./deeds";
+import { addDeed, itemName, itemValue, newItem } from "./deeds";
 import type { Listing, Lot, LotItem } from "./types";
 
 export function lotName(item: LotItem): string {
@@ -342,6 +342,8 @@ function ordersDaily(state: GameState, rng: Rng): void {
 }
 
 // ---------- Daily ----------
+const RARE_BOOKS: GearId[] = ["navigatorLog", "fieldSurgery", "flurryBook", "archerBook", "knifeBook", "talesBook", "katana"];
+
 export function marketDaily(state: GameState, rng: Rng, dayIndex: number): void {
   // The day that just ended was market day: settle the auction.
   if (dayIndex % 7 === state.village.marketDay) auctionDayEnd(state, rng);
@@ -350,6 +352,12 @@ export function marketDaily(state: GameState, rng: Rng, dayIndex: number): void 
     if (state.world.trader && rng.chance(0.6)) {
       const good = rng.pick(["spices", "rum", "honey", "tools"] as GoodId[]);
       state.board.lots.push({ id: state.board.nextId++, item: { kind: "goods", good, qty: rng.int(3, 8) }, seller: null, sellerName: `the trader ${state.world.trader.ship}`, start: Math.round(GOODS[good].base * 3), value: Math.round(state.village.goods[good].price * 5) });
+    }
+    // Now and then a trader brings a rare book (design 04 §5: rare books break ceilings, teach moves).
+    if (state.world.trader && rng.chance(0.2)) {
+      const item = newItem(state, rng.pick(RARE_BOOKS), 0.9 + rng.next() * 0.2);
+      const value = (GEAR[item.id] as GearDef).price;
+      state.board.lots.push({ id: state.board.nextId++, item: { kind: "gear", item }, seller: null, sellerName: `the trader ${state.world.trader.ship}`, start: Math.round(value * 0.35), value });
     }
     for (const n of state.people.npcs) {
       if (n.alive || !n.gone || n.gone.day < dayIndex - 7 || n.money < 20) continue;

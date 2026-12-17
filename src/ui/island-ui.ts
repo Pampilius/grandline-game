@@ -12,6 +12,7 @@ import {
   ammoForSale, ammoPrice, armourOf, buyAmmo, buyGear, canRaiseStyle, currentStyle, defaultLoadout, discoveryProgress, equip, gearDef, gearForSale, gearPrice, knownMoves, mapsForSale,
   raiseStyle, sellGear, setLoadout, usable, weaponOf,
 } from "../systems/combat/gear";
+import { bookProgress, bookTeaches } from "../systems/growth/books";
 import { captiveDay, type CaptiveChoice, deathHint, finishFight, type FightReport } from "../systems/combat/outcomes";
 import { isKnown, terrainAt } from "../systems/island/generate";
 import { cdef, direction, groupName, hostile } from "../systems/island/groups";
@@ -280,8 +281,8 @@ export function fightingSection(state: GameState): string {
   const gear = c.gear.map((g) => {
     const def = gearDef(g);
     const on = c.equipped.weapon === g.uid || c.equipped.armour === g.uid;
-    const btn = g.id === "bottledMap" ? `<button class="mini" data-openbottle>Open it</button>` : def.slot === "kit" || def.slot === "valuable" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
-    return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? " <span class=\"tag good\">in use</span>" : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}${def.prof && PROFICIENCIES[def.prof] ? ` (${esc(PROFICIENCIES[def.prof]!.name.toLowerCase())})` : ""}${def.ammo ? `, fires ${esc(AMMO[def.ammo].name.toLowerCase())}` : ""}, damage ×${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : "kit"} · quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` · edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
+    const btn = g.id === "bottledMap" ? `<button class="mini" data-openbottle>Open it</button>` : def.slot === "kit" || def.slot === "valuable" || def.slot === "book" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
+    return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? " <span class=\"tag good\">in use</span>" : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}${def.prof && PROFICIENCIES[def.prof] ? ` (${esc(PROFICIENCIES[def.prof]!.name.toLowerCase())})` : ""}${def.ammo ? `, fires ${esc(AMMO[def.ammo].name.toLowerCase())}` : ""}, damage ×${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : def.slot === "book" ? `book: ${esc(bookTeaches(g))}; needs Literacy ${def.book?.literacy ?? 0}; ${esc(bookProgress(g))} (read it from the Here tab)` : "kit"} · quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` · edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
   }).join("");
   return `<section class="panel">
     <h2>Fighting</h2>

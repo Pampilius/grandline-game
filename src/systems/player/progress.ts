@@ -54,7 +54,7 @@ function learnerMultiplier(p: Player): number {
  * Give XP to a skill. `taskLevel` = how hard the task is (defaults to your level, i.e. normal).
  * Returns the number of levels gained.
  */
-export function trainSkill(p: Player, skill: SkillId, base: number, time: number, taskLevel?: number): number {
+export function trainSkill(p: Player, skill: SkillId, base: number, time: number, taskLevel?: number, breakCeiling?: number): number {
   const s = p.skills[skill];
   const apt = APTITUDE_INFO[s.aptitude];
   const def = SKILLS[skill];
@@ -62,7 +62,7 @@ export function trainSkill(p: Player, skill: SkillId, base: number, time: number
   if (def.category === "Knowledge" || def.category === "Crafting" || def.category === "Sea")
     mult *= 0.8 + p.attributes.intelligence.level / 100;
   // Past your natural ceiling, learning slows to a crawl (masters and rare books can break it).
-  if (s.level >= apt.ceiling) mult *= 0.1;
+  if (s.level >= apt.ceiling && !(breakCeiling !== undefined && s.level < breakCeiling)) mult *= 0.1;
   const gained = addXp(s, base * mult, 100);
   // The governing attribute grows a little too.
   trainAttribute(p, def.attribute, base * 0.12, time);

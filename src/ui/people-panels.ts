@@ -1,5 +1,6 @@
 // People UI: who's here, the conversation panel, the People tab, reputation, event pop-ups.
 // State in, HTML out; wiring is in main-screen.ts.
+import { lessonBlocker, lessonFee, lessonName, lessonsFrom } from "../systems/growth/mentors";
 import { GOODS, type GoodId } from "../data/goods";
 import { LOCATIONS } from "../data/locations";
 import { GOALS, REP_INFO, ROLES, type RoleId } from "../data/people";
@@ -60,7 +61,7 @@ export function peopleHere(state: GameState): string {
 export interface TalkView {
   npcId: number;
   transcript: { who: "them" | "you" | "note"; text: string }[];
-  sub: null | "gift" | "other";
+  sub: null | "gift" | "other" | "lesson";
 }
 
 export function conversationPanel(state: GameState, view: TalkView): string {
@@ -77,6 +78,11 @@ export function conversationPanel(state: GameState, view: TalkView): string {
       ${goods.map((g) => `<button data-gift="${g}">${esc(GOODS[g].name)}${known.includes("likes") && n.likes.includes(g) ? " ♥" : ""}${known.includes("dislikes") && n.dislikes.includes(g) ? " ✗" : ""}</button>`).join("")}
       <button data-gift="coin" ${p.money < 10 ? "disabled" : ""}>10 b</button>
       ${goods.length ? "" : `<span class="fine">Your bag is empty. Buy something to give.</span>`}
+      <button data-sub="">Cancel</button></div>`;
+  } else if (view.sub === "lesson") {
+    const ls = lessonsFrom(state, n);
+    sub = `<div class="sub"><span class="fine">Two hours. Friends teach free; others want paying.${n.player.closeness < 25 ? "" : " They'll teach you for nothing."}</span>
+      ${ls.map((l, i) => { const why = lessonBlocker(state, n, l); return `<button data-lesson="${i}" ${why ? "disabled" : ""} title="${esc(why ?? "")}">${esc(lessonName(l))} <span class="fine">(they're ${l.level}${n.player.closeness < 25 ? `, ${lessonFee(n, l)} b` : ""})${why ? ` · ${esc(why)}` : ""}</span></button>`; }).join("")}
       <button data-sub="">Cancel</button></div>`;
   } else if (view.sub === "other") {
     const others = acquaintancesOf(state, n);

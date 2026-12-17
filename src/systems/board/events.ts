@@ -9,6 +9,7 @@ import type { GameState } from "../../core/state";
 import { addLog } from "../simulation";
 import { gainStyleXp } from "../combat/gear";
 import { startFightWith } from "../combat/fight";
+import { npcFoe } from "../growth/mentors";
 import { ageOf, fullName } from "../people/generate";
 import { deed, living, npcById } from "../people/gossip";
 import { changeCloseness, jobName } from "../people/talk";
@@ -274,7 +275,7 @@ export function resolveStory(state: GameState, rng: Rng, eventId: number, choice
     case "rivalChallenge":
       if (!npc) return out;
       if (choice === "spar") {
-        p.fight = startFightWith(p, "villager", 1, null, { spar: { npc: npc.id, why: "rival" } }, { name: npc.first, maxHp: 30 + npc.attributes.toughness * 1.2, att: 15 + npc.attributes.agility + (npc.skills.dodge ?? 0) * 0.5, def: 12 + npc.attributes.agility * 0.7 + (npc.skills.dodge ?? 0) * 0.4, power: 2 + npc.attributes.strength / 7 });
+        p.fight = startFightWith(p, "villager", 1, null, { spar: { npc: npc.id, why: "rival" } }, npcFoe(npc));
         out.push(`A crowd forms. ${npc.first} raises their fists.`);
       } else { deed(state, "lazy", 1, [npc.id, ...npc.ties.map((t) => t.id).slice(0, 4)]); out.push(`"Coward," ${npc.first} calls after you, loud enough for the whole square.`); }
       return out;
