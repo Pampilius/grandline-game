@@ -274,7 +274,7 @@ export const ROLE_IDS = Object.keys(ROLES) as RoleId[];
 export const WORKPLACE: Partial<Record<ProfessionId, LocationId>> = {
   fisher: "fishMarket", fish_salter: "saltingShed", saltworker: "saltworks", farmer: "farms", gardener: "farms",
   orchardist: "orchard", butcher: "butcher", miller: "mill", baker: "bakery", woodcutter: "woodcutters", brewer: "tavern",
-  ropemaker: "ropewalk", tanner: "tannery", tailor: "tailor", smith: "smithy", herbalist: "herbalist", carpenter: "carpenter",
+  ropemaker: "ropewalk", miner: "mine", tanner: "tannery", tailor: "tailor", smith: "smithy", herbalist: "herbalist", carpenter: "carpenter",
   boatwright: "boatShed", labourer: "warehouses", dockhand: "harbour", servant: "lanes", sailor: "harbour",
   shopkeeper: "market", merchant: "generalStore", innkeeper: "tavern", guard: "militiaYard", hunter: "woodcutters",
   marine: "marinePost", clergy: "shrine", doctor: "clinic", teacher: "school", official: "mayorsHall", landowner: "farms",

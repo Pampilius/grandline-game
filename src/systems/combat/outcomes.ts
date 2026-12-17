@@ -259,7 +259,7 @@ function knockedOut(state: GameState, rng: Rng, f: FightState): FightReport {
   // Robbers: take your things, sometimes take you.
   lines.push(...robbed(state, rng, "You wake up with a split lip and empty pockets."));
   const camp = state.island.sites.find((s) => s.kind === "banditCamp");
-  if (camp && p.map && f.foes[0]!.creature === "bandit" && rng.chance(0.4)) {
+  if (camp && p.map && (CREATURES[f.foes[0]!.creature] as CreatureDef).home === "banditCamp" && rng.chance(0.4)) {
     p.captive = { by: f.foes[0]!.creature, siteId: camp.id, since: day, ransom: 40 + rng.int(0, 60), escapes: 0, worked: 0 };
     if (p.map) { p.map.x = camp.x; p.map.y = camp.y; p.map.path = []; }
     lines.push("They don't leave you, though. They tie your hands and drag you to their camp.");

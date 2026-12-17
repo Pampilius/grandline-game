@@ -25,7 +25,7 @@ export const PROF_SKILLS: Partial<Record<ProfessionId, SkillId[]>> = {
   fisher: ["fishing", "swimming", "weatherSense", "sailing"], fish_salter: ["cooking", "labouring"], saltworker: ["labouring"],
   farmer: ["farming", "labouring"], gardener: ["farming", "herbalism"], orchardist: ["farming", "climbing"], butcher: ["butchery", "commerce"],
   miller: ["labouring", "numeracy"], baker: ["cooking", "commerce"], woodcutter: ["woodcutting", "labouring"], brewer: ["brewing", "commerce"],
-  ropemaker: ["tailoring", "labouring"], tanner: ["leatherworking", "butchery"], tailor: ["tailoring", "commerce"], smith: ["blacksmithing", "labouring"],
+  ropemaker: ["tailoring", "labouring"], miner: ["mining", "labouring", "climbing"], tanner: ["leatherworking", "butchery"], tailor: ["tailoring", "commerce"], smith: ["blacksmithing", "labouring"],
   herbalist: ["herbalism", "medicine", "foraging"], carpenter: ["carpentry", "construction"], boatwright: ["shipwright", "carpentry"],
   labourer: ["labouring", "construction"], dockhand: ["labouring", "athletics"], servant: ["cooking", "labouring"], sailor: ["sailing", "navigation", "swimming"],
   shopkeeper: ["commerce", "haggling", "numeracy"], merchant: ["commerce", "haggling", "persuasion", "numeracy", "literacy"],
@@ -36,7 +36,7 @@ export const PROF_SKILLS: Partial<Record<ProfessionId, SkillId[]>> = {
 };
 
 const PROF_ATTRS: Partial<Record<ProfessionId, Partial<Record<AttributeId, number>>>> = {
-  dockhand: { strength: 10, endurance: 8 }, labourer: { strength: 8, endurance: 8 }, woodcutter: { strength: 10, endurance: 6 },
+  dockhand: { strength: 10, endurance: 8 }, miner: { strength: 10, toughness: 6, endurance: 6 }, labourer: { strength: 8, endurance: 8 }, woodcutter: { strength: 10, endurance: 6 },
   saltworker: { endurance: 6, strength: 4 }, fisher: { endurance: 6, agility: 3 }, sailor: { agility: 6, endurance: 6 },
   smith: { strength: 10, toughness: 5 }, guard: { strength: 8, agility: 6, toughness: 6, endurance: 4 },
   marine: { strength: 10, agility: 8, toughness: 8, endurance: 8 }, hunter: { perception: 8, agility: 6, endurance: 4 },

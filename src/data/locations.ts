@@ -44,6 +44,7 @@ export const LOCATIONS = {
   backAlleys: { name: "Back alleys", district: "Residential", hours: null, requires: "core", description: "Behind the tavern and warehouses. Not safe at night." },
   carpenter: { name: "Carpenter's workshop", district: "Residential", hours: [7, 18], requires: { profession: "carpenter" }, workers: ["carpenter"], description: "Furniture, beams, repairs." },
   herbalist: { name: "Herbalist", district: "Residential", hours: [8, 18], requires: { profession: "herbalist" }, workers: ["herbalist"], description: "Dried plants, remedies, odd smells." },
+  mine: { name: "The mine", district: "Outskirts", hours: [6, 18], requires: { profession: "miner" }, workers: ["miner"], description: "A black mouth in the hillside, rails, carts, and lamp smoke." },
   dojo: { name: "Dojo", district: "Residential", hours: [6, 20], requires: { feature: "dojo" }, description: "A training floor and a strict master." },
   blackMarket: { name: "Black market", district: "Residential", hours: [22, 4], requires: { feature: "blackMarket" }, description: "Fences and contraband, if you know the knock." },
   school: { name: "School", district: "Village Center", hours: [8, 14], requires: { feature: "school" }, workers: ["teacher"], description: "Lessons in letters, numbers and the wider world." },

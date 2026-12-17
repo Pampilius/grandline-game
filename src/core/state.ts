@@ -16,7 +16,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -211,6 +211,7 @@ export function validateState(state: GameState): string[] {
     for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
     for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
     if (!pl.combat.styles.sniper) p.push("no sniper style");
+    if (bad(pl.body.water) || pl.body.water < 0 || pl.body.water > 100 || bad(pl.body.skin) || pl.body.skin < 0) p.push("water invalid");
     if (bad(pl.body.sore) || pl.body.sore < 0 || pl.body.sore > 100) p.push("soreness invalid");
     if (bad(pl.body.protein) || pl.body.protein < 0 || pl.body.protein > 1) p.push("protein invalid");
     for (const b of pl.buffs) if (!(b.id in BOOSTERS) || bad(b.until)) p.push(`buff ${b.id} invalid`);

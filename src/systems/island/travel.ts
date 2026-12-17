@@ -131,6 +131,7 @@ export function leaveVillage(state: GameState): string {
   const is = state.island;
   p.map = { x: is.vx, y: is.vy, path: [], progress: 0, careful: false };
   p.camp = null;
+  if (p.combat.gear.some((g) => g.id === "waterskin")) p.body.skin = 2;
   return "You walk out past the last houses. The island opens up in front of you.";
 }
 

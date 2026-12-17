@@ -145,6 +145,8 @@ export function createPlayer(state: GameState, c: CreationChoices, rng: Rng): Pl
       proteinToday: 0,
       protein: 0.6,
       sore: 0,
+      water: 100,
+      skin: 0,
     },
     health: { parts: {} as Player["health"]["parts"], blood: 100, injuries: [], nextInjuryId: 1 },
     needs: { hunger: 75, energy: 90, stress: 20 },

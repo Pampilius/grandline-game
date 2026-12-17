@@ -34,6 +34,20 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-17 (Milestone 6 build, Claude's calls — Zohaib can overrule)**
+- With a ranged weapon in hand you start a fight far away if you saw them first; up close bows and slings are clumsy (−15). Stones are free on beaches; arrows and knives can be picked up after a win.
+- Proficiency is tracked only for Swordsman and Sniper weapon types (Brawler has none, per design 05). It's capped near the style's aptitude ceiling.
+- Loadouts: each style keeps its own moves; 4 moves + 1 stance, +1 slot at style levels 10, 20, 35.
+- Books are gear items you own (so they can be lost, stolen, auctioned). Reading is an hour at a time, not after 22:00. Move books need the style level for the move's tier.
+- Mentors are ordinary villagers who are much better than you; friends teach free, acquaintances for a fee, proud/traditional/loner people only friends. One lesson per mentor per day. Masters (Expert+) break skill ceilings; the retired legend can raise a style's limit by 10.
+- Insight works on any person who fights you with real moves, including bandits; you can only pick up moves of a tier your style allows.
+- Talent slots: 3; +1 at age 16, +1 at Power tier 3, +1 after six talent levels; max 6. 17 talents, chosen so each one's unlock is something the game already tracks.
+- Muscle needs protein (fish, meat, eggs) and rest; soreness is a new body stat. Boosters are bought and carried, then used.
+- Routines are "do it 3 or 6 times" with automatic stops, not multi-day schedules (those can come with followers and building).
+- Mountain and desert islands keep the same island shape; only the interior, sites, creatures and economy change. Coastal generation is unchanged.
+- Water is a need only out in the desert wilds. A waterskin holds two drinks.
+- New professions: miners (mountain mines), with a player job as a mine hand.
+
 **2026-12-17 (Milestone 5 build, Claude's calls — Zohaib can overrule)**
 - The notice board is in the square; the Board tab can be read anywhere but taking, haggling and collecting happen at the board.
 - You hold at most 2 contracts; 3–5 are on offer; you can haggle once per contract; missed deadlines cost closeness and leave an "unreliable" deed.

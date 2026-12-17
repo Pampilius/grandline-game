@@ -1,3 +1,7 @@
+import { newItem, addDeed } from "../board/deeds";
+import { GEAR, type GearDef, type GearId } from "../../data/gear";
+import { FAUNA } from "../../data/fauna";
+import type { CreatureId } from "../../data/creatures";
 import { type Workout, workout } from "../growth/training";
 import { useBooster } from "../growth/boosters";
 import { type BoosterDef, type BoosterId, BOOSTERS } from "../../data/boosters";
@@ -5,7 +9,7 @@ import { talent } from "../growth/talents";
 // Time on the island (design 11): walking, groups moving, being spotted and spotting,
 // encounters (fight / run / talk / pay / give up), and the things you can do out there.
 import { type CreatureDef, CREATURES } from "../../data/creatures";
-import { SITES, TERRAIN, type TerrainId } from "../../data/terrain";
+import { bandOf, SITES, TERRAIN, type TerrainId } from "../../data/terrain";
 import type { GoodId } from "../../data/goods";
 import { GOODS } from "../../data/goods";
 import type { Rng } from "../../core/rng";
@@ -87,7 +91,8 @@ export function islandTick(state: GameState, rng: Rng, minutes: number, activity
 function terrainEffort(state: GameState): number {
   const { x, y } = playerTile(state);
   const t = terrainAt(state.island, x, y);
-  return t === "road" || t === "village" || t === "farmland" ? 1.1 : t === "deep" || t === "cliffs" ? 1.6 : 1.3;
+  const b = bandOf(t);
+  return b === "road" || b === "village" || b === "farmland" ? 1.1 : b === "deep" || b === "cliffs" ? 1.6 : 1.3;
 }
 
 // ---------- Encounters ----------
@@ -227,6 +232,16 @@ const FORAGE: Partial<Record<TerrainId, [GoodId, number][]>> = {
   beach: [["fish", 0.6], ["firewood", 0.6], ["salt", 0.15]],
   cliffs: [["eggs", 0.3], ["fish", 0.3]],
   farmland: [["vegetables", 0.2]],
+  terraces: [["vegetables", 0.25], ["eggs", 0.1]],
+  pines: [["firewood", 1.4], ["fruit", 0.3], ["vegetables", 0.3]],
+  foothills: [["firewood", 0.4], ["iron", 0.05]],
+  gorge: [["fish", 0.7], ["firewood", 0.5], ["vegetables", 0.3]],
+  peaks: [["eggs", 0.2]],
+  oasis: [["fruit", 0.8], ["vegetables", 0.3]],
+  steppe: [["vegetables", 0.3], ["firewood", 0.3]],
+  badlands: [["firewood", 0.2]],
+  dunes: [],
+  saltflats: [["salt", 0.6]],
 };
 
 export function mapActions(state: GameState): MapAction[] {
@@ -269,7 +284,7 @@ export function mapActions(state: GameState): MapAction[] {
       run: (s, r) => forageRun(s, r, forage, season, site?.kind === "herbGlade" || site?.kind === "tidePools"),
     });
   }
-  if (t === "edge" || t === "deep" || t === "farmland") {
+  if (["edge", "deep", "farmland"].includes(bandOf(t))) {
     add({ id: "hunt", label: "Look for game", detail: "Search for tracks. Snares help with small game.", minutes: 90, activity: { kind: "work", effort: 1.2 }, run: (s, r) => huntSearch(s, r) });
   }
   // Training out in the wilds (design 05 §6): sand, cliffs, trees, the sea.
@@ -287,6 +302,39 @@ export function mapActions(state: GameState): MapAction[] {
         p.skills.swimming.level < 40 ? "You'd drown (Swimming 40)." : null, (s) => count(s.player!, "seaHours"));
     }
   }
+  if (t === "foothills" || t === "peaks") {
+    train("mountainRun", "Run the mountain paths (1 h)", "Thin air, steep ground. The hardest running there is.", 60, { attrs: { endurance: 1.4, agility: 0.5, strength: 0.4 }, skills: { athletics: 1.8 }, ceiling: 55, strain: 1.4, risk: 0.03, injury: "sprain" },
+      state.weather.kind === "Snow" || storm ? "Not in this weather." : null);
+  }
+  if (t === "foothills" || site?.kind === "quarry") {
+    train("bouldersHills", "Lift boulders (1 h)", "Quarry stone from 60 to 120 kg. Needs Strength 25. Backs break this way.", 60, { attrs: { strength: 1.8, toughness: 1 }, skills: { labouring: 0.5 }, ceiling: 60, strain: 1.6, risk: 0.06, injury: "crush" },
+      p.attributes.strength.level < 25 ? "You can't even shift them yet (Strength 25)." : null);
+  }
+  if (site?.kind === "waterfall") {
+    train("waterfall", "Stand under the waterfall (1 h)", "Tons of icy water on your shoulders. Needs Toughness 20. People drown here.", 60, { attrs: { toughness: 1.6, strength: 1, endurance: 0.6 }, ceiling: 55, strain: 1.5, risk: 0.05, injury: "crush", sevBias: 0.15 },
+      p.attributes.toughness.level < 20 ? "It would knock you flat (Toughness 20)." : state.weather.kind === "Snow" ? "The pool is half ice." : null);
+  }
+  if (TERRAIN[t].water || site?.kind === "forgottenWell") {
+    add({ id: "drink", label: site?.kind === "forgottenWell" ? "Draw water from the well" : "Drink and fill up", detail: "Fresh water.", minutes: 15, activity: { kind: "rest", effort: 0.6 },
+      run: (s) => { const pl = s.player!; pl.body.water = 100; if (hasKit(pl, "waterskin")) pl.body.skin = 2; return [`You drink until your belly sloshes${hasKit(pl, "waterskin") ? " and fill your waterskin" : ""}.`]; } });
+  }
+  if (state.village.area === "desertSteppe" && hasKit(p, "waterskin")) {
+    add({ id: "skin", label: `Drink from your waterskin (${p.body.skin} left)`, detail: "Fill it at the oasis, a river or a well.", minutes: 5, activity: { kind: "rest", effort: 0.6 },
+      blocked: p.body.skin <= 0 ? "It's empty." : p.body.water > 80 ? "You're not thirsty." : null, run: (s) => { const pl = s.player!; pl.body.skin--; pl.body.water = Math.min(100, pl.body.water + 50); return ["Warm, leathery water. Wonderful."]; } });
+  }
+  if (t === "gorge") {
+    add({ id: "riverFish", label: "Fish the river", detail: "Trout in the pools below the falls.", minutes: 120, activity: { kind: "work", effort: 0.8 }, run: (s, r) => fishRun(s, r) });
+  }
+  if (site?.kind === "oldMine") {
+    add({ id: "mineSearch", label: "Search the abandoned mine", detail: "Ore, tools, and the things miners left behind. Bad air. Rotten beams.", minutes: 90, activity: { kind: "work", effort: 1.4 }, run: (s, r) => mineRun(s, r) });
+  }
+  if (site?.kind === "ruins") {
+    add({ id: "ruinsSearch", label: "Search the ruins", detail: "Old coins, carvings, maybe more. Some floors aren't floors.", minutes: 120, activity: { kind: "work", effort: 1.3 }, run: (s, r) => ruinsRun(s, r) });
+  }
+  if (site?.kind === "eagleNest") {
+    add({ id: "nest", label: "Climb to the nest for eggs", detail: "Needs Climbing 20. The eagle will come back.", minutes: 60, activity: { kind: "work", effort: 1.5 },
+      blocked: p.skills.climbing.level < 20 ? "Too high for you (Climbing 20)." : null, run: (s, r) => nestRun(s, r) });
+  }
   if (t === "cliffs") {
     train("cliffRun", "Run the cliff paths (1 h)", "Up and down steep paths.", 60, { attrs: { endurance: 1.1, agility: 0.6, strength: 0.3 }, skills: { athletics: 1.6 }, ceiling: 40, strain: 1.1, risk: 0.02, injury: "sprain" });
     train("cliffClimb", "Climb the cliffs (1 h)", "Fingers in the cracks, the sea below. Needs Climbing 15. Falling can kill.", 60, { attrs: { agility: 1, strength: 0.8 }, skills: { climbing: 2.5 }, ceiling: 55, strain: 1.2, risk: 0.05, injury: "crush", sevBias: 0.2 },
@@ -294,7 +342,7 @@ export function mapActions(state: GameState): MapAction[] {
     train("boulders", "Lift boulders (1 h)", "Rocks from 60 to 120 kg. Needs Strength 25. Backs break this way.", 60, { attrs: { strength: 1.8, toughness: 1 }, skills: { labouring: 0.5 }, ceiling: 60, strain: 1.6, risk: 0.06, injury: "crush" },
       p.attributes.strength.level < 25 ? "You can't even shift them yet (Strength 25)." : null);
   }
-  if (t === "edge" || t === "deep") {
+  if (t === "edge" || t === "deep" || t === "pines" || t === "oasis") {
     train("treeClimb", "Climb trees (1 h)", "Branch to branch.", 60, { attrs: { agility: 0.9, strength: 0.6 }, skills: { climbing: 2 }, ceiling: 30, strain: 0.9, risk: 0.02, injury: "sprain" });
   }
   // Boosters you carry.
@@ -413,7 +461,9 @@ function huntSearch(state: GameState, rng: Rng): string[] {
   const dusk = toDate(state.time).hour < 9 || toDate(state.time).hour >= 17;
   const chance = Math.min(0.85, 0.2 + skill / 120 + (dusk ? 0.15 : 0) + talent(p, "patientHunter") * 0.05);
   if (!rng.chance(chance)) return [...lines, "You find old tracks, but nothing fresh."];
-  const prey = t === "farmland" ? "rabbit" : t === "deep" ? rng.pick(["deer", "deer", "boar", "rabbit"] as const) : rng.pick(["rabbit", "rabbit", "deer"] as const);
+  const fauna = FAUNA[state.village.area];
+  const b = bandOf(t);
+  const prey: CreatureId = b === "farmland" ? fauna.small : b === "deep" ? rng.pick([...fauna.game, fauna.small]) : rng.pick([fauna.small, fauna.small, fauna.game[0]!]);
   const g = makeGroup(state, rng, prey, { x, y }, { x, y, r: 2.2 });
   if (!g) return [...lines, "You find fresh tracks, but lose them."];
   if (Math.hypot(g.x - (x + 0.5), g.y - (y + 0.5)) < 0.8) { g.x = x + 1.6; g.y = y + 0.5; }
@@ -486,7 +536,7 @@ function honeyRun(state: GameState, rng: Rng): string[] {
   const lines = [`You get ${q} jars' worth of honey.`];
   if (rng.chance(0.6 - p.skills.foraging.level / 200)) lines.push(`You're stung all over: ${injure(p, rng, "bruise")}.`);
   if (rng.chance(0.15) && state.island.sites.some((s) => s.kind === "bearCave")) {
-    const g = makeGroup(state, rng, "bear", { x: p.map!.x, y: p.map!.y }, { x: p.map!.x, y: p.map!.y, r: 4 });
+    const g = makeGroup(state, rng, FAUNA[state.village.area].big, { x: p.map!.x, y: p.map!.y }, { x: p.map!.x, y: p.map!.y, r: 4 });
     if (g) { state.island.groups.push(g); lines.push("Somewhere close, something big snorts."); }
   }
   return lines;
@@ -502,6 +552,51 @@ function caveRun(state: GameState, rng: Rng): string[] {
   trainSkill(p, "climbing", 1.2, state.time, 30);
   if (lines.length) count(p, "finds", lines.length);
   return lines.length ? lines : ["Wet rocks, crabs, nothing else."];
+}
+
+function mineRun(state: GameState, rng: Rng): string[] {
+  const p = state.player!;
+  const lines: string[] = [];
+  const scav = [1, 1.15, 1.3, 1.5][talent(p, "scavenger")]!;
+  if (rng.chance(0.5)) { const q = Math.round((0.3 + rng.next() * 0.6) * scav * 10) / 10; p.inventory.iron = Math.round(((p.inventory.iron ?? 0) + q) * 10) / 10; lines.push(`${q} iron from an old ore cart`); }
+  if (rng.chance(0.25)) { p.inventory.tools = (p.inventory.tools ?? 0) + 1; lines.push("a rusty but usable pick"); }
+  if (rng.chance(0.2)) { const c = rng.int(3, 35); p.money += c; lines.push(`${c} b in a dead miner's purse`); }
+  trainSkill(p, "mining", 1.5, state.time, 30);
+  if (lines.length) count(p, "finds", lines.length);
+  const out = lines.length ? [`In the dark you find: ${lines.join(", ")}.`] : ["Dust, broken rails, nothing worth carrying."];
+  if (rng.chance(0.1)) out.push(`A beam gives way: ${injure(p, rng, "crush", 0.1)}.`);
+  if (rng.chance(0.06)) { p.needs.energy = Math.max(0, p.needs.energy - 30); out.push("The air goes bad. You stagger out dizzy and sick."); }
+  return out;
+}
+
+function ruinsRun(state: GameState, rng: Rng): string[] {
+  const p = state.player!;
+  const lines: string[] = [];
+  if (rng.chance(0.35)) { const c = rng.int(5, 50); p.money += c; lines.push(`${c} b in strange old coins`); }
+  trainSkill(p, "history", 1.2, state.time, 40);
+  trainAttribute(p, "perception", 0.5, state.time, 30);
+  if (rng.chance(0.05)) {
+    const item = newItem(state, rng.pick(["carvedIdol", "silverCompass", "talesBook"] as GearId[]), 0.8 + rng.next() * 0.3);
+    p.combat.gear.push(item);
+    lines.push(`${(GEAR[item.id] as GearDef).name.toLowerCase()}, buried under a fallen column`);
+    addDeed(state, { who: p.name, whoId: -1, what: `found ${(GEAR[item.id] as GearDef).name.toLowerCase()} in the ancient ruins`, tier: 0, rarity: (GEAR[item.id] as GearDef).rarity ?? "Common", where: "the ruins", kind: "find" });
+  }
+  if (lines.length) count(p, "finds", lines.length);
+  const out = lines.length ? [`Among the stones: ${lines.join(", ")}.`] : ["Carvings you can't read, and sand in everything."];
+  if (rng.chance(0.08)) out.push(`The floor gives way under you: ${injure(p, rng, "crush", 0.15)}.`);
+  return out;
+}
+
+function nestRun(state: GameState, rng: Rng): string[] {
+  const p = state.player!;
+  trainSkill(p, "climbing", 2, state.time, 40);
+  const out: string[] = [];
+  if (rng.chance(0.6)) { p.inventory.eggs = (p.inventory.eggs ?? 0) + 1; out.push("You get a clutch of huge eggs into your shirt."); }
+  else out.push("The nest is empty this time.");
+  const g = makeGroup(state, rng, "eagle", { x: p.map!.x, y: p.map!.y }, { x: p.map!.x, y: p.map!.y, r: 2 });
+  if (g && rng.chance(0.5)) { g.x = p.map!.x + 0.5; g.y = p.map!.y + 0.5; g.aware = true; g.state = "hunt"; state.island.groups.push(g); startEncounter(state, rng, g); out.push("A shriek above you: the eagle is back.", p.encounter!.text); }
+  if (rng.chance(0.06)) out.push(`You slip on the way down: ${injure(p, rng, "crush", 0.2)}.`);
+  return out;
 }
 
 function hermitRun(state: GameState, rng: Rng): string[] {
@@ -551,7 +646,8 @@ function searchSite(state: GameState, rng: Rng, siteId: number): string[] {
   const p = state.player!;
   const site = state.island.sites.find((s) => s.id === siteId);
   if (!site) return [];
-  const resident = site.kind === "wolfDen" ? "wolf" : site.kind === "bearCave" ? "bear" : site.kind === "banditCamp" ? "bandit" : null;
+  const fauna = FAUNA[state.village.area];
+  const resident: CreatureId | null = site.kind === "wolfDen" ? "wolf" : site.kind === "bearCave" ? fauna.big : site.kind === "banditCamp" ? fauna.bandits : site.kind === "hyenaDen" ? "hyena" : null;
   if (resident && rng.chance(0.5)) {
     const g = makeGroup(state, rng, resident, { x: p.map!.x, y: p.map!.y }, { x: site.x, y: site.y, r: 2 });
     if (g) { g.x = p.map!.x + 0.5; g.y = p.map!.y + 0.5; g.aware = true; g.state = "hunt"; state.island.groups.push(g); startEncounter(state, rng, g); return ["You're not alone.", p.encounter!.text]; }

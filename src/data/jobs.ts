@@ -53,6 +53,12 @@ export const JOBS = {
     perks: { vegetables: 0.5 },
     flavor: { good: ["The farmer's wife sent you off with a basket of greens.", "You fixed the fence before the goats got through."], bad: ["The bull didn't like you near its field.", "A sickle slipped."] },
   },
+  miner: {
+    name: "Mine hand", location: "mine", profession: "miner", shiftStart: 6, shiftHours: 8, pay: [15, 23, 33, 46],
+    mainSkill: "mining", skills: { mining: 3, labouring: 1 }, attributes: { strength: 2, toughness: 1, endurance: 1 }, requires: { attributes: { strength: 12 } },
+    danger: 0.06, injuries: ["crush", "cut", "bruise"], effort: 1.8, perks: {}, noWorkIn: [],
+    flavor: { good: ["You found a fat seam of ore. The foreman wrote your name down.", "Somebody shared their lunch in the dark."], bad: ["Rock dust in your lungs all shift.", "A cart ran over your foot."] },
+  },
   woodcutter: {
     name: "Woodcutter", location: "woodcutters", profession: "woodcutter", shiftStart: 7, shiftHours: 7, pay: [14, 21, 30, 42],
     mainSkill: "woodcutting", skills: { woodcutting: 3, labouring: 1 }, attributes: { strength: 2, endurance: 1 }, requires: { attributes: { strength: 10 } },

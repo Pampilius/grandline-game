@@ -6,12 +6,13 @@ A hard, strategic life-sim and adventure game in a One Piece-inspired world.
 Download **`play/GrandLine.html`** and double-click it. It runs in any modern browser, with
 no install. Progress saves automatically in your browser; use **Export save** to back it up.
 
-**Current version (v0.5.0, Milestone 5):** create a village from a seed, then a 14-year-old
-born there. Work, trade, train, make friends and enemies among 40–80 villagers, and head out onto
-the island: explore under fog of war, forage, hunt, camp, salvage wrecks, and survive (or don't)
-wolves, bears, bandits and smugglers in turn-based fights as a Brawler or Swordsman. Take
-contracts from the notice board, live through the village's events, chase lost and stolen
-things, climb the monthly rankings, and bid at the weekly auction.
+**Current version (v0.6.0, Milestone 6):** create a village from a seed on a coastal-forest,
+mountain or desert island, then a 14-year-old born there. Work, trade, train, make friends and
+enemies among 40–80 villagers, and head out onto the island: explore under fog of war, forage,
+hunt, camp, salvage, and survive (or don't) its animals and bandits in turn-based fights as a
+Brawler, Swordsman or Sniper. Take contracts from the notice board, chase lost and stolen things,
+bid at the auction. Grow by training, books, mentors, sparring and watching others fight, and earn
+talents by doing hard things.
 
 ## Found a bug?
 Tell Claude what you did, what happened, what you expected, plus a screenshot.

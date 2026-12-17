@@ -1,3 +1,4 @@
+import { FAUNA } from "../../data/fauna";
 // Story events (design 12 §3): opening hooks in the first days, fixed beats, randomly scheduled
 // events, wandering visitors with quest lines, a mandatory raid. Each has choices.
 import { JOBS, type JobId } from "../../data/jobs";
@@ -261,7 +262,7 @@ export function resolveStory(state: GameState, rng: Rng, eventId: number, choice
     case "raid": {
       const warned = b.done.includes("warnedMilitia");
       if (choice === "defend") {
-        p.fight = startFightWith(p, "bandit", warned ? 1 : 2, null, { village: "raid" });
+        p.fight = startFightWith(p, FAUNA[state.village.area].bandits, warned ? 1 : 2, null, { village: "raid" });
         out.push("You grab what you can and run toward the torches.");
         return out;
       }
@@ -370,13 +371,14 @@ function startMarineQuest(state: GameState, rng: Rng): string[] {
   v.step = 1;
   const p = state.player!;
   const you = { x: state.island.vx, y: state.island.vy };
-  const g = makeGroup(state, rng, "bandit", you);
+  const bandits = FAUNA[state.village.area].bandits;
+  const g = makeGroup(state, rng, bandits, you);
   if (!g) return ["He sighs. \"Gone already, I suppose.\""];
   g.hp = g.hp.slice(0, 2);
   g.weapons = g.weapons.slice(0, 2);
   state.island.groups.push(g);
   const item = newItem(state, "marineMedal", 1, `${v.name}'s medal`);
-  const lost = loseItem(state, rng, item, null, v.name, { kind: "group", id: g.id, creature: "bandit" }, "Carried by a bandit crew roaming the woods.");
+  const lost = loseItem(state, rng, item, null, v.name, { kind: "group", id: g.id, creature: bandits }, "Carried by a bandit crew roaming the wilds.");
   const c: Contract = {
     id: state.board.nextId++, kind: "retrieve", title: `${v.name}'s medal`, text: "Get the old Marine's medal back from the bandit crew that took it.", poster: null, posterName: v.name,
     tier: 3, pay: 120, deadline: v.leaves, status: held(state).length < MAX_HELD ? "accepted" : "open", haggled: true, posted: today(state), progress: 0, need: 1, lostId: lost.id,

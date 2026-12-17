@@ -19,7 +19,7 @@ export const SERVICE_INFO: Record<ServiceId, { name: string; peoplePerWorker: nu
 };
 
 /** Which resource richness scales a profession's output. */
-export type ResourceId = "fish" | "soil" | "timber" | "salt" | "game" | "herbs";
+export type ResourceId = "fish" | "soil" | "timber" | "salt" | "game" | "herbs" | "ore";
 
 export interface ProfessionDef {
   name: string;
@@ -37,12 +37,12 @@ export interface ProfessionDef {
 export const PROFESSIONS = {
   fisher: {
     name: "Fisher", cls: "working", outputs: { fish: 10 }, resource: "fish",
-    season: { Winter: 0.6, Summer: 1.1 }, weather: { Storm: 0, Rain: 0.6, Fog: 0.5, Windy: 0.75 },
+    season: { Winter: 0.6, Summer: 1.1 }, weather: { Storm: 0, Rain: 0.6, Fog: 0.5, Windy: 0.75, Snow: 0.5, Sandstorm: 0.3 },
   },
   fish_salter: { name: "Fish salter", cls: "working", inputs: { fish: 7, salt: 0.7 }, outputs: { salted_fish: 6 } },
   saltworker: {
     name: "Saltworker", cls: "poor", outputs: { salt: 3.5 }, resource: "salt",
-    season: { Summer: 1.4, Winter: 0.3, Autumn: 0.8 }, weather: { Rain: 0.1, Storm: 0, Cloudy: 0.6, Fog: 0.5 },
+    season: { Summer: 1.4, Winter: 0.3, Autumn: 0.8 }, weather: { Rain: 0.1, Storm: 0, Cloudy: 0.6, Fog: 0.5, Snow: 0, Sandstorm: 0.2 },
   },
   farmer: {
     name: "Grain farmer", cls: "working", outputs: { grain: 2.4, hemp: 0.25 }, resource: "soil",
@@ -61,8 +61,9 @@ export const PROFESSIONS = {
   baker: { name: "Baker", cls: "working", inputs: { flour: 3, firewood: 1 }, outputs: { bread: 48 } },
   woodcutter: {
     name: "Woodcutter", cls: "poor", outputs: { firewood: 9, timber: 0.5 }, resource: "timber",
-    weather: { Storm: 0.2, Rain: 0.7 },
+    weather: { Storm: 0.2, Rain: 0.7, Snow: 0.6, Sandstorm: 0.2 },
   },
+  miner: { name: "Miner", cls: "poor", outputs: { iron: 0.3 }, resource: "ore", season: { Winter: 0.8 }, weather: { Snow: 0.7 } },
   brewer: { name: "Brewer", cls: "working", inputs: { grain: 3 }, outputs: { ale: 16 } },
   ropemaker: { name: "Ropemaker", cls: "working", inputs: { hemp: 1.5 }, outputs: { rope: 2 } },
   tanner: { name: "Tanner", cls: "working", inputs: { hides: 1.2 }, outputs: { leather: 1 } },
@@ -79,7 +80,7 @@ export const PROFESSIONS = {
   merchant: { name: "Merchant", cls: "wealthy", service: "trade" },
   innkeeper: { name: "Innkeeper", cls: "middle", service: "entertainment" },
   guard: { name: "Militia guard", cls: "working", service: "safety", fighter: true },
-  hunter: { name: "Hunter", cls: "working", outputs: { meat: 1.5, hides: 0.5 }, resource: "game", fighter: true, weather: { Storm: 0, Rain: 0.6 } },
+  hunter: { name: "Hunter", cls: "working", outputs: { meat: 1.5, hides: 0.5 }, resource: "game", fighter: true, weather: { Storm: 0, Rain: 0.6, Snow: 0.7, Sandstorm: 0 } },
   marine: { name: "Marine", cls: "working", service: "safety", fighter: true },
   clergy: { name: "Shrine keeper", cls: "middle", service: "worship" },
   doctor: { name: "Doctor", cls: "middle", service: "healthcare" },

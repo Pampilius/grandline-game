@@ -122,6 +122,13 @@ function migrate(raw: { saveVersion: number }): GameState {
     if (s.player) { s.player.boosters = {}; s.player.buffs = []; s.player.body.protein = 0.6; s.player.body.sore = 0; }
     raw.saveVersion = 10;
   }
+  if (raw.saveVersion === 10) {
+    // v0.5.4: ore deposits (mountain islands), water in the desert.
+    const s = raw as unknown as GameState;
+    if (s.village.resources.ore === undefined) s.village.resources.ore = 0;
+    if (s.player) { s.player.body.water = 100; s.player.body.skin = 0; }
+    raw.saveVersion = 11;
+  }
   return raw as GameState;
 }
 

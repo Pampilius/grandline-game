@@ -1,3 +1,6 @@
+import { terrainAt } from "../island/generate";
+import { TERRAIN } from "../../data/terrain";
+import { isNight } from "../island/travel";
 import { boostMult, expireBuffs } from "../growth/boosters";
 import { checkTalents } from "../growth/talents";
 // Advancing time with the player in it: the village simulates, and the player's needs and
@@ -38,6 +41,7 @@ export function advancePlayer(state: GameState, rng: Rng, minutes: number, activ
     done += step;
     needsTick(p, step / 60, activity, { hunger: boostMult(p, state.time, "hunger"), fatigue: boostMult(p, state.time, "fatigue") });
     if (p.buffs.length) for (const m of expireBuffs(p, state.time)) addLog(state, "you", m);
+    thirst(state, p, step / 60, activity);
     healthTick(p, step / 60, activity.kind === "sleep", state.time);
     if (d > 0) {
       days += d;
@@ -57,6 +61,19 @@ export function advancePlayer(state: GameState, rng: Rng, minutes: number, activ
     }
   }
   return { minutes: done, interrupted: null, message: null, days };
+}
+
+/** Water (design 02 §5): out in the desert it drains fast; anywhere else you drink freely. */
+function thirst(state: GameState, p: NonNullable<GameState["player"]>, hours: number, activity: { kind: string; effort: number }): void {
+  if (!p.map || state.village.area !== "desertSteppe") { p.body.water = 100; return; }
+  const t = terrainAt(state.island, p.map.x, p.map.y);
+  if (TERRAIN[t].water || t === "village") { p.body.water = 100; return; }
+  const hot = state.weather.temperature === "Hot" ? 1.5 : state.weather.temperature === "Warm" ? 1.15 : 0.8;
+  const night = isNight(state) ? 0.4 : 1;
+  const rate = (TERRAIN[t].dry ? 7 : 3.5) * hot * night * (activity.kind === "sleep" ? 0.4 : Math.max(0.6, activity.effort)) * boostMult(p, state.time, "thirst");
+  p.body.water = Math.max(0, (p.body.water ?? 100) - rate * hours);
+  if (p.body.water < 10) p.needs.energy = Math.max(0, p.needs.energy - 4 * hours);
+  if (p.body.water <= 0) p.health.parts.head -= 1.2 * hours;
 }
 
 /** Runs once per finished day (at midnight). */

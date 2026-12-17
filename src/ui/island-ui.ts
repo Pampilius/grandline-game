@@ -76,8 +76,9 @@ export function islandSvg(state: GameState): string {
   return out.join("");
 }
 
-function legend(): string {
-  const items = (["beach", "farmland", "edge", "deep", "cliffs", "shoals", "road", "village"] as const).map((t) => `<span><i style="background:${TERRAIN[t].colour}"></i>${esc(TERRAIN[t].name)}</span>`);
+function legend(state: GameState): string {
+  const present = new Set(state.island.tiles.split(""));
+  const items = (Object.keys(TERRAIN) as (keyof typeof TERRAIN)[]).filter((t) => t !== "sea" && present.has(TERRAIN[t].code)).map((t) => `<span><i style="background:${TERRAIN[t].colour}"></i>${esc(TERRAIN[t].name)}</span>`);
   return `<div class="legend">${items.join("")}<span><i style="background:#0d1a24"></i>Unexplored</span><span><i class="dot danger"></i>Danger</span><span><i class="dot calm"></i>Animals</span></div>`;
 }
 
@@ -95,7 +96,7 @@ export function islandView(state: GameState): string {
   return `<div class="island">
     <section class="panel map-panel">
       <div class="map-scroll">${islandSvg(state)}</div>
-      ${legend()}
+      ${legend(state)}
     </section>
     <div class="stack map-side">
       <section class="panel">
@@ -134,12 +135,12 @@ function groupCard(state: GameState, id: number): string {
 /** The Map tab: the island as far as you know it. */
 export function mapTab(state: GameState): string {
   const p = state.player!;
-  const known = state.island.known.split("").filter((c) => c === "1").length;
+  const known = state.island.known.split("").filter((c, i) => c === "1" && state.island.tiles[i] !== "~").length;
   const land = state.island.tiles.split("").filter((c) => c !== "~").length;
   return `<div class="island">
     <section class="panel map-panel">
       <div class="map-scroll">${islandSvg(state)}</div>
-      ${legend()}
+      ${legend(state)}
     </section>
     <div class="stack map-side">
       <section class="panel">

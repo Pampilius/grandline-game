@@ -1,6 +1,6 @@
 // Island generation (design 02 §5, 11 §1): a coastal-forest island around the village, from
 // its own RNG stream so the village and people stay the same for a seed.
-import { SITES, type SiteKind, TERRAIN, TERRAIN_BY_CODE, type TerrainId } from "../../data/terrain";
+import { bandOf, SITES, type SiteKind, TERRAIN, TERRAIN_BY_CODE, type TerrainId } from "../../data/terrain";
 import { createRng, type Rng } from "../../core/rng";
 import type { GameState } from "../../core/state";
 import type { Island, Site } from "./types";
@@ -85,17 +85,53 @@ export function generateIsland(state: GameState): Island {
       if (dist[k] === 1) t[k] = nearCliffSide ? "cliffs" : "beach";
       else if (dist[k] === 2 && nearCliffSide && rng.chance(0.4)) t[k] = "cliffs";
     }
-  // 5. Interior: farmland near the village, forest edge, then deepwood.
+  // 5. Interior: fields near the village, then the middle ground, then the wild heart of the island.
+  const area = state.village.area;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const k = idx(x, y);
       if (t[k] !== "farmland") continue;
       const dv = Math.hypot(x - vx, y - vy);
       const n = n2(x, y);
-      if (dv < 6.5 + n * 3) t[k] = "farmland";
-      else if ((dist[k] ?? 0) >= 4 && dv > 10 && n1(x, y) > 0.42) t[k] = "deep";
-      else t[k] = "edge";
+      const far = (dist[k] ?? 0) >= 4 && dv > 10 && n1(x, y) > 0.42;
+      if (area === "mountainHighland") {
+        // Terraces by the village; pines and foothills up the slopes; bare peaks at the top.
+        if (dv < 6 + n * 2.5) t[k] = "terraces";
+        else if ((dist[k] ?? 0) >= 4 && n1(x, y) > 0.5) t[k] = "peaks";
+        else t[k] = n > 0.58 ? "foothills" : "pines";
+      } else if (area === "desertSteppe") {
+        // A green oasis by the village; steppe; badlands and dunes in the heart.
+        if (dv < 4.5 + n * 2) t[k] = "oasis";
+        else if (far || (dist[k] ?? 0) >= 5) t[k] = n > 0.55 ? "badlands" : "dunes";
+        else t[k] = "steppe";
+      } else {
+        if (dv < 6.5 + n * 3) t[k] = "farmland";
+        else if (far) t[k] = "deep";
+        else t[k] = "edge";
+      }
     }
+  // A river gorge runs from the mountain's heart to the sea; the desert has salt flats on one shore.
+  if (area === "mountainHighland") {
+    let gx = Math.floor(W / 2 + (rng.next() - 0.5) * 6), gy = Math.floor(H / 2 + (rng.next() - 0.5) * 4);
+    const dir = rng.chance(0.5) ? 1 : -1;
+    for (let i = 0; i < 40; i++) {
+      const k = idx(clampI(gx, W), clampI(gy, H));
+      if (t[k] === "sea" || t[k] === "beach" || t[k] === "cliffs") break;
+      if (Math.hypot(gx - vx, gy - vy) > 3) t[k] = "gorge";
+      if (rng.chance(0.6)) gx += dir; else gy += rng.chance(0.5) ? 1 : -1;
+    }
+  }
+  if (area === "desertSteppe") {
+    const saltAngle = Math.PI / 2 + (rng.next() - 0.5) * 1.4;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const k = idx(x, y);
+        if (t[k] !== "beach" && !(dist[k] === 2 && t[k] !== "sea" && t[k] !== "cliffs")) continue;
+        if (Math.hypot(x - vx, y - vy) < 6) continue;
+        const a = Math.atan2(y - H / 2, x - W / 2);
+        if (Math.abs(angleDiff(a, saltAngle)) < 0.9 && (dist[k] ?? 0) <= 2) t[k] = "saltflats";
+      }
+  }
   // 6. Shoals: sea next to the cliffs.
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -133,11 +169,23 @@ export function generateIsland(state: GameState): Island {
   place("tidePools", 8);
   const clearing = place("clearing", 5, 11);
   place("herbGlade", 9);
-  place("beeTrees", 6);
-  if (rng.chance(0.6)) place("beeTrees", 8);
-  place("wolfDen", 12);
+  if (area !== "desertSteppe") place("beeTrees", 6);
+  if (area === "coastalForest" && rng.chance(0.6)) place("beeTrees", 8);
+  if (area !== "desertSteppe") place("wolfDen", 12);
   place("bearCave", 11);
   place("banditCamp", 11);
+  if (area === "mountainHighland") {
+    place("waterfall", 5);
+    place("quarry", 4, 12);
+    place("oldMine", 8);
+    place("eagleNest", 10);
+  }
+  if (area === "desertSteppe") {
+    place("forgottenWell", 8);
+    if (rng.chance(0.7)) place("forgottenWell", 12);
+    place("ruins", 10);
+    place("hyenaDen", 10);
+  }
   place("smugglerCove", 9);
   place("seaCave", 5);
   if (rng.chance(0.5)) place("seaCave", 8);
@@ -153,7 +201,7 @@ export function generateIsland(state: GameState): Island {
   const known = is.known.split("");
   for (let k = 0; k < W * H; k++) {
     const tt = TERRAIN_BY_CODE[is.tiles[k]!];
-    if (tt === "farmland" || tt === "road" || tt === "village") known[k] = "1";
+    if (tt && (bandOf(tt) === "farmland" || tt === "road" || tt === "village")) known[k] = "1";
   }
   is.known = known.join("");
   for (const s of is.sites) if (s.known) reveal(is, s.x, s.y, 1.5);
@@ -168,7 +216,7 @@ function road(is: Island, x0: number, y0: number, x1: number, y1: number): void 
     else y += Math.sign(y1 - y);
     const k = y * is.w + x;
     const tt = TERRAIN_BY_CODE[arr[k]!];
-    if (tt === "farmland" || tt === "edge" || tt === "deep") arr[k] = TERRAIN.road.code;
+    if (tt && ["farmland", "edge", "deep"].includes(bandOf(tt)) && tt !== "gorge") arr[k] = TERRAIN.road.code;
   }
   is.tiles = arr.join("");
 }

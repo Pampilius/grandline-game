@@ -4,7 +4,7 @@ import { Rng } from "../core/rng";
 import { Season } from "../core/time";
 import { AREA_TYPES, AreaTypeId } from "../data/areaTypes";
 
-export const WEATHER_KINDS = ["Clear", "Cloudy", "Windy", "Rain", "Storm", "Fog"] as const;
+export const WEATHER_KINDS = ["Clear", "Cloudy", "Windy", "Rain", "Storm", "Fog", "Snow", "Sandstorm"] as const;
 export type WeatherKind = (typeof WEATHER_KINDS)[number];
 export type Temperature = "Cold" | "Cool" | "Mild" | "Warm" | "Hot";
 

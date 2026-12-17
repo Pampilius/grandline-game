@@ -36,8 +36,12 @@ describe("village generator", () => {
     expect(s.village.locations).not.toContain("marinePost");
     expect(s.village.workers.teacher ?? 0).toBeGreaterThan(0);
   });
-  it("rejects area types that aren't built yet", () => {
-    expect(() => generateGame({ ...defaultOptions(1), area: "desertSteppe" })).toThrow(/aren't available/);
+  it("builds all three area types", () => {
+    for (const area of ["coastalForest", "mountainHighland", "desertSteppe"] as const) {
+      const s = generateGame({ ...defaultOptions(1), area });
+      expect(s.village.area).toBe(area);
+      expect(validateState(s)).toEqual([]);
+    }
   });
 });
 

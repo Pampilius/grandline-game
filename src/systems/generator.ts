@@ -58,7 +58,8 @@ export function generateGame(opts: VillageOptions): GameState {
   const population = rng.int(popLo, popHi);
   const resources = {} as Record<ResourceId, number>;
   for (const [r, [lo, hi]] of Object.entries(area.resources) as [ResourceId, [number, number]][])
-    resources[r] = round2(lo + rng.next() * (hi - lo));
+    // A resource the area never has (ore on the coast) costs no roll, so old seeds stay the same.
+    resources[r] = hi <= 0 ? 0 : round2(lo + rng.next() * (hi - lo));
 
   const village: Village = {
     name: rng.pick(VILLAGE_PREFIX) + rng.pick(VILLAGE_SUFFIX),
@@ -184,7 +185,8 @@ export function describeVillage(v: Village): string {
   const extras: string[] = [];
   if (v.features.marinePost) extras.push("under the eye of a Marine post");
   if (v.features.banditStronghold) extras.push("with a bandit stronghold in the hills");
-  if (v.features.legendaryBeast) extras.push("where parents still warn their kids about the beast of the woods");
+  const beast = v.area === "mountainHighland" ? "the white bear of the peaks" : v.area === "desertSteppe" ? "the lion of the dunes" : "the beast of the woods";
+  if (v.features.legendaryBeast) extras.push(`where parents still warn their kids about ${beast}`);
   const mood = v.prosperity > 65 ? "thriving" : v.prosperity > 45 ? "getting by" : "struggling";
   return `${size} of ${v.population} people in the ${v.sea}, living on ${main}. Folk say it's ${mood}${extras.length ? ", " + extras.join(", ") : ""}.`;
 }
@@ -195,6 +197,8 @@ export function mainIndustries(v: Village): string[] {
     ["Farming", (v.workers.farmer ?? 0) + (v.workers.orchardist ?? 0)],
     ["Salt", (v.workers.saltworker ?? 0) + (v.workers.fish_salter ?? 0)],
     ["Timber", v.workers.woodcutter ?? 0],
+    ["Mining", (v.workers.miner ?? 0) * 1.2],
+    ["Herding", (v.workers.butcher ?? 0) * 1.5],
     ["Trade", (v.workers.merchant ?? 0) * 4 + (v.workers.shopkeeper ?? 0) + (v.workers.sailor ?? 0)],
     ["Crafts", (v.workers.smith ?? 0) + (v.workers.tailor ?? 0) + (v.workers.ropemaker ?? 0) + (v.workers.tanner ?? 0) + (v.workers.carpenter ?? 0)],
   ];

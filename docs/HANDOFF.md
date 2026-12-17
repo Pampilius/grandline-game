@@ -1,42 +1,39 @@
 # Handoff — current state
 
-_Last updated: 2026-12-17 (v0.5.4, Milestone 6 in progress: parts 1–4 of 5 done)_
+_Last updated: 2026-12-17 (v0.6.0, Milestone 6 done)_
 
 ## Where things stand
-- **Milestones 1–5 are done:** a living village; you; people; the island map with creatures,
-  bandits, encounters, turn-based combat, gear, captivity and wild activities; and now the notice
-  board (contracts), story events and visitors, deeds and monthly rankings with a rival, lost and
-  stolen items that really circulate, and the market (weekly auction, listings, buy orders).
+- **Milestones 1–6 are done:** a living village; you; people; the island and combat; the board,
+  events, deeds and market; and growth: Sniper and weapon skill, per-style loadouts, books,
+  mentors, spars, insight, the retired legend, talents, training methods with soreness and protein,
+  boosters, routines, and the Mountain Highland and Desert Steppe area types.
 - Code map: `src/systems/player/` (you), `src/systems/people/` (villagers), `src/systems/island/`
   (map, travel, groups, encounters, activities), `src/systems/combat/` (gear, fights, outcomes),
-  `src/systems/board/` (contracts, events, deeds, market),
+  `src/systems/board/` (contracts, events, deeds, market), `src/systems/growth/` (books, mentors,
+  talents, training, boosters),
   `src/systems/` (economy, simulation, traders, weather), `src/ui/` (screens; island UI in
   `island-ui.ts`, board in `board-ui.ts`). Numbers: `docs/notes/*-model.md`.
-- Dev tools: `scripts/sim-report.ts`, `scripts/people-report.ts`, `scripts/fight-report.ts`, `scripts/board-report.ts`, the bot
+- Dev tools: `scripts/people-report.ts`, `scripts/fight-report.ts [kind]`, `scripts/board-report.ts`, `scripts/sim-report.ts <seeds> <days> <area>`, the bot
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Milestone 6 — Growth, in progress.** Done: Sniper, proficiencies, per-style loadouts (v0.5.1);
-books, mentors, spars, insight, the retired legend, classmates (v0.5.2, `src/systems/growth/`).
-talents (v0.5.3, `src/data/talents.ts`, `src/systems/growth/talents.ts`).
-training methods, soreness, protein, boosters, routines (v0.5.4).
-Next: training methods and boosters; then the two
-new area types.
-
-Milestone 6 scope: (`docs/ROADMAP.md`): Sniper, proficiencies, move tiers and loadouts;
-books, mentors, insight, school; talents; training methods with ceilings; the two new area types.
-Read the design files on skills/attributes and fighting styles first. Hooks from M5: the mentor
-event and the wandering smith/bounty hunter visitors are natural places for mentors and books.
+**Milestone 7 — Building, money and followers** (`docs/ROADMAP.md`): the building ladder (cache →
+treehouse → hut → cabin → dock), the bank / moneylender, followers (up to 2), crime, suspicion and jail.
+Read design 10 (building and camping), 08 (bank), 07 (followers) and 14 (crime) first. Hooks from M6:
+mentors and spar partners are natural first followers; routines could become multi-day schedules
+once you have a base.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch
   feedback. `scripts/fight-report.ts` shows the benchmark numbers.
-- No sub-proficiencies per weapon type yet; mastery per move only. No Sniper (M6).
 - Groups only simulate while you're on the island; they don't raid the village.
 - Gossip doesn't lie yet. No followers yet (M7).
 - M5 balance is first-pass: contract pay, NPC outing death rates, auction bidder budgets
   (`docs/notes/board-model.md`). Bandit raids only happen as the fixed day-34 event so far.
 - Only one camp-clearing / cove investigation at a time; deliveries only go to known sites.
+- M6 balance is first-pass (`docs/notes/growth-model.md`): Sniper vs melee, mentor fees, talent needs,
+  the mountain/desert economies (poorer than the coast by design), apex predators' frequency.
+- Hunger and water are separate; water only matters in the desert wilds.
 - `jobName` for people without a trade estimates age from birth relative to day 0.
 - Debug skips don't tick the player (no eating/healing) but the player still ages.
 

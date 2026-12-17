@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.6.0 — 2026-12-17 — Milestone 6: Growth (complete)
+- **Two new kinds of island:**
+  - **Mountain Highland:** terraced fields, pine woods, foothills with a quarry and an abandoned
+    mine, a river gorge with a waterfall, cold peaks with an eagle's nest. Marmots, mountain goats,
+    rock vipers, eagles, mountain oxen, lynxes, wolves, mountain bears, rare snow leopards,
+    mountain bandits on the road, and (optionally) the White Bear. Snow in winter. Miners, and a
+    mine-hand job for you. Mountain paths, waterfall training, boulders at the quarry.
+  - **Desert Steppe:** an oasis with date groves, grass steppe, rocky badlands, dunes and salt
+    flats. Sand hares, desert foxes, scorpions, sand vipers, jackals, hyenas (with a den), wild
+    camels, monitor lizards, rare desert lions, mounted steppe raiders, and (optionally) the Sand
+    Lion. Sandstorms. **Water matters out in the desert:** you get thirsty fast in the heat; drink at
+    the oasis, wells and the river; carry a waterskin. Ancient ruins and forgotten wells to find.
+  - Pick the area type when you make a village. Contracts, villagers' hunts, raids and the beast
+    all use each island's own creatures. Both are harder places to grow up than the coast.
+- Map legend shows the island's own terrain; "% of the island known" counts land only (it could
+  pass 100% before).
+- Saves load (ore deposits and water added).
+- Includes everything from v0.5.1–v0.5.4: Sniper and weapon skill, per-style loadouts, books,
+  mentors, spars, insight, the retired legend, talents, new training, soreness, protein, boosters
+  and routines.
+
 ## v0.5.4 — 2026-12-17 — Milestone 6, part 4: Training, soreness, protein, boosters, routines
 - **New ways to train**, each with a ceiling: shadowboxing at home, wooden-sword drills, the
   straw dummy, the striking post and target practice at the militia yard; out on the island, sand

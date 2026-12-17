@@ -331,3 +331,63 @@ describe("training and boosters", () => {
     void availableActions;
   });
 });
+
+import { advance } from "../src/systems/simulation";
+import { CREATURES, type CreatureDef } from "../src/data/creatures";
+import { FAUNA } from "../src/data/fauna";
+import { makeContract } from "../src/systems/board/contracts";
+import { terrainAt } from "../src/systems/island/generate";
+import { spawnGroups } from "../src/systems/island/groups";
+
+describe("Mountain Highland and Desert Steppe", () => {
+  it("each has its own island, sites, creatures and contracts", () => {
+    for (const area of ["mountainHighland", "desertSteppe"] as const) {
+      const s = generateGame({ ...defaultOptions(3), area });
+      const rng = createRng(s.rngState);
+      const tiles = new Set(s.island.tiles.split(""));
+      if (area === "mountainHighland") { for (const c of ["t", "p", "k"]) expect(tiles.has(c)).toBe(true); expect(s.island.sites.some((x) => x.kind === "waterfall" || x.kind === "quarry")).toBe(true); }
+      else { for (const c of ["o", "y", "u"]) expect(tiles.has(c)).toBe(true); expect(s.island.sites.some((x) => x.kind === "forgottenWell")).toBe(true); }
+      expect(tiles.has("f")).toBe(false);
+      s.player = createPlayer(s, { name: "T", background: "fisher", attributes: { strength: 5, agility: 5, toughness: 5, endurance: 5, perception: 5, intelligence: 5, charisma: 5 }, aptitudes: {}, traits: ["hardy", "clumsy"] }, rng);
+      for (let i = 0; i < 40; i++) spawnGroups(s, rng, 2);
+      expect(s.island.groups.length).toBeGreaterThan(2);
+      for (const g of s.island.groups) {
+        const def = CREATURES[g.creature] as CreatureDef;
+        expect(!def.areas || def.areas.includes(area), `${g.creature} on ${area}`).toBe(true);
+      }
+      for (let i = 0; i < 20; i++) {
+        const c = makeContract(s, rng, "hunt");
+        if (c?.creature) expect([...FAUNA[area].nuisance.map((x) => x[0]), FAUNA[area].big]).toContain(c.creature);
+      }
+      expect(validateState(s)).toEqual([]);
+    }
+  });
+  it("the desert dries you out; water and waterskins save you", () => {
+    const s = generateGame({ ...defaultOptions(4), area: "desertSteppe" });
+    const rng = createRng(s.rngState);
+    s.player = createPlayer(s, { name: "T", background: "fisher", attributes: { strength: 5, agility: 5, toughness: 5, endurance: 5, perception: 5, intelligence: 5, charisma: 5 }, aptitudes: {}, traits: ["hardy", "clumsy"] }, rng);
+    const p = s.player;
+    addGear(p.combat, "waterskin");
+    leaveVillage(s);
+    expect(p.body.skin).toBe(2);
+    const is = s.island;
+    for (let k = 0; k < is.w * is.h; k++) if (is.tiles[k] === "u") { p.map!.x = k % is.w; p.map!.y = Math.floor(k / is.w); break; }
+    expect(terrainAt(is, p.map!.x, p.map!.y)).toBe("dunes");
+    s.time += 600 - (s.time % 1440) + 1440; // 10:00 the next day
+    advancePlayer(s, rng, 6 * 60, { kind: "work", effort: 1 });
+    expect(p.body.water).toBeLessThan(70);
+    const drink = mapActions(s).find((a) => a.id === "skin")!;
+    expect(drink.blocked).toBeNull();
+  });
+  it("their economies hold up for half a year", () => {
+    for (const area of ["mountainHighland", "desertSteppe"] as const) {
+      const s = generateGame({ ...defaultOptions(7), area });
+      const rng = createRng(s.rngState);
+      let food = 0;
+      for (let d = 0; d < 180; d++) { advance(s, rng, 1440); food += s.village.needSatisfaction.food.poor; }
+      expect(validateState(s)).toEqual([]);
+      expect(food / 180, area).toBeGreaterThan(0.45);
+      expect(s.village.prosperity).toBeGreaterThan(20);
+    }
+  }, 120_000);
+});

@@ -69,6 +69,10 @@ export interface Player {
     protein: number;
     /** Muscle soreness 0–100 from hard training (design 05 §6). */
     sore: number;
+    /** Water 0–100: only drains out in the desert (design 02 §5: water scarcity). */
+    water: number;
+    /** Waterskin fills left. */
+    skin: number;
   };
   health: {
     parts: Record<BodyPart, number>;

@@ -49,12 +49,12 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Deeds board, monthly rankings, rivals
 - [x] Weekly auction, listing board, buy orders
 
-## Milestone 6 — Growth
+## Milestone 6 — Growth ✅ (v0.6.0)
 - [x] Sniper style; Swordsman and Sniper proficiencies; move tiers and loadouts
 - [x] Books, mentors, insight, self-discovery; school
 - [x] Talents (3 levels, slots)
 - [x] Training methods with ceilings; boosters
-- [ ] Mountain Highland and Desert Steppe area types
+- [x] Mountain Highland and Desert Steppe area types
 
 ## Milestone 7 — Building, money and followers
 - [ ] Building ladder (cache → treehouse → hut → cabin → dock), fittings, upkeep, raids

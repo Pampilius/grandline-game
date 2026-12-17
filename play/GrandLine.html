@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.5.4</title>
+<title>Grand Line v0.6.0</title>
 <style>:root {
   --bg: #0f1a24;
   --panel: #172636;
@@ -814,6 +814,7 @@ button.move { border-color: #5d7a9a; }
     woodcutter: "woodcutters",
     brewer: "tavern",
     ropemaker: "ropewalk",
+    miner: "mine",
     tanner: "tannery",
     tailor: "tailor",
     smith: "smithy",
@@ -998,7 +999,7 @@ button.move { border-color: #5d7a9a; }
   };
 
   // src/core/state.ts
-  var SAVE_VERSION = 10;
+  var SAVE_VERSION = 11;
   var PRICE_MIN_FACTOR = 0.3;
   var PRICE_MAX_FACTOR = 3.5;
   var LOG_LIMIT = 400;
@@ -1100,6 +1101,7 @@ button.move { border-color: #5d7a9a; }
       for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
       for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
       if (!pl.combat.styles.sniper) p.push("no sniper style");
+      if (bad(pl.body.water) || pl.body.water < 0 || pl.body.water > 100 || bad(pl.body.skin) || pl.body.skin < 0) p.push("water invalid");
       if (bad(pl.body.sore) || pl.body.sore < 0 || pl.body.sore > 100) p.push("soreness invalid");
       if (bad(pl.body.protein) || pl.body.protein < 0 || pl.body.protein > 1) p.push("protein invalid");
       for (const b3 of pl.buffs) if (!(b3.id in BOOSTERS) || bad(b3.until)) p.push(`buff ${b3.id} invalid`);
@@ -1556,7 +1558,7 @@ button.move { border-color: #5d7a9a; }
       outputs: { fish: 10 },
       resource: "fish",
       season: { Winter: 0.6, Summer: 1.1 },
-      weather: { Storm: 0, Rain: 0.6, Fog: 0.5, Windy: 0.75 }
+      weather: { Storm: 0, Rain: 0.6, Fog: 0.5, Windy: 0.75, Snow: 0.5, Sandstorm: 0.3 }
     },
     fish_salter: { name: "Fish salter", cls: "working", inputs: { fish: 7, salt: 0.7 }, outputs: { salted_fish: 6 } },
     saltworker: {
@@ -1565,7 +1567,7 @@ button.move { border-color: #5d7a9a; }
       outputs: { salt: 3.5 },
       resource: "salt",
       season: { Summer: 1.4, Winter: 0.3, Autumn: 0.8 },
-      weather: { Rain: 0.1, Storm: 0, Cloudy: 0.6, Fog: 0.5 }
+      weather: { Rain: 0.1, Storm: 0, Cloudy: 0.6, Fog: 0.5, Snow: 0, Sandstorm: 0.2 }
     },
     farmer: {
       name: "Grain farmer",
@@ -1596,8 +1598,9 @@ button.move { border-color: #5d7a9a; }
       cls: "poor",
       outputs: { firewood: 9, timber: 0.5 },
       resource: "timber",
-      weather: { Storm: 0.2, Rain: 0.7 }
+      weather: { Storm: 0.2, Rain: 0.7, Snow: 0.6, Sandstorm: 0.2 }
     },
+    miner: { name: "Miner", cls: "poor", outputs: { iron: 0.3 }, resource: "ore", season: { Winter: 0.8 }, weather: { Snow: 0.7 } },
     brewer: { name: "Brewer", cls: "working", inputs: { grain: 3 }, outputs: { ale: 16 } },
     ropemaker: { name: "Ropemaker", cls: "working", inputs: { hemp: 1.5 }, outputs: { rope: 2 } },
     tanner: { name: "Tanner", cls: "working", inputs: { hides: 1.2 }, outputs: { leather: 1 } },
@@ -1614,7 +1617,7 @@ button.move { border-color: #5d7a9a; }
     merchant: { name: "Merchant", cls: "wealthy", service: "trade" },
     innkeeper: { name: "Innkeeper", cls: "middle", service: "entertainment" },
     guard: { name: "Militia guard", cls: "working", service: "safety", fighter: true },
-    hunter: { name: "Hunter", cls: "working", outputs: { meat: 1.5, hides: 0.5 }, resource: "game", fighter: true, weather: { Storm: 0, Rain: 0.6 } },
+    hunter: { name: "Hunter", cls: "working", outputs: { meat: 1.5, hides: 0.5 }, resource: "game", fighter: true, weather: { Storm: 0, Rain: 0.6, Snow: 0.7, Sandstorm: 0 } },
     marine: { name: "Marine", cls: "working", service: "safety", fighter: true },
     clergy: { name: "Shrine keeper", cls: "middle", service: "worship" },
     doctor: { name: "Doctor", cls: "middle", service: "healthcare" },
@@ -1731,6 +1734,7 @@ button.move { border-color: #5d7a9a; }
     woodcutter: ["woodcutting", "labouring"],
     brewer: ["brewing", "commerce"],
     ropemaker: ["tailoring", "labouring"],
+    miner: ["mining", "labouring", "climbing"],
     tanner: ["leatherworking", "butchery"],
     tailor: ["tailoring", "commerce"],
     smith: ["blacksmithing", "labouring"],
@@ -1755,6 +1759,7 @@ button.move { border-color: #5d7a9a; }
   };
   var PROF_ATTRS = {
     dockhand: { strength: 10, endurance: 8 },
+    miner: { strength: 10, toughness: 6, endurance: 6 },
     labourer: { strength: 8, endurance: 8 },
     woodcutter: { strength: 10, endurance: 6 },
     saltworker: { endurance: 6, strength: 4 },
@@ -2644,6 +2649,7 @@ button.move { border-color: #5d7a9a; }
     backAlleys: { name: "Back alleys", district: "Residential", hours: null, requires: "core", description: "Behind the tavern and warehouses. Not safe at night." },
     carpenter: { name: "Carpenter's workshop", district: "Residential", hours: [7, 18], requires: { profession: "carpenter" }, workers: ["carpenter"], description: "Furniture, beams, repairs." },
     herbalist: { name: "Herbalist", district: "Residential", hours: [8, 18], requires: { profession: "herbalist" }, workers: ["herbalist"], description: "Dried plants, remedies, odd smells." },
+    mine: { name: "The mine", district: "Outskirts", hours: [6, 18], requires: { profession: "miner" }, workers: ["miner"], description: "A black mouth in the hillside, rails, carts, and lamp smoke." },
     dojo: { name: "Dojo", district: "Residential", hours: [6, 20], requires: { feature: "dojo" }, description: "A training floor and a strict master." },
     blackMarket: { name: "Black market", district: "Residential", hours: [22, 4], requires: { feature: "blackMarket" }, description: "Fences and contraband, if you know the knock." },
     school: { name: "School", district: "Village Center", hours: [8, 14], requires: { feature: "school" }, workers: ["teacher"], description: "Lessons in letters, numbers and the wider world." },
@@ -3036,9 +3042,101 @@ button.move { border-color: #5d7a9a; }
     return n;
   }
 
+  // src/data/fauna.ts
+  var FAUNA = {
+    coastalForest: {
+      small: "rabbit",
+      game: ["deer", "deer", "boar"],
+      nuisance: [["boar", "is wrecking the fields"], ["fox", "has been killing hens every night"]],
+      packs: ["wolf", "wildDog"],
+      big: "bear",
+      bandits: "bandit",
+      legend: "legendaryBoar",
+      prey: ["rabbit", "fox", "deer", "wildDog", "boar", "wolf", "bear"]
+    },
+    mountainHighland: {
+      small: "marmot",
+      game: ["mountainGoat", "mountainGoat", "yak"],
+      nuisance: [["lynx", "has been taking goats off the terraces"], ["mountainGoat", "keeps butting people off the high path"]],
+      packs: ["wolf"],
+      big: "mountainBear",
+      bandits: "mountainBandit",
+      legend: "whiteBear",
+      prey: ["marmot", "mountainGoat", "eagle", "lynx", "wolf", "yak", "mountainBear"]
+    },
+    desertSteppe: {
+      small: "jerboa",
+      game: ["wildCamel", "jerboa"],
+      nuisance: [["desertFox", "is stealing from the date stores"], ["monitorLizard", "bit a herder's child at the oasis"]],
+      packs: ["jackal", "hyena"],
+      big: "desertLion",
+      bandits: "steppeRaider",
+      legend: "sandLion",
+      prey: ["jerboa", "desertFox", "jackal", "wildCamel", "hyena", "monitorLizard", "desertLion"]
+    }
+  };
+
+  // src/data/terrain.ts
+  var TERRAIN = {
+    sea: { code: "~", name: "Sea", band: "sea", speed: 0, sight: 1.2, cover: 0, colour: "#17324a", danger: "" },
+    shoals: { code: "s", name: "Wreck shoals", band: "shoals", speed: 0.45, sight: 1.1, cover: 0.1, colour: "#2b5566", danger: "High" },
+    beach: { code: "b", name: "Beach and coves", band: "beach", speed: 0.8, sight: 1.1, cover: 0.1, colour: "#b9a46c", danger: "Low" },
+    village: { code: "v", name: "Village", band: "village", speed: 1, sight: 0.9, cover: 0.3, colour: "#8a6a4a", danger: "None" },
+    road: { code: "r", name: "Road", band: "road", speed: 1, sight: 1, cover: 0.1, colour: "#9b8461", danger: "Low" },
+    farmland: { code: "f", name: "Farmland", band: "farmland", speed: 0.85, sight: 1, cover: 0.2, colour: "#6f8a3c", danger: "Low" },
+    edge: { code: "e", name: "Forest edge", band: "edge", speed: 0.6, sight: 0.75, cover: 0.45, colour: "#3f6b35", danger: "Low\u2013Medium" },
+    deep: { code: "d", name: "Deepwood", band: "deep", speed: 0.4, sight: 0.5, cover: 0.65, colour: "#22432a", danger: "High" },
+    cliffs: { code: "c", name: "Cliffs and sea caves", band: "cliffs", speed: 0.45, sight: 1.2, cover: 0.3, colour: "#6d6a63", danger: "Medium\u2013High" },
+    terraces: { code: "t", name: "Terraced fields", band: "farmland", speed: 0.75, sight: 1.1, cover: 0.15, colour: "#7d8a45", danger: "Low" },
+    pines: { code: "p", name: "Pine woods", band: "edge", speed: 0.55, sight: 0.7, cover: 0.5, colour: "#2f5a3e", danger: "Medium" },
+    foothills: { code: "h", name: "Foothills and quarry", band: "edge", speed: 0.5, sight: 1.2, cover: 0.3, colour: "#7a6e5c", danger: "Medium" },
+    gorge: { code: "g", name: "River gorge", band: "edge", speed: 0.4, sight: 0.7, cover: 0.4, colour: "#3f6f73", danger: "Medium", water: true },
+    peaks: { code: "k", name: "Peaks", band: "deep", speed: 0.3, sight: 1.5, cover: 0.2, colour: "#a7a7a7", danger: "High" },
+    oasis: { code: "o", name: "Oasis and date groves", band: "farmland", speed: 0.85, sight: 0.9, cover: 0.3, colour: "#4f8a3c", danger: "Low", water: true },
+    steppe: { code: "y", name: "Grass steppe", band: "edge", speed: 0.9, sight: 1.4, cover: 0.1, colour: "#a59a55", danger: "Medium", dry: true },
+    badlands: { code: "l", name: "Rocky badlands", band: "deep", speed: 0.45, sight: 0.9, cover: 0.5, colour: "#8a5a3c", danger: "High", dry: true },
+    dunes: { code: "u", name: "Dunes", band: "deep", speed: 0.35, sight: 1.1, cover: 0.15, colour: "#d99a52", danger: "High", dry: true },
+    saltflats: { code: "a", name: "Salt flats", band: "beach", speed: 0.9, sight: 1.5, cover: 0, colour: "#d9d4c4", danger: "Medium", dry: true }
+  };
+  function bandOf(t) {
+    return TERRAIN[t].band;
+  }
+  var TERRAIN_IDS = Object.keys(TERRAIN);
+  var TERRAIN_BY_CODE = Object.fromEntries(TERRAIN_IDS.map((t) => [TERRAIN[t].code, t]));
+  var KM_PER_TILE = 0.5;
+  var BASE_KMH = 4;
+  var SITES = {
+    tidePools: { name: "Tide pools", terrain: ["beach"], known: true, description: "Crabs and shellfish at low tide.", icon: "\u25CD" },
+    clearing: { name: "Woodcutters' clearing", terrain: ["edge", "pines", "steppe"], known: true, description: "Stumps and stacked logs. Safe-ish in daylight.", icon: "\u25B2" },
+    herbGlade: { name: "Herb glade", terrain: ["deep", "gorge", "oasis"], known: false, description: "A sunny glade full of rare herbs and berries.", icon: "\u273F" },
+    beeTrees: { name: "Bee trees", terrain: ["edge", "deep", "pines", "oasis"], known: false, description: "Wild hives in old trees. Bears love honey too.", icon: "\u2B21" },
+    wolfDen: { name: "Wolf den", terrain: ["deep", "pines"], known: false, description: "Bones outside a hollow under the roots.", icon: "\u2620" },
+    bearCave: { name: "Bear cave", terrain: ["deep", "cliffs", "foothills", "peaks"], known: false, description: "A cave that smells of rot and musk.", icon: "\u2620" },
+    banditCamp: { name: "Bandit camp", terrain: ["deep", "edge", "pines", "foothills", "steppe", "badlands"], known: false, description: "Tents, a cooking fire, and lookouts.", icon: "\u2691" },
+    smugglerCove: { name: "Smuggler cove", terrain: ["beach"], known: false, description: "A hidden inlet with fresh keel marks in the sand.", icon: "\u2693" },
+    seaCave: { name: "Sea cave", terrain: ["cliffs"], known: false, description: "Floods at high tide. Things wash in.", icon: "\u25D2" },
+    wreck: { name: "Old wreck", terrain: ["shoals"], known: false, description: "A broken hull on the rocks. Storms uncover more.", icon: "\u2693" },
+    hermitHut: { name: "Hermit's hut", terrain: ["deep", "edge", "peaks", "pines", "badlands"], known: false, description: "A moss-roofed hut. Someone lives here alone.", icon: "\u2302" },
+    beastLair: { name: "The beast's lair", terrain: ["deep", "peaks", "dunes", "badlands"], known: false, description: "Trees snapped like twigs. Huge tracks.", icon: "\u2620" },
+    waterfall: { name: "Waterfall", terrain: ["gorge"], known: true, description: "The river drops into a roaring pool. Cold enough to stop your heart.", icon: "\u224B" },
+    quarry: { name: "Old quarry", terrain: ["foothills"], known: true, description: "Cut stone and boulders of every size.", icon: "\u25A3" },
+    oldMine: { name: "Abandoned mine", terrain: ["foothills", "peaks"], known: false, description: "A collapsed shaft. Bad air, and things left behind.", icon: "\u26CF" },
+    eagleNest: { name: "Eagle's nest", terrain: ["peaks", "cliffs"], known: false, description: "A crag streaked white. Something huge circles above.", icon: "\u25B2" },
+    forgottenWell: { name: "Forgotten well", terrain: ["dunes", "badlands", "steppe"], known: false, description: "Stones around a dark hole. Water, far down.", icon: "\u25CE" },
+    ruins: { name: "Ancient ruins", terrain: ["badlands", "dunes"], known: false, description: "Columns half-buried in sand, carved with letters nobody can read.", icon: "\u2302" },
+    hyenaDen: { name: "Hyena den", terrain: ["badlands"], known: false, description: "Bones and laughter in the rocks at night.", icon: "\u2620" }
+  };
+  var MAPS = {
+    coastMap: { name: "Map of the coast", price: 25, sold: ["generalStore"], terrain: ["beach", "cliffs", "saltflats"], coverage: 0.9, sites: { seaCave: 0.6 }, wrong: 0, description: "The shoreline, coves and cliffs." },
+    woodsMap: { name: "Hunter's map of the woods", price: 45, sold: ["woodcutters"], terrain: ["edge", "deep", "pines", "foothills", "gorge", "peaks", "steppe", "badlands", "dunes"], coverage: 0.65, sites: { herbGlade: 0.5, wolfDen: 0.6, beeTrees: 0.6, hermitHut: 0.3, oldMine: 0.5, forgottenWell: 0.6, hyenaDen: 0.5, ruins: 0.3 }, wrong: 0.1, description: "Trails, dens and good hunting grounds, in a hunter's scrawl." },
+    shoalsChart: { name: "Chart of the shoals", price: 30, sold: ["harbour"], terrain: ["shoals"], coverage: 1, sites: { wreck: 0.9 }, wrong: 0, description: "Rocks, wrecks and safe passages at low tide." },
+    oldMap: { name: "Old smuggler's map", price: 80, sold: ["blackMarket", "tavern"], terrain: ["beach"], coverage: 0.4, sites: { smugglerCove: 0.9, banditCamp: 0.5 }, wrong: 0.35, description: "Greasy and folded a hundred times. Is it even right?" }
+  };
+
   // src/data/creatures.ts
   var CREATURES = {
     rabbit: {
+      areas: ["coastalForest", "mountainHighland"],
       name: "Rabbit",
       plural: "rabbits",
       tier: 1,
@@ -3053,7 +3151,7 @@ button.move { border-color: #5d7a9a; }
       speed: 14,
       sight: 2,
       active: "any",
-      terrain: { farmland: 2, edge: 2, beach: 0.3 },
+      terrain: { farmland: 2, edge: 2, beach: 0.3, terraces: 1.5, pines: 1 },
       cap: 6,
       attacks: [{ name: "kicks", power: 1, acc: 0, dmg: "blunt" }],
       drops: { meat: [0.5, 1] },
@@ -3081,6 +3179,7 @@ button.move { border-color: #5d7a9a; }
       description: "All claws and bad temper."
     },
     grassSnake: {
+      areas: ["coastalForest"],
       name: "Grass snake",
       plural: "grass snakes",
       tier: 2,
@@ -3102,6 +3201,7 @@ button.move { border-color: #5d7a9a; }
       description: "Mostly harmless. Mostly."
     },
     viper: {
+      areas: ["coastalForest"],
       name: "Viper",
       plural: "vipers",
       tier: 3,
@@ -3123,6 +3223,7 @@ button.move { border-color: #5d7a9a; }
       description: "One bite can kill a kid without an antidote."
     },
     fox: {
+      areas: ["coastalForest"],
       name: "Fox",
       plural: "foxes",
       tier: 2,
@@ -3144,6 +3245,7 @@ button.move { border-color: #5d7a9a; }
       description: "Raids henhouses, runs from people."
     },
     wildDog: {
+      areas: ["coastalForest"],
       name: "Wild dog",
       plural: "wild dogs",
       tier: 2,
@@ -3167,6 +3269,7 @@ button.move { border-color: #5d7a9a; }
       description: "A hungry pack. They go for the legs."
     },
     deer: {
+      areas: ["coastalForest"],
       name: "Deer",
       plural: "deer",
       tier: 2,
@@ -3188,6 +3291,7 @@ button.move { border-color: #5d7a9a; }
       description: "Wary and fast. A family's meat for a week."
     },
     boar: {
+      areas: ["coastalForest"],
       name: "Boar",
       plural: "boars",
       tier: 3,
@@ -3210,6 +3314,7 @@ button.move { border-color: #5d7a9a; }
       description: "Charges, and keeps charging."
     },
     wolf: {
+      areas: ["coastalForest", "mountainHighland"],
       name: "Wolf",
       plural: "wolves",
       tier: 3,
@@ -3224,7 +3329,7 @@ button.move { border-color: #5d7a9a; }
       speed: 11,
       sight: 5,
       active: "night",
-      terrain: { deep: 3, edge: 1 },
+      terrain: { deep: 3, edge: 1, pines: 3, peaks: 1 },
       cap: 1,
       home: "wolfDen",
       mauls: true,
@@ -3234,6 +3339,7 @@ button.move { border-color: #5d7a9a; }
       description: "They circle, test, and surround."
     },
     bear: {
+      areas: ["coastalForest"],
       name: "Brown bear",
       plural: "brown bears",
       tier: 4,
@@ -3258,6 +3364,7 @@ button.move { border-color: #5d7a9a; }
       description: "Running won't work."
     },
     bandit: {
+      areas: ["coastalForest"],
       moves: ["bodyBlow", "lowSweep"],
       name: "Forest bandit",
       plural: "forest bandits",
@@ -3371,6 +3478,7 @@ button.move { border-color: #5d7a9a; }
       description: "Someone from the village."
     },
     legendaryBoar: {
+      areas: ["coastalForest"],
       name: "Old One-Tusk",
       plural: "Old One-Tusk",
       tier: 5,
@@ -3393,6 +3501,495 @@ button.move { border-color: #5d7a9a; }
       attacks: [{ name: "gores you with its one tusk", power: 16, acc: 0, dmg: "cut", bleed: 2.5 }, { name: "tramples you", power: 14, acc: -5, dmg: "blunt", knockdown: 0.6, range: "mid" }],
       drops: { meat: [80, 120], hides: [4, 6] },
       description: "A boar the size of a cart. Hunters' graves are full of people who tried."
+    },
+    // ---------- Mountain Highland (design 13 §3) ----------
+    marmot: {
+      areas: ["mountainHighland"],
+      name: "Marmot",
+      plural: "marmots",
+      tier: 1,
+      human: false,
+      behaviour: "flee",
+      group: [1, 3],
+      hp: 7,
+      att: 5,
+      def: 32,
+      armour: 0,
+      str: 0.3,
+      speed: 12,
+      sight: 3,
+      active: "day",
+      terrain: { terraces: 2, foothills: 2, peaks: 1 },
+      cap: 5,
+      attacks: [{ name: "bites", power: 1.5, acc: 0, dmg: "cut" }],
+      drops: { meat: [0.5, 1.2], hides: [0, 1] },
+      description: "Whistles a warning and dives into its burrow."
+    },
+    mountainGoat: {
+      areas: ["mountainHighland"],
+      name: "Mountain goat",
+      plural: "mountain goats",
+      tier: 2,
+      human: false,
+      behaviour: "defend",
+      group: [1, 4],
+      hp: 28,
+      att: 30,
+      def: 28,
+      armour: 1,
+      str: 1,
+      speed: 12,
+      sight: 4,
+      active: "day",
+      terrain: { peaks: 3, foothills: 2, cliffs: 1 },
+      cap: 3,
+      attacks: [{ name: "rams you", power: 6, acc: 0, dmg: "blunt", knockdown: 0.3 }, { name: "charges", power: 5, acc: -5, dmg: "blunt", knockdown: 0.25, range: "mid" }],
+      drops: { meat: [4, 8], hides: [1, 1] },
+      description: "Sure-footed and stubborn. On a ledge, one butt can kill you."
+    },
+    rockViper: {
+      areas: ["mountainHighland"],
+      name: "Rock viper",
+      plural: "rock vipers",
+      tier: 3,
+      human: false,
+      behaviour: "defend",
+      group: [1, 1],
+      hp: 9,
+      att: 45,
+      def: 35,
+      armour: 0,
+      str: 0.5,
+      speed: 3,
+      sight: 1,
+      active: "day",
+      terrain: { foothills: 2, peaks: 1, gorge: 1 },
+      cap: 2,
+      attacks: [{ name: "strikes", power: 3, acc: 15, dmg: "cut", venom: 0.7 }],
+      drops: { hides: [0, 1] },
+      description: "Grey as the scree it suns on."
+    },
+    eagle: {
+      areas: ["mountainHighland"],
+      name: "Eagle",
+      plural: "eagles",
+      tier: 2,
+      human: false,
+      behaviour: "territorial",
+      group: [1, 1],
+      hp: 16,
+      att: 42,
+      def: 40,
+      armour: 0,
+      str: 0.8,
+      speed: 30,
+      sight: 7,
+      active: "day",
+      terrain: { peaks: 3, cliffs: 1 },
+      cap: 1,
+      home: "eagleNest",
+      attacks: [{ name: "rakes you with its talons", power: 5, acc: 5, dmg: "cut", bleed: 0.8 }],
+      drops: {},
+      description: "It doesn't like you near its nest."
+    },
+    yak: {
+      areas: ["mountainHighland"],
+      name: "Mountain ox",
+      plural: "mountain oxen",
+      tier: 3,
+      human: false,
+      behaviour: "defend",
+      group: [2, 4],
+      hp: 90,
+      att: 32,
+      def: 15,
+      armour: 2,
+      str: 1.6,
+      speed: 8,
+      sight: 3,
+      active: "day",
+      terrain: { terraces: 1, foothills: 2, peaks: 1 },
+      cap: 2,
+      attacks: [{ name: "gores you", power: 8, acc: 0, dmg: "cut", bleed: 1 }, { name: "charges", power: 8, acc: -5, dmg: "blunt", knockdown: 0.5, range: "mid" }],
+      drops: { meat: [20, 35], hides: [2, 3] },
+      description: "Shaggy and placid, until it isn't."
+    },
+    lynx: {
+      areas: ["mountainHighland"],
+      name: "Lynx",
+      plural: "lynxes",
+      tier: 3,
+      human: false,
+      behaviour: "predator",
+      group: [1, 1],
+      hp: 34,
+      att: 50,
+      def: 38,
+      armour: 0,
+      str: 1,
+      speed: 12,
+      sight: 5,
+      active: "dusk",
+      terrain: { pines: 3, foothills: 1 },
+      cap: 1,
+      mauls: true,
+      attacks: [{ name: "leaps on you", power: 7, acc: 5, dmg: "cut", bleed: 1, knockdown: 0.3 }, { name: "claws", power: 5, acc: 10, dmg: "cut", bleed: 0.8 }],
+      drops: { hides: [1, 1] },
+      season: { Winter: 1.5 },
+      description: "You never see it until it's already in the air."
+    },
+    mountainBear: {
+      areas: ["mountainHighland"],
+      name: "Mountain bear",
+      plural: "mountain bears",
+      tier: 4,
+      human: false,
+      behaviour: "territorial",
+      group: [1, 1],
+      hp: 150,
+      att: 46,
+      def: 20,
+      armour: 3,
+      str: 2.1,
+      speed: 9,
+      sight: 3,
+      active: "any",
+      terrain: { pines: 2, peaks: 2, foothills: 1 },
+      cap: 1,
+      home: "bearCave",
+      mauls: true,
+      attacks: [{ name: "swipes", power: 10, acc: 0, dmg: "cut", bleed: 1.5, knockdown: 0.3 }, { name: "bites", power: 12, acc: -5, dmg: "cut", bleed: 1.5 }],
+      drops: { meat: [30, 50], hides: [2, 3] },
+      season: { Autumn: 1.6, Winter: 0.2 },
+      description: "Bigger than the bears of the coast, and hungrier."
+    },
+    snowLeopard: {
+      areas: ["mountainHighland"],
+      name: "Snow leopard",
+      plural: "snow leopards",
+      tier: 4,
+      human: false,
+      behaviour: "predator",
+      group: [1, 1],
+      hp: 60,
+      att: 58,
+      def: 42,
+      armour: 0,
+      str: 1.4,
+      speed: 14,
+      sight: 6,
+      active: "dusk",
+      terrain: { peaks: 3 },
+      cap: 1,
+      mauls: true,
+      attacks: [{ name: "drops on you from the rocks", power: 9, acc: 10, dmg: "cut", bleed: 1.3, knockdown: 0.4 }, { name: "bites your neck", power: 10, acc: 0, dmg: "cut", bleed: 1.5 }],
+      drops: { hides: [1, 1] },
+      season: { Winter: 1, Spring: 0.4, Summer: 0.2, Autumn: 0.4 },
+      description: "Rare. Silent. A ghost of the peaks. Comes down in winter."
+    },
+    mountainBandit: {
+      areas: ["mountainHighland"],
+      moves: ["bodyBlow", "lowSweep", "stunStone"],
+      name: "Mountain bandit",
+      plural: "mountain bandits",
+      tier: 3,
+      human: true,
+      behaviour: "robber",
+      group: [2, 4],
+      hp: 66,
+      att: 48,
+      def: 36,
+      armour: 2,
+      str: 1.1,
+      speed: 7,
+      sight: 6,
+      active: "any",
+      terrain: { pines: 2, foothills: 2, road: 1 },
+      cap: 2,
+      home: "banditCamp",
+      attacks: [{ name: "swings at you", power: 5, acc: 0, dmg: "blunt", knockdown: 0.1 }],
+      weapons: ["club", "hatchet", "knife"],
+      drops: {},
+      description: "They take tolls on the mountain road. Pay, or don't."
+    },
+    whiteBear: {
+      areas: ["mountainHighland"],
+      name: "The White Bear",
+      plural: "The White Bear",
+      tier: 5,
+      human: false,
+      behaviour: "territorial",
+      group: [1, 1],
+      hp: 460,
+      att: 60,
+      def: 28,
+      armour: 7,
+      str: 3.2,
+      speed: 10,
+      sight: 4,
+      active: "any",
+      terrain: { peaks: 3, pines: 1 },
+      cap: 1,
+      home: "beastLair",
+      fearless: true,
+      mauls: true,
+      attacks: [{ name: "crushes you under a paw", power: 17, acc: 0, dmg: "blunt", knockdown: 0.6 }, { name: "tears at you", power: 15, acc: 0, dmg: "cut", bleed: 2.5 }],
+      drops: { meat: [90, 130], hides: [4, 6] },
+      description: "A bear white as the snow, big as a house. The peaks belong to it."
+    },
+    // ---------- Desert Steppe (design 13 §4) ----------
+    jerboa: {
+      areas: ["desertSteppe"],
+      name: "Sand hare",
+      plural: "sand hares",
+      tier: 1,
+      human: false,
+      behaviour: "flee",
+      group: [1, 2],
+      hp: 6,
+      att: 5,
+      def: 36,
+      armour: 0,
+      str: 0.3,
+      speed: 15,
+      sight: 3,
+      active: "dusk",
+      terrain: { steppe: 3, oasis: 1, dunes: 0.5 },
+      cap: 6,
+      attacks: [{ name: "kicks", power: 1, acc: 0, dmg: "blunt" }],
+      drops: { meat: [0.4, 0.9] },
+      description: "Big ears, long legs, gone."
+    },
+    desertFox: {
+      areas: ["desertSteppe"],
+      name: "Desert fox",
+      plural: "desert foxes",
+      tier: 2,
+      human: false,
+      behaviour: "flee",
+      group: [1, 1],
+      hp: 13,
+      att: 25,
+      def: 32,
+      armour: 0,
+      str: 0.6,
+      speed: 13,
+      sight: 4,
+      active: "night",
+      terrain: { oasis: 2, dunes: 1, steppe: 1 },
+      cap: 2,
+      attacks: [{ name: "bites", power: 4, acc: 5, dmg: "cut", bleed: 0.5 }],
+      drops: { hides: [1, 1] },
+      description: "Steals food from camps."
+    },
+    scorpion: {
+      areas: ["desertSteppe"],
+      name: "Scorpion",
+      plural: "scorpions",
+      tier: 2,
+      human: false,
+      behaviour: "defend",
+      group: [1, 2],
+      hp: 6,
+      att: 35,
+      def: 30,
+      armour: 2,
+      str: 0.4,
+      speed: 3,
+      sight: 1,
+      active: "night",
+      terrain: { badlands: 3, dunes: 1 },
+      cap: 3,
+      attacks: [{ name: "stings", power: 2, acc: 10, dmg: "cut", venom: 0.5 }],
+      drops: {},
+      description: "Under every rock, and in your boots."
+    },
+    sandViper: {
+      areas: ["desertSteppe"],
+      name: "Sand viper",
+      plural: "sand vipers",
+      tier: 3,
+      human: false,
+      behaviour: "defend",
+      group: [1, 1],
+      hp: 9,
+      att: 48,
+      def: 35,
+      armour: 0,
+      str: 0.5,
+      speed: 3,
+      sight: 1,
+      active: "any",
+      terrain: { dunes: 3, badlands: 1 },
+      cap: 2,
+      attacks: [{ name: "strikes from the sand", power: 3, acc: 18, dmg: "cut", venom: 0.75 }],
+      drops: { hides: [0, 1] },
+      description: "Buried, waiting. You won't see it."
+    },
+    jackal: {
+      areas: ["desertSteppe"],
+      name: "Jackal",
+      plural: "jackals",
+      tier: 2,
+      human: false,
+      behaviour: "predator",
+      group: [3, 5],
+      hp: 20,
+      att: 36,
+      def: 26,
+      armour: 0,
+      str: 0.75,
+      speed: 12,
+      sight: 5,
+      active: "night",
+      terrain: { steppe: 3, oasis: 0.5 },
+      cap: 1,
+      mauls: true,
+      attacks: [{ name: "bites", power: 5, acc: 5, dmg: "cut", bleed: 0.7 }, { name: "nips at your legs", power: 4, acc: 5, dmg: "cut", bleed: 0.5, knockdown: 0.1 }],
+      drops: { hides: [1, 1] },
+      description: "Yipping in the dark, closer every night."
+    },
+    hyena: {
+      areas: ["desertSteppe"],
+      name: "Hyena",
+      plural: "hyenas",
+      tier: 3,
+      human: false,
+      behaviour: "predator",
+      group: [2, 5],
+      hp: 44,
+      att: 46,
+      def: 28,
+      armour: 0,
+      str: 1.2,
+      speed: 11,
+      sight: 5,
+      active: "night",
+      terrain: { badlands: 3, steppe: 1 },
+      cap: 1,
+      home: "hyenaDen",
+      mauls: true,
+      attacks: [{ name: "bites", power: 8, acc: 5, dmg: "cut", bleed: 1 }, { name: "drags you down", power: 6, acc: -5, dmg: "cut", bleed: 0.8, knockdown: 0.35 }],
+      drops: { hides: [1, 1] },
+      description: "Jaws that crack bone. They laugh while they do it."
+    },
+    wildCamel: {
+      areas: ["desertSteppe"],
+      name: "Wild camel",
+      plural: "wild camels",
+      tier: 3,
+      human: false,
+      behaviour: "defend",
+      group: [2, 5],
+      hp: 85,
+      att: 28,
+      def: 15,
+      armour: 1,
+      str: 1.5,
+      speed: 10,
+      sight: 4,
+      active: "day",
+      terrain: { steppe: 2, oasis: 1, dunes: 1 },
+      cap: 2,
+      attacks: [{ name: "kicks", power: 8, acc: 0, dmg: "blunt", knockdown: 0.35 }, { name: "bites", power: 6, acc: 0, dmg: "cut", bleed: 0.6 }],
+      drops: { meat: [20, 35], hides: [2, 3] },
+      description: "Mean when cornered. Worth a fortune if tamed."
+    },
+    monitorLizard: {
+      areas: ["desertSteppe"],
+      name: "Monitor lizard",
+      plural: "monitor lizards",
+      tier: 3,
+      human: false,
+      behaviour: "territorial",
+      group: [1, 1],
+      hp: 50,
+      att: 40,
+      def: 24,
+      armour: 3,
+      str: 1.1,
+      speed: 8,
+      sight: 3,
+      active: "day",
+      terrain: { badlands: 2, oasis: 1 },
+      cap: 1,
+      attacks: [{ name: "bites", power: 6, acc: 5, dmg: "cut", bleed: 0.8, venom: 0.4 }, { name: "lashes with its tail", power: 5, acc: 0, dmg: "blunt", knockdown: 0.3 }],
+      drops: { hides: [1, 2], meat: [5, 9] },
+      description: "Tough hide, foul bite. The wound festers."
+    },
+    desertLion: {
+      areas: ["desertSteppe"],
+      name: "Desert lion",
+      plural: "desert lions",
+      tier: 4,
+      human: false,
+      behaviour: "predator",
+      group: [1, 2],
+      hp: 120,
+      att: 54,
+      def: 30,
+      armour: 2,
+      str: 2,
+      speed: 13,
+      sight: 5,
+      active: "dusk",
+      terrain: { steppe: 2 },
+      cap: 1,
+      mauls: true,
+      season: { Autumn: 1, Spring: 0.4, Summer: 0.4, Winter: 0.4 },
+      attacks: [{ name: "mauls you", power: 11, acc: 5, dmg: "cut", bleed: 1.6, knockdown: 0.4 }, { name: "bites", power: 12, acc: 0, dmg: "cut", bleed: 1.5 }],
+      drops: { meat: [25, 40], hides: [2, 2] },
+      description: "Rare, and the king of the steppe. Follows the herds in autumn."
+    },
+    steppeRaider: {
+      areas: ["desertSteppe"],
+      moves: ["lowSweep", "retreatingShot", "flurryCut"],
+      name: "Steppe raider",
+      plural: "steppe raiders",
+      tier: 3,
+      human: true,
+      behaviour: "robber",
+      group: [2, 4],
+      hp: 64,
+      att: 50,
+      def: 36,
+      armour: 2,
+      str: 1.1,
+      speed: 14,
+      sight: 7,
+      active: "any",
+      terrain: { steppe: 3, badlands: 1, road: 1 },
+      cap: 2,
+      home: "banditCamp",
+      attacks: [{ name: "slashes from the saddle", power: 5, acc: 5, dmg: "cut", bleed: 0.8 }],
+      weapons: ["cutlass", "knife", "hatchet"],
+      drops: {},
+      description: "Mounted on camels. You will not outrun them."
+    },
+    sandLion: {
+      areas: ["desertSteppe"],
+      name: "The Sand Lion",
+      plural: "The Sand Lion",
+      tier: 5,
+      human: false,
+      behaviour: "territorial",
+      group: [1, 1],
+      hp: 400,
+      att: 64,
+      def: 34,
+      armour: 5,
+      str: 3,
+      speed: 14,
+      sight: 6,
+      active: "dusk",
+      terrain: { dunes: 3, steppe: 1 },
+      cap: 1,
+      home: "beastLair",
+      fearless: true,
+      mauls: true,
+      attacks: [{ name: "rakes you with claws like scythes", power: 16, acc: 5, dmg: "cut", bleed: 2.5 }, { name: "bowls you over", power: 13, acc: 0, dmg: "blunt", knockdown: 0.6, range: "mid" }],
+      drops: { meat: [70, 100], hides: [4, 5] },
+      description: "A maned shape on the dune at dusk. Caravans go a day out of their way."
     }
   };
   var CREATURE_IDS = Object.keys(CREATURES);
@@ -3439,6 +4036,7 @@ button.move { border-color: #5d7a9a; }
     paddedVest: { name: "Padded vest", slot: "armour", armour: 1.5, weight: 2, price: 45, sold: ["tailor", "generalStore"], description: "Quilted cloth. Takes the edge off." },
     leatherJerkin: { name: "Leather jerkin", slot: "armour", armour: 3, agiPenalty: 2, weight: 4, price: 110, sold: ["tannery", "tailor"], description: "Stiff leather. Turns knives and teeth." },
     weightedVest: { name: "Weighted training vest", slot: "kit", weight: 8, price: 60, sold: ["smithy"], description: "Iron plates sewn into canvas. Strength training teaches 20% more, but it wears you out." },
+    waterskin: { name: "Waterskin", slot: "kit", weight: 1, price: 8, sold: ["generalStore", "tannery", "market"], description: "Goat leather, holds two good drinks. In the desert, this is life." },
     bedroll: { name: "Bedroll", slot: "kit", weight: 2, price: 20, sold: ["generalStore", "tailor"], description: "Better sleep in the wilds." },
     tinderbox: { name: "Tinderbox", slot: "kit", weight: 0.3, price: 6, sold: ["generalStore"], description: "Make a fire: warmth, cooking, and animals keep away. People can see it, though." },
     snares: { name: "Snares", slot: "kit", weight: 0.5, price: 12, sold: ["generalStore", "woodcutters"], description: "Wire loops. Better hunting for small game." },
@@ -3474,43 +4072,6 @@ button.move { border-color: #5d7a9a; }
     knifeBook: { name: "The Knife Thrower's Notebook", slot: "book", weight: 0.3, price: 380, sold: ["blackMarket"], rarity: "Rare", book: { kind: "move", move: "fanOfKnives", literacy: 30, hours: 40 }, description: "From a circus act, or an assassin. Teaches Fan of Knives (Advanced)." }
   };
   var GEAR_IDS = Object.keys(GEAR);
-
-  // src/data/terrain.ts
-  var TERRAIN = {
-    sea: { code: "~", name: "Sea", speed: 0, sight: 1.2, cover: 0, colour: "#17324a", danger: "" },
-    shoals: { code: "s", name: "Wreck shoals", speed: 0.45, sight: 1.1, cover: 0.1, colour: "#2b5566", danger: "High" },
-    beach: { code: "b", name: "Beach and coves", speed: 0.8, sight: 1.1, cover: 0.1, colour: "#b9a46c", danger: "Low" },
-    village: { code: "v", name: "Village", speed: 1, sight: 0.9, cover: 0.3, colour: "#8a6a4a", danger: "None" },
-    road: { code: "r", name: "Road", speed: 1, sight: 1, cover: 0.1, colour: "#9b8461", danger: "Low" },
-    farmland: { code: "f", name: "Farmland", speed: 0.85, sight: 1, cover: 0.2, colour: "#6f8a3c", danger: "Low" },
-    edge: { code: "e", name: "Forest edge", speed: 0.6, sight: 0.75, cover: 0.45, colour: "#3f6b35", danger: "Low\u2013Medium" },
-    deep: { code: "d", name: "Deepwood", speed: 0.4, sight: 0.5, cover: 0.65, colour: "#22432a", danger: "High" },
-    cliffs: { code: "c", name: "Cliffs and sea caves", speed: 0.45, sight: 1.2, cover: 0.3, colour: "#6d6a63", danger: "Medium\u2013High" }
-  };
-  var TERRAIN_IDS = Object.keys(TERRAIN);
-  var TERRAIN_BY_CODE = Object.fromEntries(TERRAIN_IDS.map((t) => [TERRAIN[t].code, t]));
-  var KM_PER_TILE = 0.5;
-  var BASE_KMH = 4;
-  var SITES = {
-    tidePools: { name: "Tide pools", terrain: ["beach"], known: true, description: "Crabs and shellfish at low tide.", icon: "\u25CD" },
-    clearing: { name: "Woodcutters' clearing", terrain: ["edge"], known: true, description: "Stumps and stacked logs. Safe-ish in daylight.", icon: "\u25B2" },
-    herbGlade: { name: "Herb glade", terrain: ["deep"], known: false, description: "A sunny glade full of rare herbs and berries.", icon: "\u273F" },
-    beeTrees: { name: "Bee trees", terrain: ["edge", "deep"], known: false, description: "Wild hives in old trees. Bears love honey too.", icon: "\u2B21" },
-    wolfDen: { name: "Wolf den", terrain: ["deep"], known: false, description: "Bones outside a hollow under the roots.", icon: "\u2620" },
-    bearCave: { name: "Bear cave", terrain: ["deep", "cliffs"], known: false, description: "A cave that smells of rot and musk.", icon: "\u2620" },
-    banditCamp: { name: "Bandit camp", terrain: ["deep", "edge"], known: false, description: "Tents, a cooking fire, and lookouts.", icon: "\u2691" },
-    smugglerCove: { name: "Smuggler cove", terrain: ["beach"], known: false, description: "A hidden inlet with fresh keel marks in the sand.", icon: "\u2693" },
-    seaCave: { name: "Sea cave", terrain: ["cliffs"], known: false, description: "Floods at high tide. Things wash in.", icon: "\u25D2" },
-    wreck: { name: "Old wreck", terrain: ["shoals"], known: false, description: "A broken hull on the rocks. Storms uncover more.", icon: "\u2693" },
-    hermitHut: { name: "Hermit's hut", terrain: ["deep", "edge"], known: false, description: "A moss-roofed hut. Someone lives here alone.", icon: "\u2302" },
-    beastLair: { name: "The beast's lair", terrain: ["deep"], known: false, description: "Trees snapped like twigs. Huge tracks.", icon: "\u2620" }
-  };
-  var MAPS = {
-    coastMap: { name: "Map of the coast", price: 25, sold: ["generalStore"], terrain: ["beach", "cliffs"], coverage: 0.9, sites: { seaCave: 0.6 }, wrong: 0, description: "The shoreline, coves and cliffs." },
-    woodsMap: { name: "Hunter's map of the woods", price: 45, sold: ["woodcutters"], terrain: ["edge", "deep"], coverage: 0.65, sites: { herbGlade: 0.5, wolfDen: 0.6, beeTrees: 0.6, hermitHut: 0.3 }, wrong: 0.1, description: "Trails, dens and good hunting grounds, in a hunter's scrawl." },
-    shoalsChart: { name: "Chart of the shoals", price: 30, sold: ["harbour"], terrain: ["shoals"], coverage: 1, sites: { wreck: 0.9 }, wrong: 0, description: "Rocks, wrecks and safe passages at low tide." },
-    oldMap: { name: "Old smuggler's map", price: 80, sold: ["blackMarket", "tavern"], terrain: ["beach"], coverage: 0.4, sites: { smugglerCove: 0.9, banditCamp: 0.5 }, wrong: 0.35, description: "Greasy and folded a hundred times. Is it even right?" }
-  };
 
   // src/data/backgrounds.ts
   var BACKGROUNDS = {
@@ -3801,6 +4362,8 @@ button.move { border-color: #5d7a9a; }
     else if (n.energy < 30) c2.push({ name: "Tired", good: false, xp: 0.9, perf: 0.85 });
     if (n.stress >= 70) c2.push({ name: "Stressed", good: false, xp: 0.85, perf: 0.9 });
     else if (n.stress <= 15) c2.push({ name: "In High Spirits", good: true, xp: 1.05, perf: 1 });
+    if ((p.body.water ?? 100) < 10) c2.push({ name: "Parched", good: false, xp: 0.6, perf: 0.6 });
+    else if ((p.body.water ?? 100) < 30) c2.push({ name: "Thirsty", good: false, xp: 0.85, perf: 0.85 });
     if ((p.body.sore ?? 0) >= 40) c2.push({ name: "Sore", good: false, xp: 0.9, perf: 0.92 });
     if (isBleeding(p)) c2.push({ name: "Bleeding", good: false, xp: 0.9, perf: 0.85 });
     const bad = p.health.injuries.filter((i) => i.severity >= 2).length;
@@ -3999,16 +4562,50 @@ button.move { border-color: #5d7a9a; }
         if (dist[k] === 1) t[k] = nearCliffSide ? "cliffs" : "beach";
         else if (dist[k] === 2 && nearCliffSide && rng.chance(0.4)) t[k] = "cliffs";
       }
+    const area = state.village.area;
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W2; x++) {
         const k = idx(x, y);
         if (t[k] !== "farmland") continue;
         const dv = Math.hypot(x - vx, y - vy);
         const n = n2(x, y);
-        if (dv < 6.5 + n * 3) t[k] = "farmland";
-        else if ((dist[k] ?? 0) >= 4 && dv > 10 && n1(x, y) > 0.42) t[k] = "deep";
-        else t[k] = "edge";
+        const far = (dist[k] ?? 0) >= 4 && dv > 10 && n1(x, y) > 0.42;
+        if (area === "mountainHighland") {
+          if (dv < 6 + n * 2.5) t[k] = "terraces";
+          else if ((dist[k] ?? 0) >= 4 && n1(x, y) > 0.5) t[k] = "peaks";
+          else t[k] = n > 0.58 ? "foothills" : "pines";
+        } else if (area === "desertSteppe") {
+          if (dv < 4.5 + n * 2) t[k] = "oasis";
+          else if (far || (dist[k] ?? 0) >= 5) t[k] = n > 0.55 ? "badlands" : "dunes";
+          else t[k] = "steppe";
+        } else {
+          if (dv < 6.5 + n * 3) t[k] = "farmland";
+          else if (far) t[k] = "deep";
+          else t[k] = "edge";
+        }
       }
+    if (area === "mountainHighland") {
+      let gx = Math.floor(W2 / 2 + (rng.next() - 0.5) * 6), gy = Math.floor(H / 2 + (rng.next() - 0.5) * 4);
+      const dir = rng.chance(0.5) ? 1 : -1;
+      for (let i = 0; i < 40; i++) {
+        const k = idx(clampI(gx, W2), clampI(gy, H));
+        if (t[k] === "sea" || t[k] === "beach" || t[k] === "cliffs") break;
+        if (Math.hypot(gx - vx, gy - vy) > 3) t[k] = "gorge";
+        if (rng.chance(0.6)) gx += dir;
+        else gy += rng.chance(0.5) ? 1 : -1;
+      }
+    }
+    if (area === "desertSteppe") {
+      const saltAngle = Math.PI / 2 + (rng.next() - 0.5) * 1.4;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W2; x++) {
+          const k = idx(x, y);
+          if (t[k] !== "beach" && !(dist[k] === 2 && t[k] !== "sea" && t[k] !== "cliffs")) continue;
+          if (Math.hypot(x - vx, y - vy) < 6) continue;
+          const a = Math.atan2(y - H / 2, x - W2 / 2);
+          if (Math.abs(angleDiff(a, saltAngle)) < 0.9 && (dist[k] ?? 0) <= 2) t[k] = "saltflats";
+        }
+    }
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W2; x++) {
         const k = idx(x, y);
@@ -4043,11 +4640,23 @@ button.move { border-color: #5d7a9a; }
     place("tidePools", 8);
     const clearing = place("clearing", 5, 11);
     place("herbGlade", 9);
-    place("beeTrees", 6);
-    if (rng.chance(0.6)) place("beeTrees", 8);
-    place("wolfDen", 12);
+    if (area !== "desertSteppe") place("beeTrees", 6);
+    if (area === "coastalForest" && rng.chance(0.6)) place("beeTrees", 8);
+    if (area !== "desertSteppe") place("wolfDen", 12);
     place("bearCave", 11);
     place("banditCamp", 11);
+    if (area === "mountainHighland") {
+      place("waterfall", 5);
+      place("quarry", 4, 12);
+      place("oldMine", 8);
+      place("eagleNest", 10);
+    }
+    if (area === "desertSteppe") {
+      place("forgottenWell", 8);
+      if (rng.chance(0.7)) place("forgottenWell", 12);
+      place("ruins", 10);
+      place("hyenaDen", 10);
+    }
     place("smugglerCove", 9);
     place("seaCave", 5);
     if (rng.chance(0.5)) place("seaCave", 8);
@@ -4061,7 +4670,7 @@ button.move { border-color: #5d7a9a; }
     const known = is.known.split("");
     for (let k = 0; k < W2 * H; k++) {
       const tt = TERRAIN_BY_CODE[is.tiles[k]];
-      if (tt === "farmland" || tt === "road" || tt === "village") known[k] = "1";
+      if (tt && (bandOf(tt) === "farmland" || tt === "road" || tt === "village")) known[k] = "1";
     }
     is.known = known.join("");
     for (const s of is.sites) if (s.known) reveal(is, s.x, s.y, 1.5);
@@ -4075,7 +4684,7 @@ button.move { border-color: #5d7a9a; }
       else y += Math.sign(y1 - y);
       const k = y * is.w + x;
       const tt = TERRAIN_BY_CODE[arr[k]];
-      if (tt === "farmland" || tt === "edge" || tt === "deep") arr[k] = TERRAIN.road.code;
+      if (tt && ["farmland", "edge", "deep"].includes(bandOf(tt)) && tt !== "gorge") arr[k] = TERRAIN.road.code;
     }
     is.tiles = arr.join("");
   }
@@ -4584,6 +5193,7 @@ button.move { border-color: #5d7a9a; }
     const is = state.island;
     p.map = { x: is.vx, y: is.vy, path: [], progress: 0, careful: false };
     p.camp = null;
+    if (p.combat.gear.some((g) => g.id === "waterskin")) p.body.skin = 2;
     return "You walk out past the last houses. The island opens up in front of you.";
   }
   function enterVillage(state) {
@@ -4755,9 +5365,10 @@ button.move { border-color: #5d7a9a; }
     const feats = state.village.features;
     for (const id of CREATURE_IDS) {
       const def = cdef(id);
+      if (def.areas && !def.areas.includes(state.village.area)) continue;
       if (def.home && !is.sites.some((s) => s.kind === def.home)) continue;
       let cap5 = def.cap * (def.season?.[season] ?? 1);
-      if (id === "bandit" && feats.banditStronghold) cap5 += 1;
+      if (def.home === "banditCamp" && feats.banditStronghold) cap5 += 1;
       if (!isActive(state, def) && def.active !== "any") cap5 *= 0.3;
       const have = is.groups.filter((g2) => g2.creature === id).length;
       if (have >= Math.round(cap5) || !rng.chance(Math.min(0.9, 0.25 * hours))) continue;
@@ -4794,7 +5405,7 @@ button.move { border-color: #5d7a9a; }
         break;
       }
     }
-    const n = rng.int(def.group[0], def.group[1]) + (id === "bandit" && state.village.features.banditStronghold ? 1 : 0);
+    const n = rng.int(def.group[0], def.group[1]) + (def.home === "banditCamp" && state.village.features.banditStronghold ? 1 : 0);
     const weapons = [];
     const hp = [];
     for (let i = 0; i < n; i++) {
@@ -5058,14 +5669,15 @@ button.move { border-color: #5d7a9a; }
     for (const n of pool) {
       if (!rng.chance(n.id === state.board.rival ? 0.12 : 0.04)) continue;
       const t = npcTier(n);
-      const prey = ["rabbit", "fox", "deer", "wildDog", "boar", "wolf", "bear"].filter((c2) => CREATURES[c2].tier <= t + 1);
-      const target2 = prey.length ? rng.pick(prey) : "rabbit";
+      const fauna = FAUNA[state.village.area];
+      const prey = fauna.prey.filter((c2) => CREATURES[c2].tier <= t + 1);
+      const target2 = prey.length ? rng.pick(prey) : fauna.small;
       const def = CREATURES[target2];
       const gap = t - def.tier;
       const win = gap >= 1 ? 0.85 : gap === 0 ? 0.6 : 0.3;
       if (rng.chance(win)) {
         addKill(state, n.id);
-        if (def.tier >= 2) addDeed(state, { who: fullName(n), whoId: n.id, what: `killed ${def.group[1] > 1 && target2 !== "deer" ? `a pack of ${def.plural}` : `a ${def.name.toLowerCase()}`}`, tier: def.tier, where: target2 === "wolf" || target2 === "bear" ? "the Deepwood" : "the forest edge", kind: "battle" }, rng.int(DEED_DELAY[0], DEED_DELAY[1]));
+        if (def.tier >= 2) addDeed(state, { who: fullName(n), whoId: n.id, what: `killed ${def.group[1] > 1 && target2 !== "deer" ? `a pack of ${def.plural}` : `a ${def.name.toLowerCase()}`}`, tier: def.tier, where: `the ${TERRAIN[Object.entries(def.terrain).sort((a, b2) => (b2[1] ?? 0) - (a[1] ?? 0))[0]?.[0] ?? "edge"].name.toLowerCase()}`, kind: "battle" }, rng.int(DEED_DELAY[0], DEED_DELAY[1]));
         n.attributes.strength = Math.min(70, n.attributes.strength + (rng.chance(0.3) ? 1 : 0));
         n.skills.athletics = Math.min(80, (n.skills.athletics ?? 0) + 0.5);
         if (rng.chance(0.06)) {
@@ -5113,9 +5725,11 @@ button.move { border-color: #5d7a9a; }
     const v = rng.pick(victims);
     const item = newItem(state, rng.pick(["silverCompass", "signetRing", "pearlLocket", "brassSpyglass"]), 0.9 + rng.next() * 0.2, void 0, v.id);
     item.name = `${v.first}'s ${GEAR[item.id].name.toLowerCase()}`;
-    const crew = state.island.groups.find((g) => g.creature === "bandit");
-    const holder = crew && rng.chance(0.5) ? { kind: "group", id: crew.id, creature: "bandit" } : { kind: "site", id: camp.id };
-    const lost = loseItem(state, rng, item, v, fullName(v), holder, holder.kind === "group" ? "Taken by forest bandits on the road. They may still have it." : `Taken by forest bandits${camp.known ? " to their camp" : ", probably to their camp in the woods"}.`);
+    const bandits = FAUNA[state.village.area].bandits;
+    const who = CREATURES[bandits].plural;
+    const crew = state.island.groups.find((g) => g.creature === bandits);
+    const holder = crew && rng.chance(0.5) ? { kind: "group", id: crew.id, creature: bandits } : { kind: "site", id: camp.id };
+    const lost = loseItem(state, rng, item, v, fullName(v), holder, holder.kind === "group" ? `Taken by ${who} on the road. They may still have it.` : `Taken by ${who}${camp.known ? " to their camp" : ", probably to their camp out in the wilds"}.`);
     v.money = Math.max(0, v.money * 0.6);
     addLog(state, "people", `Bandits robbed ${fullName(v)} on the road.`);
     addDeed(state, { who: "Forest bandits", whoId: null, what: `robbed ${fullName(v)} of ${itemName(item).replace(`${v.first}'s `, "a ")}`, tier: 3, where: "the road", kind: "enemy" });
@@ -5281,7 +5895,8 @@ button.move { border-color: #5d7a9a; }
     return { id: null, name: "The village council" };
   }
   function zoneWord(t) {
-    return { farmland: "the fields", edge: "the forest edge", deep: "the Deepwood", beach: "the beaches", cliffs: "the cliffs", shoals: "the shoals", road: "the road", village: "the village", sea: "the sea" }[t];
+    const words = { farmland: "the fields", edge: "the forest edge", deep: "the Deepwood", beach: "the beaches", cliffs: "the cliffs", shoals: "the shoals", road: "the road", village: "the village", sea: "the sea" };
+    return words[t] ?? `the ${TERRAIN[t].name.toLowerCase()}`;
   }
   function base(state, kind, title, text, poster, tier, pay, deadline, need = 1) {
     return {
@@ -5313,19 +5928,26 @@ button.move { border-color: #5d7a9a; }
     const payMult = 0.85 + rng.next() * 0.4;
     switch (k) {
       case "hunt": {
-        const options = [["boar", "is wrecking the fields"], ["fox", "has been killing hens every night"]];
-        if (hasSite("bearCave")) options.push(["bear", "mauled a woodcutter's mule. It'll be a person next"]);
+        const fauna = FAUNA[state.village.area];
+        const options = [...fauna.nuisance];
+        if (hasSite("bearCave")) options.push([fauna.big, "mauled a woodcutter's mule. It'll be a person next"]);
         const [cr, why] = rng.pick(options);
         const def = CREATURES[cr];
-        const p = posterFor(state, rng, cr === "bear" ? ["headWoodcutter"] : [], cr === "bear" ? ["woodcutter", "hunter"] : ["farmer", "landowner", "gardener"]);
-        const t = cr === "bear" ? "deep" : "farmland";
+        const big = cr === fauna.big;
+        const p = posterFor(state, rng, big ? ["headWoodcutter"] : [], big ? ["woodcutter", "hunter"] : ["farmer", "landowner", "gardener"]);
+        const t = zoneOf(cr, big);
         const c2 = base(state, "hunt", `Hunt: a ${def.name.toLowerCase()}`, `A ${def.name.toLowerCase()} ${why}. It's somewhere in ${zoneWord(t)}. Kill it.`, p, def.tier, TIER_PAY[def.tier] * payMult, day + 15);
         c2.creature = cr;
         return c2;
       }
       case "cull": {
-        const wolves = hasSite("wolfDen") && (season === "Winter" || season === "Autumn" || rng.chance(0.4));
-        const cr = wolves ? "wolf" : "wildDog";
+        const packs = FAUNA[state.village.area].packs.filter((x) => {
+          const h = CREATURES[x].home;
+          return !h || hasSite(h);
+        });
+        if (!packs.length) return null;
+        const wolves = packs.length > 1 && (season === "Winter" || season === "Autumn" || rng.chance(0.4));
+        const cr = wolves ? packs[0] : packs[packs.length - 1];
         const def = CREATURES[cr];
         const p = posterFor(state, rng, ["militiaCaptain"], ["farmer", "landowner", "butcher"]);
         const tier = def.tier + 1;
@@ -5336,7 +5958,7 @@ button.move { border-color: #5d7a9a; }
       case "clearBase": {
         const p = posterFor(state, rng, ["militiaCaptain", "mayor"], ["guard", "official"]);
         const c2 = base(state, "clearBase", "Clear the bandit camp", "Bandits camp somewhere in the woods and rob anyone on the road. Break them: beat their crews.", p, 4, TIER_PAY[4] * 2 * payMult, day + 40, 2);
-        c2.creature = "bandit";
+        c2.creature = FAUNA[state.village.area].bandits;
         c2.site = is.sites.find((s) => s.kind === "banditCamp").id;
         return c2;
       }
@@ -5451,10 +6073,11 @@ button.move { border-color: #5d7a9a; }
     const is = state.island;
     const you = playerTile(state);
     if ((c2.kind === "hunt" || c2.kind === "cull") && c2.creature) {
-      const zone = c2.creature === "bear" || c2.creature === "wolf" ? ["deep"] : c2.creature === "fox" || c2.creature === "boar" ? ["farmland", "edge"] : ["edge", "farmland"];
+      const fauna = FAUNA[state.village.area];
+      const zone = zoneTerrains(state, c2.creature, c2.kind === "hunt" && c2.creature === fauna.big);
       const g = spawnFor(state, rng, c2, c2.creature, you, zone);
       if (g) {
-        if (c2.creature === "boar") g.hp = g.hp.slice(0, 1);
+        if (c2.kind === "hunt") g.hp = g.hp.slice(0, 1);
         c2.groups = [g.id];
         c2.tile = { x: Math.floor(g.x), y: Math.floor(g.y) };
       }
@@ -5463,7 +6086,7 @@ button.move { border-color: #5d7a9a; }
       const camp = is.sites.find((s) => s.id === c2.site);
       c2.groups = [];
       for (let i = 0; i < 2; i++) {
-        const g = makeGroup(state, rng, "bandit", you, { x: camp.x, y: camp.y, r: 3 });
+        const g = makeGroup(state, rng, c2.creature ?? FAUNA[state.village.area].bandits, you, { x: camp.x, y: camp.y, r: 3 });
         if (g) {
           g.contract = c2.id;
           is.groups.push(g);
@@ -5484,6 +6107,20 @@ button.move { border-color: #5d7a9a; }
     }
     addLog(state, "you", `You took a contract: ${c2.title} (${c2.pay} b).`);
     return `You take the notice down. ${c2.posterName} will pay ${c2.pay} b${c2.deadline !== null ? ` if it's done within ${c2.deadline - today(state)} days` : ""}.`;
+  }
+  function zoneOf(cr, big) {
+    const t = Object.entries(CREATURES[cr].terrain).sort((a, b2) => (b2[1] ?? 0) - (a[1] ?? 0))[0]?.[0];
+    return t ?? (big ? "deep" : "farmland");
+  }
+  function zoneTerrains(state, cr, big) {
+    const def = CREATURES[cr];
+    const all2 = Object.keys(def.terrain).filter((t) => (def.terrain[t] ?? 0) > 0);
+    if (big) {
+      const wild = all2.filter((t) => bandOf(t) === "deep");
+      if (wild.length) return wild;
+    }
+    void state;
+    return all2.length ? all2 : ["edge", "farmland"];
   }
   function spawnFor(state, rng, c2, cr, you, zone) {
     const is = state.island;
@@ -5677,6 +6314,24 @@ button.move { border-color: #5d7a9a; }
       effort: 1.3,
       perks: { vegetables: 0.5 },
       flavor: { good: ["The farmer's wife sent you off with a basket of greens.", "You fixed the fence before the goats got through."], bad: ["The bull didn't like you near its field.", "A sickle slipped."] }
+    },
+    miner: {
+      name: "Mine hand",
+      location: "mine",
+      profession: "miner",
+      shiftStart: 6,
+      shiftHours: 8,
+      pay: [15, 23, 33, 46],
+      mainSkill: "mining",
+      skills: { mining: 3, labouring: 1 },
+      attributes: { strength: 2, toughness: 1, endurance: 1 },
+      requires: { attributes: { strength: 12 } },
+      danger: 0.06,
+      injuries: ["crush", "cut", "bruise"],
+      effort: 1.8,
+      perks: {},
+      noWorkIn: [],
+      flavor: { good: ["You found a fat seam of ore. The foreman wrote your name down.", "Somebody shared their lunch in the dark."], bad: ["Rock dust in your lungs all shift.", "A cart ran over your foot."] }
     },
     woodcutter: {
       name: "Woodcutter",
@@ -6536,6 +7191,7 @@ button.move { border-color: #5d7a9a; }
     hunter: "sniper",
     dockhand: "brawler",
     labourer: "brawler",
+    miner: "brawler",
     smith: "brawler",
     sailor: "brawler",
     saltworker: "brawler"
@@ -7177,7 +7833,7 @@ button.move { border-color: #5d7a9a; }
       case "raid": {
         const warned = b2.done.includes("warnedMilitia");
         if (choice === "defend") {
-          p.fight = startFightWith(p, "bandit", warned ? 1 : 2, null, { village: "raid" });
+          p.fight = startFightWith(p, FAUNA[state.village.area].bandits, warned ? 1 : 2, null, { village: "raid" });
           out.push("You grab what you can and run toward the torches.");
           return out;
         }
@@ -7296,13 +7952,14 @@ button.move { border-color: #5d7a9a; }
     v.step = 1;
     const p = state.player;
     const you = { x: state.island.vx, y: state.island.vy };
-    const g = makeGroup(state, rng, "bandit", you);
+    const bandits = FAUNA[state.village.area].bandits;
+    const g = makeGroup(state, rng, bandits, you);
     if (!g) return ['He sighs. "Gone already, I suppose."'];
     g.hp = g.hp.slice(0, 2);
     g.weapons = g.weapons.slice(0, 2);
     state.island.groups.push(g);
     const item = newItem(state, "marineMedal", 1, `${v.name}'s medal`);
-    const lost = loseItem(state, rng, item, null, v.name, { kind: "group", id: g.id, creature: "bandit" }, "Carried by a bandit crew roaming the woods.");
+    const lost = loseItem(state, rng, item, null, v.name, { kind: "group", id: g.id, creature: bandits }, "Carried by a bandit crew roaming the wilds.");
     const c2 = {
       id: state.board.nextId++,
       kind: "retrieve",
@@ -7354,6 +8011,7 @@ button.move { border-color: #5d7a9a; }
       done += step2;
       needsTick(p, step2 / 60, activity, { hunger: boostMult(p, state.time, "hunger"), fatigue: boostMult(p, state.time, "fatigue") });
       if (p.buffs.length) for (const m of expireBuffs(p, state.time)) addLog(state, "you", m);
+      thirst(state, p, step2 / 60, activity);
       healthTick(p, step2 / 60, activity.kind === "sleep", state.time);
       if (d > 0) {
         days2 += d;
@@ -7372,6 +8030,23 @@ button.move { border-color: #5d7a9a; }
       }
     }
     return { minutes: done, interrupted: null, message: null, days: days2 };
+  }
+  function thirst(state, p, hours, activity) {
+    if (!p.map || state.village.area !== "desertSteppe") {
+      p.body.water = 100;
+      return;
+    }
+    const t = terrainAt(state.island, p.map.x, p.map.y);
+    if (TERRAIN[t].water || t === "village") {
+      p.body.water = 100;
+      return;
+    }
+    const hot = state.weather.temperature === "Hot" ? 1.5 : state.weather.temperature === "Warm" ? 1.15 : 0.8;
+    const night = isNight(state) ? 0.4 : 1;
+    const rate = (TERRAIN[t].dry ? 7 : 3.5) * hot * night * (activity.kind === "sleep" ? 0.4 : Math.max(0.6, activity.effort)) * boostMult(p, state.time, "thirst");
+    p.body.water = Math.max(0, (p.body.water ?? 100) - rate * hours);
+    if (p.body.water < 10) p.needs.energy = Math.max(0, p.needs.energy - 4 * hours);
+    if (p.body.water <= 0) p.health.parts.head -= 1.2 * hours;
   }
   function playerDaily(state, rng, finishedDay) {
     const p = state.player;
@@ -7795,7 +8470,7 @@ button.move { border-color: #5d7a9a; }
         official: 1,
         landowner: 1
       },
-      resources: { fish: [0.55, 1.35], soil: [0.55, 1.3], timber: [0.75, 1.3], salt: [0.6, 1.3], game: [0.6, 1.2], herbs: [0.6, 1.3] },
+      resources: { fish: [0.55, 1.35], soil: [0.55, 1.3], timber: [0.75, 1.3], salt: [0.6, 1.3], game: [0.6, 1.2], herbs: [0.6, 1.3], ore: [0, 0] },
       wildZones: [
         { name: "Beach and coves", danger: "Low", note: "Beachcombing, shellfish; smugglers at night" },
         { name: "Forest edge", danger: "Low\u2013Medium", note: "Gathering, small game, woodcutting" },
@@ -7807,33 +8482,107 @@ button.move { border-color: #5d7a9a; }
     },
     mountainHighland: {
       name: "Mountain Highland",
-      available: false,
-      description: "Coming in Milestone 6.",
+      available: true,
+      description: "A mountain rising out of the sea: terraced fields, pine woods, a mine, a gorge, and cold peaks.",
       weather: {
-        Spring: { kinds: { Clear: 1 }, temperature: { Cool: 1 } },
-        Summer: { kinds: { Clear: 1 }, temperature: { Mild: 1 } },
-        Autumn: { kinds: { Clear: 1 }, temperature: { Cool: 1 } },
-        Winter: { kinds: { Clear: 1 }, temperature: { Cold: 1 } }
+        Spring: { kinds: { Clear: 3, Cloudy: 3, Windy: 3, Rain: 2.5, Storm: 0.3, Fog: 2.5, Snow: 0.8 }, temperature: { Cold: 2, Cool: 5, Mild: 2 } },
+        Summer: { kinds: { Clear: 6, Cloudy: 2, Windy: 2, Rain: 2, Storm: 0.6, Fog: 1 }, temperature: { Cool: 2, Mild: 5, Warm: 2 } },
+        Autumn: { kinds: { Clear: 3, Cloudy: 3, Windy: 3, Rain: 2.5, Storm: 0.8, Fog: 2, Snow: 1 }, temperature: { Cold: 3, Cool: 5, Mild: 1 } },
+        Winter: { kinds: { Clear: 2.5, Cloudy: 3, Windy: 3, Snow: 4, Storm: 0.6, Fog: 1.5 }, temperature: { Cold: 7, Cool: 2 } }
       },
-      professions: {},
-      resources: { fish: [1, 1], soil: [1, 1], timber: [1, 1], salt: [1, 1], game: [1, 1], herbs: [1, 1] },
-      wildZones: [],
-      traderInterval: [10, 25]
+      professions: {
+        fisher: 12,
+        fish_salter: 2,
+        saltworker: 0.6,
+        farmer: 8,
+        gardener: 9,
+        orchardist: 2.5,
+        butcher: 5,
+        hunter: 2,
+        miller: 1.2,
+        baker: 2,
+        woodcutter: 6,
+        miner: 4,
+        brewer: 1,
+        ropemaker: 0.6,
+        tanner: 1.5,
+        tailor: 1.6,
+        smith: 2.2,
+        herbalist: 1.2,
+        carpenter: 2,
+        boatwright: 0.7,
+        labourer: 6,
+        dockhand: 2.5,
+        servant: 3,
+        sailor: 1.6,
+        shopkeeper: 4,
+        merchant: 1.3,
+        innkeeper: 1.4,
+        guard: 4.5,
+        official: 1,
+        landowner: 1
+      },
+      resources: { fish: [0.6, 1.1], soil: [0.6, 1.05], timber: [0.9, 1.4], salt: [0.25, 0.55], game: [0.9, 1.35], herbs: [0.7, 1.3], ore: [0.7, 1.3] },
+      wildZones: [
+        { name: "Terraced fields", danger: "Low", note: "Farming, goats" },
+        { name: "Pine woods", danger: "Medium", note: "Timber, game, herbs" },
+        { name: "Foothills and quarry", danger: "Medium", note: "Stone, boulder training, the old mine" },
+        { name: "River gorge and waterfall", danger: "Medium", note: "Fishing, waterfall training" },
+        { name: "Peaks", danger: "High", note: "Eagles, cold, views of the sea" }
+      ],
+      traderInterval: [10, 24]
     },
     desertSteppe: {
       name: "Desert Steppe",
-      available: false,
-      description: "Coming in Milestone 6.",
+      available: true,
+      description: "A dry island: an oasis, grass steppe, badlands, dunes and salt flats. Water is life out there.",
       weather: {
-        Spring: { kinds: { Clear: 1 }, temperature: { Warm: 1 } },
-        Summer: { kinds: { Clear: 1 }, temperature: { Hot: 1 } },
-        Autumn: { kinds: { Clear: 1 }, temperature: { Warm: 1 } },
-        Winter: { kinds: { Clear: 1 }, temperature: { Mild: 1 } }
+        Spring: { kinds: { Clear: 7, Cloudy: 1, Windy: 3, Sandstorm: 1, Rain: 0.4 }, temperature: { Mild: 2, Warm: 5, Hot: 2 } },
+        Summer: { kinds: { Clear: 8, Cloudy: 0.5, Windy: 2, Sandstorm: 1.5 }, temperature: { Warm: 2, Hot: 7 } },
+        Autumn: { kinds: { Clear: 6, Cloudy: 1.5, Windy: 3, Sandstorm: 1, Rain: 0.8, Storm: 0.3 }, temperature: { Mild: 3, Warm: 5, Hot: 1 } },
+        Winter: { kinds: { Clear: 6, Cloudy: 2, Windy: 3, Rain: 1, Storm: 0.3, Fog: 0.5 }, temperature: { Cool: 3, Mild: 5, Warm: 1 } }
       },
-      professions: {},
-      resources: { fish: [1, 1], soil: [1, 1], timber: [1, 1], salt: [1, 1], game: [1, 1], herbs: [1, 1] },
-      wildZones: [],
-      traderInterval: [10, 25]
+      professions: {
+        fisher: 14,
+        fish_salter: 3,
+        saltworker: 3,
+        farmer: 4,
+        gardener: 7,
+        orchardist: 5,
+        butcher: 5,
+        hunter: 1,
+        miller: 1,
+        baker: 2,
+        woodcutter: 7,
+        miner: 1.5,
+        brewer: 0.6,
+        ropemaker: 0.6,
+        tanner: 1.5,
+        tailor: 1.6,
+        smith: 1.2,
+        herbalist: 0.8,
+        carpenter: 1.2,
+        boatwright: 0.8,
+        labourer: 5,
+        dockhand: 4,
+        servant: 3.5,
+        sailor: 3,
+        shopkeeper: 4.5,
+        merchant: 2,
+        innkeeper: 1.4,
+        guard: 4,
+        official: 1,
+        landowner: 1.2
+      },
+      resources: { fish: [0.7, 1.25], soil: [0.5, 0.9], timber: [0.5, 0.8], salt: [0.9, 1.5], game: [0.6, 1], herbs: [0.4, 0.8], ore: [0.2, 0.6] },
+      wildZones: [
+        { name: "Oasis and date groves", danger: "Low", note: "Water, farming" },
+        { name: "Grass steppe", danger: "Medium", note: "Grazing, game, riders" },
+        { name: "Rocky badlands", danger: "High", note: "Caves, lizards, ambush spots, ruins" },
+        { name: "Dunes", danger: "High", note: "Getting lost, heat, sandstorms" },
+        { name: "Salt flats", danger: "Medium", note: "Salt, mirages" }
+      ],
+      traderInterval: [9, 22]
     }
   };
   var AREA_TYPE_IDS = Object.keys(AREA_TYPES);
@@ -9492,6 +10241,15 @@ button.move { border-color: #5d7a9a; }
       }
       raw.saveVersion = 10;
     }
+    if (raw.saveVersion === 10) {
+      const s = raw;
+      if (s.village.resources.ore === void 0) s.village.resources.ore = 0;
+      if (s.player) {
+        s.player.body.water = 100;
+        s.player.body.skin = 0;
+      }
+      raw.saveVersion = 11;
+    }
     return raw;
   }
   function saveToBrowser(state) {
@@ -9763,7 +10521,9 @@ button.move { border-color: #5d7a9a; }
         foodToday: 0,
         proteinToday: 0,
         protein: 0.6,
-        sore: 0
+        sore: 0,
+        water: 100,
+        skin: 0
       },
       health: { parts: {}, blood: 100, injuries: [], nextInjuryId: 1 },
       needs: { hunger: 75, energy: 90, stress: 20 },
@@ -10491,7 +11251,8 @@ button.move { border-color: #5d7a9a; }
   function terrainEffort(state) {
     const { x, y } = playerTile(state);
     const t = terrainAt(state.island, x, y);
-    return t === "road" || t === "village" || t === "farmland" ? 1.1 : t === "deep" || t === "cliffs" ? 1.6 : 1.3;
+    const b2 = bandOf(t);
+    return b2 === "road" || b2 === "village" || b2 === "farmland" ? 1.1 : b2 === "deep" || b2 === "cliffs" ? 1.6 : 1.3;
   }
   function startEncounter(state, rng, g) {
     const p = state.player;
@@ -10616,7 +11377,17 @@ button.move { border-color: #5d7a9a; }
     deep: [["fruit", 0.6], ["vegetables", 0.6], ["firewood", 1.2]],
     beach: [["fish", 0.6], ["firewood", 0.6], ["salt", 0.15]],
     cliffs: [["eggs", 0.3], ["fish", 0.3]],
-    farmland: [["vegetables", 0.2]]
+    farmland: [["vegetables", 0.2]],
+    terraces: [["vegetables", 0.25], ["eggs", 0.1]],
+    pines: [["firewood", 1.4], ["fruit", 0.3], ["vegetables", 0.3]],
+    foothills: [["firewood", 0.4], ["iron", 0.05]],
+    gorge: [["fish", 0.7], ["firewood", 0.5], ["vegetables", 0.3]],
+    peaks: [["eggs", 0.2]],
+    oasis: [["fruit", 0.8], ["vegetables", 0.3]],
+    steppe: [["vegetables", 0.3], ["firewood", 0.3]],
+    badlands: [["firewood", 0.2]],
+    dunes: [],
+    saltflats: [["salt", 0.6]]
   };
   function mapActions(state) {
     const p = state.player;
@@ -10672,7 +11443,7 @@ button.move { border-color: #5d7a9a; }
         run: (s, r) => forageRun(s, r, forage, season, site?.kind === "herbGlade" || site?.kind === "tidePools")
       });
     }
-    if (t === "edge" || t === "deep" || t === "farmland") {
+    if (["edge", "deep", "farmland"].includes(bandOf(t))) {
       add({ id: "hunt", label: "Look for game", detail: "Search for tracks. Snares help with small game.", minutes: 90, activity: { kind: "work", effort: 1.2 }, run: (s, r) => huntSearch(s, r) });
     }
     const train = (id, label, detail, minutes, w, blocked = null, extra) => add({
@@ -10712,6 +11483,87 @@ button.move { border-color: #5d7a9a; }
         );
       }
     }
+    if (t === "foothills" || t === "peaks") {
+      train(
+        "mountainRun",
+        "Run the mountain paths (1 h)",
+        "Thin air, steep ground. The hardest running there is.",
+        60,
+        { attrs: { endurance: 1.4, agility: 0.5, strength: 0.4 }, skills: { athletics: 1.8 }, ceiling: 55, strain: 1.4, risk: 0.03, injury: "sprain" },
+        state.weather.kind === "Snow" || storm ? "Not in this weather." : null
+      );
+    }
+    if (t === "foothills" || site?.kind === "quarry") {
+      train(
+        "bouldersHills",
+        "Lift boulders (1 h)",
+        "Quarry stone from 60 to 120 kg. Needs Strength 25. Backs break this way.",
+        60,
+        { attrs: { strength: 1.8, toughness: 1 }, skills: { labouring: 0.5 }, ceiling: 60, strain: 1.6, risk: 0.06, injury: "crush" },
+        p.attributes.strength.level < 25 ? "You can't even shift them yet (Strength 25)." : null
+      );
+    }
+    if (site?.kind === "waterfall") {
+      train(
+        "waterfall",
+        "Stand under the waterfall (1 h)",
+        "Tons of icy water on your shoulders. Needs Toughness 20. People drown here.",
+        60,
+        { attrs: { toughness: 1.6, strength: 1, endurance: 0.6 }, ceiling: 55, strain: 1.5, risk: 0.05, injury: "crush", sevBias: 0.15 },
+        p.attributes.toughness.level < 20 ? "It would knock you flat (Toughness 20)." : state.weather.kind === "Snow" ? "The pool is half ice." : null
+      );
+    }
+    if (TERRAIN[t].water || site?.kind === "forgottenWell") {
+      add({
+        id: "drink",
+        label: site?.kind === "forgottenWell" ? "Draw water from the well" : "Drink and fill up",
+        detail: "Fresh water.",
+        minutes: 15,
+        activity: { kind: "rest", effort: 0.6 },
+        run: (s) => {
+          const pl = s.player;
+          pl.body.water = 100;
+          if (hasKit(pl, "waterskin")) pl.body.skin = 2;
+          return [`You drink until your belly sloshes${hasKit(pl, "waterskin") ? " and fill your waterskin" : ""}.`];
+        }
+      });
+    }
+    if (state.village.area === "desertSteppe" && hasKit(p, "waterskin")) {
+      add({
+        id: "skin",
+        label: `Drink from your waterskin (${p.body.skin} left)`,
+        detail: "Fill it at the oasis, a river or a well.",
+        minutes: 5,
+        activity: { kind: "rest", effort: 0.6 },
+        blocked: p.body.skin <= 0 ? "It's empty." : p.body.water > 80 ? "You're not thirsty." : null,
+        run: (s) => {
+          const pl = s.player;
+          pl.body.skin--;
+          pl.body.water = Math.min(100, pl.body.water + 50);
+          return ["Warm, leathery water. Wonderful."];
+        }
+      });
+    }
+    if (t === "gorge") {
+      add({ id: "riverFish", label: "Fish the river", detail: "Trout in the pools below the falls.", minutes: 120, activity: { kind: "work", effort: 0.8 }, run: (s, r) => fishRun(s, r) });
+    }
+    if (site?.kind === "oldMine") {
+      add({ id: "mineSearch", label: "Search the abandoned mine", detail: "Ore, tools, and the things miners left behind. Bad air. Rotten beams.", minutes: 90, activity: { kind: "work", effort: 1.4 }, run: (s, r) => mineRun(s, r) });
+    }
+    if (site?.kind === "ruins") {
+      add({ id: "ruinsSearch", label: "Search the ruins", detail: "Old coins, carvings, maybe more. Some floors aren't floors.", minutes: 120, activity: { kind: "work", effort: 1.3 }, run: (s, r) => ruinsRun(s, r) });
+    }
+    if (site?.kind === "eagleNest") {
+      add({
+        id: "nest",
+        label: "Climb to the nest for eggs",
+        detail: "Needs Climbing 20. The eagle will come back.",
+        minutes: 60,
+        activity: { kind: "work", effort: 1.5 },
+        blocked: p.skills.climbing.level < 20 ? "Too high for you (Climbing 20)." : null,
+        run: (s, r) => nestRun(s, r)
+      });
+    }
     if (t === "cliffs") {
       train("cliffRun", "Run the cliff paths (1 h)", "Up and down steep paths.", 60, { attrs: { endurance: 1.1, agility: 0.6, strength: 0.3 }, skills: { athletics: 1.6 }, ceiling: 40, strain: 1.1, risk: 0.02, injury: "sprain" });
       train(
@@ -10731,7 +11583,7 @@ button.move { border-color: #5d7a9a; }
         p.attributes.strength.level < 25 ? "You can't even shift them yet (Strength 25)." : null
       );
     }
-    if (t === "edge" || t === "deep") {
+    if (t === "edge" || t === "deep" || t === "pines" || t === "oasis") {
       train("treeClimb", "Climb trees (1 h)", "Branch to branch.", 60, { attrs: { agility: 0.9, strength: 0.6 }, skills: { climbing: 2 }, ceiling: 30, strain: 0.9, risk: 0.02, injury: "sprain" });
     }
     for (const id of Object.keys(p.boosters)) {
@@ -10875,7 +11727,9 @@ button.move { border-color: #5d7a9a; }
     const dusk = toDate(state.time).hour < 9 || toDate(state.time).hour >= 17;
     const chance = Math.min(0.85, 0.2 + skill / 120 + (dusk ? 0.15 : 0) + talent(p, "patientHunter") * 0.05);
     if (!rng.chance(chance)) return [...lines, "You find old tracks, but nothing fresh."];
-    const prey = t === "farmland" ? "rabbit" : t === "deep" ? rng.pick(["deer", "deer", "boar", "rabbit"]) : rng.pick(["rabbit", "rabbit", "deer"]);
+    const fauna = FAUNA[state.village.area];
+    const b2 = bandOf(t);
+    const prey = b2 === "farmland" ? fauna.small : b2 === "deep" ? rng.pick([...fauna.game, fauna.small]) : rng.pick([fauna.small, fauna.small, fauna.game[0]]);
     const g = makeGroup(state, rng, prey, { x, y }, { x, y, r: 2.2 });
     if (!g) return [...lines, "You find fresh tracks, but lose them."];
     if (Math.hypot(g.x - (x + 0.5), g.y - (y + 0.5)) < 0.8) {
@@ -10953,7 +11807,7 @@ button.move { border-color: #5d7a9a; }
     const lines = [`You get ${q} jars' worth of honey.`];
     if (rng.chance(0.6 - p.skills.foraging.level / 200)) lines.push(`You're stung all over: ${injure(p, rng, "bruise")}.`);
     if (rng.chance(0.15) && state.island.sites.some((s) => s.kind === "bearCave")) {
-      const g = makeGroup(state, rng, "bear", { x: p.map.x, y: p.map.y }, { x: p.map.x, y: p.map.y, r: 4 });
+      const g = makeGroup(state, rng, FAUNA[state.village.area].big, { x: p.map.x, y: p.map.y }, { x: p.map.x, y: p.map.y, r: 4 });
       if (g) {
         state.island.groups.push(g);
         lines.push("Somewhere close, something big snorts.");
@@ -10981,6 +11835,76 @@ button.move { border-color: #5d7a9a; }
     trainSkill(p, "climbing", 1.2, state.time, 30);
     if (lines.length) count(p, "finds", lines.length);
     return lines.length ? lines : ["Wet rocks, crabs, nothing else."];
+  }
+  function mineRun(state, rng) {
+    const p = state.player;
+    const lines = [];
+    const scav = [1, 1.15, 1.3, 1.5][talent(p, "scavenger")];
+    if (rng.chance(0.5)) {
+      const q = Math.round((0.3 + rng.next() * 0.6) * scav * 10) / 10;
+      p.inventory.iron = Math.round(((p.inventory.iron ?? 0) + q) * 10) / 10;
+      lines.push(`${q} iron from an old ore cart`);
+    }
+    if (rng.chance(0.25)) {
+      p.inventory.tools = (p.inventory.tools ?? 0) + 1;
+      lines.push("a rusty but usable pick");
+    }
+    if (rng.chance(0.2)) {
+      const c2 = rng.int(3, 35);
+      p.money += c2;
+      lines.push(`${c2} b in a dead miner's purse`);
+    }
+    trainSkill(p, "mining", 1.5, state.time, 30);
+    if (lines.length) count(p, "finds", lines.length);
+    const out = lines.length ? [`In the dark you find: ${lines.join(", ")}.`] : ["Dust, broken rails, nothing worth carrying."];
+    if (rng.chance(0.1)) out.push(`A beam gives way: ${injure(p, rng, "crush", 0.1)}.`);
+    if (rng.chance(0.06)) {
+      p.needs.energy = Math.max(0, p.needs.energy - 30);
+      out.push("The air goes bad. You stagger out dizzy and sick.");
+    }
+    return out;
+  }
+  function ruinsRun(state, rng) {
+    const p = state.player;
+    const lines = [];
+    if (rng.chance(0.35)) {
+      const c2 = rng.int(5, 50);
+      p.money += c2;
+      lines.push(`${c2} b in strange old coins`);
+    }
+    trainSkill(p, "history", 1.2, state.time, 40);
+    trainAttribute(p, "perception", 0.5, state.time, 30);
+    if (rng.chance(0.05)) {
+      const item = newItem(state, rng.pick(["carvedIdol", "silverCompass", "talesBook"]), 0.8 + rng.next() * 0.3);
+      p.combat.gear.push(item);
+      lines.push(`${GEAR[item.id].name.toLowerCase()}, buried under a fallen column`);
+      addDeed(state, { who: p.name, whoId: -1, what: `found ${GEAR[item.id].name.toLowerCase()} in the ancient ruins`, tier: 0, rarity: GEAR[item.id].rarity ?? "Common", where: "the ruins", kind: "find" });
+    }
+    if (lines.length) count(p, "finds", lines.length);
+    const out = lines.length ? [`Among the stones: ${lines.join(", ")}.`] : ["Carvings you can't read, and sand in everything."];
+    if (rng.chance(0.08)) out.push(`The floor gives way under you: ${injure(p, rng, "crush", 0.15)}.`);
+    return out;
+  }
+  function nestRun(state, rng) {
+    const p = state.player;
+    trainSkill(p, "climbing", 2, state.time, 40);
+    const out = [];
+    if (rng.chance(0.6)) {
+      p.inventory.eggs = (p.inventory.eggs ?? 0) + 1;
+      out.push("You get a clutch of huge eggs into your shirt.");
+    } else out.push("The nest is empty this time.");
+    const g = makeGroup(state, rng, "eagle", { x: p.map.x, y: p.map.y }, { x: p.map.x, y: p.map.y, r: 2 });
+    if (g && rng.chance(0.5)) {
+      g.x = p.map.x + 0.5;
+      g.y = p.map.y + 0.5;
+      g.aware = true;
+      g.state = "hunt";
+      state.island.groups.push(g);
+      startEncounter(state, rng, g);
+      out.push("A shriek above you: the eagle is back.", p.encounter.text);
+    }
+    if (rng.chance(0.06)) out.push(`You slip on the way down: ${injure(p, rng, "crush", 0.2)}.`);
+    return out;
   }
   function hermitRun(state, rng) {
     const p = state.player;
@@ -11034,7 +11958,8 @@ button.move { border-color: #5d7a9a; }
     const p = state.player;
     const site = state.island.sites.find((s) => s.id === siteId);
     if (!site) return [];
-    const resident = site.kind === "wolfDen" ? "wolf" : site.kind === "bearCave" ? "bear" : site.kind === "banditCamp" ? "bandit" : null;
+    const fauna = FAUNA[state.village.area];
+    const resident = site.kind === "wolfDen" ? "wolf" : site.kind === "bearCave" ? fauna.big : site.kind === "banditCamp" ? fauna.bandits : site.kind === "hyenaDen" ? "hyena" : null;
     if (resident && rng.chance(0.5)) {
       const g = makeGroup(state, rng, resident, { x: p.map.x, y: p.map.y }, { x: site.x, y: site.y, r: 2 });
       if (g) {
@@ -11499,7 +12424,7 @@ ${e.stack ?? ""}` : String(e);
     const population = rng.int(popLo, popHi);
     const resources = {};
     for (const [r, [lo, hi]] of Object.entries(area.resources))
-      resources[r] = round22(lo + rng.next() * (hi - lo));
+      resources[r] = hi <= 0 ? 0 : round22(lo + rng.next() * (hi - lo));
     const village = {
       name: rng.pick(VILLAGE_PREFIX) + rng.pick(VILLAGE_SUFFIX),
       sea: opts2.sea === "random" ? rng.pick(SEAS) : opts2.sea,
@@ -11608,7 +12533,8 @@ ${e.stack ?? ""}` : String(e);
     const extras = [];
     if (v.features.marinePost) extras.push("under the eye of a Marine post");
     if (v.features.banditStronghold) extras.push("with a bandit stronghold in the hills");
-    if (v.features.legendaryBeast) extras.push("where parents still warn their kids about the beast of the woods");
+    const beast = v.area === "mountainHighland" ? "the white bear of the peaks" : v.area === "desertSteppe" ? "the lion of the dunes" : "the beast of the woods";
+    if (v.features.legendaryBeast) extras.push(`where parents still warn their kids about ${beast}`);
     const mood = v.prosperity > 65 ? "thriving" : v.prosperity > 45 ? "getting by" : "struggling";
     return `${size} of ${v.population} people in the ${v.sea}, living on ${main}. Folk say it's ${mood}${extras.length ? ", " + extras.join(", ") : ""}.`;
   }
@@ -11618,6 +12544,8 @@ ${e.stack ?? ""}` : String(e);
       ["Farming", (v.workers.farmer ?? 0) + (v.workers.orchardist ?? 0)],
       ["Salt", (v.workers.saltworker ?? 0) + (v.workers.fish_salter ?? 0)],
       ["Timber", v.workers.woodcutter ?? 0],
+      ["Mining", (v.workers.miner ?? 0) * 1.2],
+      ["Herding", (v.workers.butcher ?? 0) * 1.5],
       ["Trade", (v.workers.merchant ?? 0) * 4 + (v.workers.shopkeeper ?? 0) + (v.workers.sailor ?? 0)],
       ["Crafts", (v.workers.smith ?? 0) + (v.workers.tailor ?? 0) + (v.workers.ropemaker ?? 0) + (v.workers.tanner ?? 0) + (v.workers.carpenter ?? 0)]
     ];
@@ -12192,7 +13120,7 @@ ${e.stack ?? ""}` : String(e);
     }
     lines.push(...robbed(state, rng, "You wake up with a split lip and empty pockets."));
     const camp = state.island.sites.find((s) => s.kind === "banditCamp");
-    if (camp && p.map && f.foes[0].creature === "bandit" && rng.chance(0.4)) {
+    if (camp && p.map && CREATURES[f.foes[0].creature].home === "banditCamp" && rng.chance(0.4)) {
       p.captive = { by: f.foes[0].creature, siteId: camp.id, since: day, ransom: 40 + rng.int(0, 60), escapes: 0, worked: 0 };
       if (p.map) {
         p.map.x = camp.x;
@@ -12351,8 +13279,9 @@ ${e.stack ?? ""}` : String(e);
     out.push("</svg>");
     return out.join("");
   }
-  function legend() {
-    const items = ["beach", "farmland", "edge", "deep", "cliffs", "shoals", "road", "village"].map((t) => `<span><i style="background:${TERRAIN[t].colour}"></i>${esc(TERRAIN[t].name)}</span>`);
+  function legend(state) {
+    const present = new Set(state.island.tiles.split(""));
+    const items = Object.keys(TERRAIN).filter((t) => t !== "sea" && present.has(TERRAIN[t].code)).map((t) => `<span><i style="background:${TERRAIN[t].colour}"></i>${esc(TERRAIN[t].name)}</span>`);
     return `<div class="legend">${items.join("")}<span><i style="background:#0d1a24"></i>Unexplored</span><span><i class="dot danger"></i>Danger</span><span><i class="dot calm"></i>Animals</span></div>`;
   }
   function islandView(state) {
@@ -12368,7 +13297,7 @@ ${e.stack ?? ""}` : String(e);
     return `<div class="island">
     <section class="panel map-panel">
       <div class="map-scroll">${islandSvg(state)}</div>
-      ${legend()}
+      ${legend(state)}
     </section>
     <div class="stack map-side">
       <section class="panel">
@@ -12404,12 +13333,12 @@ ${e.stack ?? ""}` : String(e);
   }
   function mapTab(state) {
     const p = state.player;
-    const known = state.island.known.split("").filter((c2) => c2 === "1").length;
+    const known = state.island.known.split("").filter((c2, i) => c2 === "1" && state.island.tiles[i] !== "~").length;
     const land = state.island.tiles.split("").filter((c2) => c2 !== "~").length;
     return `<div class="island">
     <section class="panel map-panel">
       <div class="map-scroll">${islandSvg(state)}</div>
-      ${legend()}
+      ${legend(state)}
     </section>
     <div class="stack map-side">
       <section class="panel">
@@ -13056,7 +13985,7 @@ ${e.stack ?? ""}` : String(e);
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.5.4")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.6.0")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -13874,7 +14803,7 @@ ${e.stack ?? ""}` : String(e);
       <button id="dbg-festival">Festival today</button>
       <button id="dbg-curfew">Curfew for 7 days</button>
       <h3>Island and fighting</h3>
-      <button id="dbg-wolves">Wolves near me</button>
+      <button id="dbg-wolves">A pack near me (wolves, hyenas\u2026)</button>
       <button id="dbg-bandits">Bandits near me</button>
       <button id="dbg-reveal">Reveal the whole island</button>
       <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
@@ -13941,7 +14870,8 @@ ${e.stack ?? ""}` : String(e);
       byId("dbg-curfew").onclick = () => app.change(() => {
         s0.people.policy.curfewUntil = toDate(s0.time).dayIndex + 7;
       });
-      const spawnNear = (id) => app.change(() => {
+      const spawnNear = (kind) => app.change(() => {
+        const id = kind === "pack" ? FAUNA[s0.village.area].packs[0] : FAUNA[s0.village.area].bandits;
         if (!p.map) leaveVillage(s0);
         const g = makeGroup(s0, app.rng, id, { x: p.map.x, y: p.map.y }, { x: p.map.x, y: p.map.y, r: 4 });
         if (g) {
@@ -13949,12 +14879,12 @@ ${e.stack ?? ""}` : String(e);
           g.y = p.map.y + 0.5;
           g.seen = true;
           s0.island.groups.push(g);
-          app.mapMessages.push(`Debug: ${g.hp.length} ${id === "wolf" ? "wolves" : "bandits"} nearby.`);
+          app.mapMessages.push(`Debug: ${g.hp.length} ${kind === "pack" ? CREATURES[id].plural : "bandits"} nearby.`);
         }
         tab = "here";
       });
-      byId("dbg-wolves").onclick = () => spawnNear("wolf");
-      byId("dbg-bandits").onclick = () => spawnNear("bandit");
+      byId("dbg-wolves").onclick = () => spawnNear("pack");
+      byId("dbg-bandits").onclick = () => spawnNear("bandits");
       byId("dbg-reveal").onclick = () => app.change(() => {
         s0.island.known = "1".repeat(s0.island.w * s0.island.h);
         for (const site of s0.island.sites) site.known = true;

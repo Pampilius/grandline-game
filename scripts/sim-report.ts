@@ -9,8 +9,9 @@ import { PROFESSIONS } from "../src/data/professions";
 
 const seeds = Number(process.argv[2] ?? 6);
 const days = Number(process.argv[3] ?? 360);
+const area = (process.argv[4] ?? "coastalForest") as "coastalForest" | "mountainHighland" | "desertSteppe";
 for (let seed = 1; seed <= seeds; seed++) {
-  const s = generateGame(defaultOptions(seed));
+  const s = generateGame({ ...defaultOptions(seed), area });
   const rng = createRng(s.rngState);
   const v = s.village;
   const start = { pop: v.population, prosp: v.prosperity, coin: v.coin };

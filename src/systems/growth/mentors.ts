@@ -27,7 +27,7 @@ import type { FightState } from "../combat/types";
 const FIGHTER_STYLE: Partial<Record<ProfessionId, StyleId>> = {
   guard: "swordsman", marine: "swordsman", woodcutter: "swordsman", butcher: "swordsman",
   hunter: "sniper",
-  dockhand: "brawler", labourer: "brawler", smith: "brawler", sailor: "brawler", saltworker: "brawler",
+  dockhand: "brawler", labourer: "brawler", miner: "brawler", smith: "brawler", sailor: "brawler", saltworker: "brawler",
 };
 const FIGHTER_PROF: Partial<Record<ProfessionId, Proficiency>> = {
   guard: "sabre", marine: "sabre", woodcutter: "axe", butcher: "knife", hunter: "bow",

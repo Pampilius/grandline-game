@@ -1,3 +1,4 @@
+import type { AreaTypeId } from "../src/data/areaTypes";
 import { describe, expect, it } from "vitest";
 import { createRng, type Rng } from "../src/core/rng";
 import { deserialize, serialize } from "../src/core/save";
@@ -16,8 +17,8 @@ import { createPlayer } from "../src/systems/player/creation";
 import { healthFraction, maxPartHp } from "../src/systems/player/health";
 import { BODY_PARTS } from "../src/systems/player/types";
 
-function game(seed: number): { s: GameState; rng: Rng } {
-  const s = generateGame(defaultOptions(seed));
+function game(seed: number, area: AreaTypeId = "coastalForest"): { s: GameState; rng: Rng } {
+  const s = generateGame({ ...defaultOptions(seed), area });
   const rng = createRng(s.rngState);
   s.player = createPlayer(s, {
     name: "Tester", background: "fisher",
@@ -137,10 +138,9 @@ describe("fights", () => {
   });
 });
 
-describe("explorer soak", () => {
-  it("a kid roaming the island for 60 days never breaks the game", () => {
-    for (const seed of [21, 22, 23]) {
-      const { s, rng } = game(seed);
+function explore(seeds: number[], area: AreaTypeId, days: number): void {
+    for (const seed of seeds) {
+      const { s, rng } = game(seed, area);
       const p = s.player!;
       p.inventory.bandages = 5;
       leaveVillage(s);
@@ -152,7 +152,7 @@ describe("explorer soak", () => {
         p.health.blood = 100;
         for (const b of BODY_PARTS) p.health.parts[b] = maxPartHp(p, b, s.time);
       };
-      for (let step = 0; step < 20000 && toDate(s.time).dayIndex < 60; step++) {
+      for (let step = 0; step < 20000 && toDate(s.time).dayIndex < days; step++) {
         if (p.dead) { deaths++; causes[p.dead.cause.slice(0, 40)] = (causes[p.dead.cause.slice(0, 40)] ?? 0) + 1; p.dead = null; p.fight = null; p.encounter = null; p.captive = null; patchUp(); continue; }
         if (healthFraction(p, s.time) < 0.6 || p.health.blood < 60) patchUp();
         if (p.captive) { captiveDay(s, rng, step % 3 === 0 ? "escape" : "work"); continue; }
@@ -165,7 +165,7 @@ describe("explorer soak", () => {
         }
         if (!p.map) { leaveVillage(s); continue; }
         // Eat and sleep when needed; otherwise wander or do something.
-        if (p.needs.hunger < 40) { p.inventory.bread = (p.inventory.bread ?? 0) + 2; enterVillage(s); p.needs.hunger = 90; continue; }
+        if (p.needs.hunger < 40 || p.body.water < 25) { p.inventory.bread = (p.inventory.bread ?? 0) + 2; enterVillage(s); p.needs.hunger = 90; p.body.water = 100; continue; }
         const acts = mapActions(s).filter((a) => !a.blocked);
         if (p.needs.energy < 25) {
           const camp = acts.find((a) => a.id === "camp" || a.id === "campDark");
@@ -183,14 +183,18 @@ describe("explorer soak", () => {
         const probs = validateState(s);
         if (probs.length) throw new Error(`seed ${seed} step ${step}: ${probs.join("; ")}`);
       }
-      console.log(`explorer ${seed}: day ${toDate(s.time).dayIndex}, deaths ${deaths}, fights ${p.combat.counters.wins ?? 0} wins, known tiles`, JSON.stringify(causes), s.island.known.split("").filter((c) => c === "1").length);
-      expect(toDate(s.time).dayIndex).toBeGreaterThanOrEqual(60);
+      console.log(`explorer ${area} ${seed}: day ${toDate(s.time).dayIndex}, deaths ${deaths}, fights ${p.combat.counters.wins ?? 0} wins, known tiles`, JSON.stringify(causes), s.island.known.split("").filter((c) => c === "1").length);
+      expect(toDate(s.time).dayIndex).toBeGreaterThanOrEqual(days);
       expect(validateState(s)).toEqual([]);
       const known = s.island.known.split("").filter((c) => c === "1").length;
       expect(known).toBeGreaterThan(120);
       expect(() => deserialize(serialize(s))).not.toThrow();
     }
-  }, 180_000);
+}
+
+describe("explorer soak", () => {
+  it("a kid roaming the island for 60 days never breaks the game", () => explore([21, 22, 23], "coastalForest", 60), 180_000);
+  it("the mountain and the desert too", () => { explore([31, 32], "mountainHighland", 40); explore([41, 42], "desertSteppe", 40); }, 240_000);
 });
 
 describe("saves", () => {

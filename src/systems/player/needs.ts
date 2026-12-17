@@ -24,6 +24,8 @@ export function conditions(p: Player): Condition[] {
   else if (n.energy < 30) c.push({ name: "Tired", good: false, xp: 0.9, perf: 0.85 });
   if (n.stress >= 70) c.push({ name: "Stressed", good: false, xp: 0.85, perf: 0.9 });
   else if (n.stress <= 15) c.push({ name: "In High Spirits", good: true, xp: 1.05, perf: 1 });
+  if ((p.body.water ?? 100) < 10) c.push({ name: "Parched", good: false, xp: 0.6, perf: 0.6 });
+  else if ((p.body.water ?? 100) < 30) c.push({ name: "Thirsty", good: false, xp: 0.85, perf: 0.85 });
   if ((p.body.sore ?? 0) >= 40) c.push({ name: "Sore", good: false, xp: 0.9, perf: 0.92 });
   if (isBleeding(p)) c.push({ name: "Bleeding", good: false, xp: 0.9, perf: 0.85 });
   const bad = p.health.injuries.filter((i) => i.severity >= 2).length;

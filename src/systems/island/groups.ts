@@ -56,9 +56,10 @@ export function spawnGroups(state: GameState, rng: Rng, hours: number): void {
   const feats = state.village.features;
   for (const id of CREATURE_IDS) {
     const def = cdef(id);
+    if (def.areas && !def.areas.includes(state.village.area)) continue;
     if (def.home && !is.sites.some((s) => s.kind === def.home)) continue;
     let cap = def.cap * (def.season?.[season] ?? 1);
-    if (id === "bandit" && feats.banditStronghold) cap += 1;
+    if (def.home === "banditCamp" && feats.banditStronghold) cap += 1;
     if (!isActive(state, def) && def.active !== "any") cap *= 0.3;
     const have = is.groups.filter((g) => g.creature === id).length;
     if (have >= Math.round(cap) || !rng.chance(Math.min(0.9, 0.25 * hours))) continue;
@@ -89,7 +90,7 @@ export function makeGroup(state: GameState, rng: Rng, id: CreatureId, avoid: { x
   let r = rng.next() * total;
   let pick = cands[0]!;
   for (const c of cands) { r -= c[2]; if (r <= 0) { pick = c; break; } }
-  const n = rng.int(def.group[0], def.group[1]) + (id === "bandit" && state.village.features.banditStronghold ? 1 : 0);
+  const n = rng.int(def.group[0], def.group[1]) + (def.home === "banditCamp" && state.village.features.banditStronghold ? 1 : 0);
   const weapons: (GearId | null)[] = [];
   const hp: number[] = [];
   for (let i = 0; i < n; i++) {

@@ -1,3 +1,5 @@
+import { FAUNA } from "../../data/fauna";
+import { bandOf } from "../../data/terrain";
 // Contracts on the notice board (design 12 §2, Battle Brothers-style): 3–5 open, you hold 2,
 // targets spawn when you accept (within caps), you can haggle once, you collect pay at the board.
 import { type CreatureDef, type CreatureId, CREATURES } from "../../data/creatures";
@@ -53,7 +55,8 @@ function posterFor(state: GameState, rng: Rng, roles: RoleId[], profs: string[])
 }
 
 function zoneWord(t: TerrainId): string {
-  return { farmland: "the fields", edge: "the forest edge", deep: "the Deepwood", beach: "the beaches", cliffs: "the cliffs", shoals: "the shoals", road: "the road", village: "the village", sea: "the sea" }[t];
+  const words: Partial<Record<TerrainId, string>> = { farmland: "the fields", edge: "the forest edge", deep: "the Deepwood", beach: "the beaches", cliffs: "the cliffs", shoals: "the shoals", road: "the road", village: "the village", sea: "the sea" };
+  return words[t] ?? `the ${TERRAIN[t].name.toLowerCase()}`;
 }
 
 function base(state: GameState, kind: ContractKind, title: string, text: string, poster: { id: number | null; name: string }, tier: number, pay: number, deadline: number | null, need = 1): Contract {
@@ -76,19 +79,23 @@ export function makeContract(state: GameState, rng: Rng, kind?: ContractKind): C
   const payMult = 0.85 + rng.next() * 0.4;
   switch (k) {
     case "hunt": {
-      const options: [CreatureId, string][] = [["boar", "is wrecking the fields"], ["fox", "has been killing hens every night"]];
-      if (hasSite("bearCave")) options.push(["bear", "mauled a woodcutter's mule. It'll be a person next"]);
+      const fauna = FAUNA[state.village.area];
+      const options: [CreatureId, string][] = [...fauna.nuisance];
+      if (hasSite("bearCave")) options.push([fauna.big, "mauled a woodcutter's mule. It'll be a person next"]);
       const [cr, why] = rng.pick(options);
       const def = CREATURES[cr] as CreatureDef;
-      const p = posterFor(state, rng, cr === "bear" ? ["headWoodcutter"] : [], cr === "bear" ? ["woodcutter", "hunter"] : ["farmer", "landowner", "gardener"]);
-      const t = cr === "bear" ? "deep" : "farmland";
+      const big = cr === fauna.big;
+      const p = posterFor(state, rng, big ? ["headWoodcutter"] : [], big ? ["woodcutter", "hunter"] : ["farmer", "landowner", "gardener"]);
+      const t = zoneOf(cr, big);
       const c = base(state, "hunt", `Hunt: a ${def.name.toLowerCase()}`, `A ${def.name.toLowerCase()} ${why}. It's somewhere in ${zoneWord(t)}. Kill it.`, p, def.tier, TIER_PAY[def.tier]! * payMult, day + 15);
       c.creature = cr;
       return c;
     }
     case "cull": {
-      const wolves = hasSite("wolfDen") && (season === "Winter" || season === "Autumn" || rng.chance(0.4));
-      const cr: CreatureId = wolves ? "wolf" : "wildDog";
+      const packs = FAUNA[state.village.area].packs.filter((x) => { const h = (CREATURES[x] as CreatureDef).home; return !h || hasSite(h); });
+      if (!packs.length) return null;
+      const wolves = packs.length > 1 && (season === "Winter" || season === "Autumn" || rng.chance(0.4));
+      const cr: CreatureId = wolves ? packs[0]! : packs[packs.length - 1]!;
       const def = CREATURES[cr] as CreatureDef;
       const p = posterFor(state, rng, ["militiaCaptain"], ["farmer", "landowner", "butcher"]);
       const tier = def.tier + 1;
@@ -99,7 +106,7 @@ export function makeContract(state: GameState, rng: Rng, kind?: ContractKind): C
     case "clearBase": {
       const p = posterFor(state, rng, ["militiaCaptain", "mayor"], ["guard", "official"]);
       const c = base(state, "clearBase", "Clear the bandit camp", "Bandits camp somewhere in the woods and rob anyone on the road. Break them: beat their crews.", p, 4, TIER_PAY[4]! * 2 * payMult, day + 40, 2);
-      c.creature = "bandit";
+      c.creature = FAUNA[state.village.area].bandits;
       c.site = is.sites.find((s) => s.kind === "banditCamp")!.id;
       return c;
     }
@@ -226,15 +233,16 @@ export function acceptContract(state: GameState, rng: Rng, id: number): string {
   const you = playerTile(state);
   // The target appears now, within the caps of the world.
   if ((c.kind === "hunt" || c.kind === "cull") && c.creature) {
-    const zone: TerrainId[] = c.creature === "bear" || c.creature === "wolf" ? ["deep"] : c.creature === "fox" || c.creature === "boar" ? ["farmland", "edge"] : ["edge", "farmland"];
+    const fauna = FAUNA[state.village.area];
+    const zone = zoneTerrains(state, c.creature, c.kind === "hunt" && c.creature === fauna.big);
     const g = spawnFor(state, rng, c, c.creature, you, zone);
-    if (g) { if (c.creature === "boar") g.hp = g.hp.slice(0, 1); c.groups = [g.id]; c.tile = { x: Math.floor(g.x), y: Math.floor(g.y) }; }
+    if (g) { if (c.kind === "hunt") g.hp = g.hp.slice(0, 1); c.groups = [g.id]; c.tile = { x: Math.floor(g.x), y: Math.floor(g.y) }; }
   }
   if (c.kind === "clearBase" && c.site !== undefined) {
     const camp = is.sites.find((s) => s.id === c.site)!;
     c.groups = [];
     for (let i = 0; i < 2; i++) {
-      const g = makeGroup(state, rng, "bandit", you, { x: camp.x, y: camp.y, r: 3 });
+      const g = makeGroup(state, rng, c.creature ?? FAUNA[state.village.area].bandits, you, { x: camp.x, y: camp.y, r: 3 });
       if (g) { g.contract = c.id; is.groups.push(g); c.groups.push(g.id); }
     }
     if (!camp.known) { camp.believedX = clamp(camp.x + rng.int(-2, 2), 0, is.w - 1); camp.believedY = clamp(camp.y + rng.int(-2, 2), 0, is.h - 1); }
@@ -245,6 +253,21 @@ export function acceptContract(state: GameState, rng: Rng, id: number): string {
   }
   addLog(state, "you", `You took a contract: ${c.title} (${c.pay} b).`);
   return `You take the notice down. ${c.posterName} will pay ${c.pay} b${c.deadline !== null ? ` if it's done within ${c.deadline - today(state)} days` : ""}.`;
+}
+
+/** Where a creature is usually found (for the notice text): its favourite terrain. */
+function zoneOf(cr: CreatureId, big: boolean): TerrainId {
+  const t = Object.entries((CREATURES[cr] as CreatureDef).terrain).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] as TerrainId | undefined;
+  return t ?? (big ? "deep" : "farmland");
+}
+
+/** Terrain a contract's target should appear on: the wilder ground for big beasts, its usual ground otherwise. */
+function zoneTerrains(state: GameState, cr: CreatureId, big: boolean): TerrainId[] {
+  const def = CREATURES[cr] as CreatureDef;
+  const all = (Object.keys(def.terrain) as TerrainId[]).filter((t) => (def.terrain[t] ?? 0) > 0);
+  if (big) { const wild = all.filter((t) => bandOf(t) === "deep"); if (wild.length) return wild; }
+  void state;
+  return all.length ? all : ["edge", "farmland"];
 }
 
 function spawnFor(state: GameState, rng: Rng, c: Contract, cr: CreatureId, you: { x: number; y: number }, zone: TerrainId[]): Group | null {

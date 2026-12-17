@@ -1,3 +1,5 @@
+import { FAUNA } from "../data/fauna";
+import { CREATURES, type CreatureDef } from "../data/creatures";
 import { type TalentDef, TALENT_IDS, TALENTS } from "../data/talents";
 import { checkTalents } from "../systems/growth/talents";
 import { boosterShopPanel, talentsSection, wireTalents } from "./growth-ui";
@@ -333,7 +335,7 @@ function debugPanel(): string {
       <button id="dbg-festival">Festival today</button>
       <button id="dbg-curfew">Curfew for 7 days</button>
       <h3>Island and fighting</h3>
-      <button id="dbg-wolves">Wolves near me</button>
+      <button id="dbg-wolves">A pack near me (wolves, hyenas…)</button>
       <button id="dbg-bandits">Bandits near me</button>
       <button id="dbg-reveal">Reveal the whole island</button>
       <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
@@ -390,14 +392,15 @@ function wireDebug(): void {
     byId("dbg-leaders").onclick = () => app.change(() => leadersMonthly(s0, app.rng!, toDate(s0.time).dayIndex));
     byId("dbg-festival").onclick = () => app.change(() => { s0.people.policy.festivalDay = toDate(s0.time).dayIndex; });
     byId("dbg-curfew").onclick = () => app.change(() => { s0.people.policy.curfewUntil = toDate(s0.time).dayIndex + 7; });
-    const spawnNear = (id: "wolf" | "bandit") => app.change(() => {
+    const spawnNear = (kind: "pack" | "bandits") => app.change(() => {
+      const id = kind === "pack" ? FAUNA[s0.village.area].packs[0]! : FAUNA[s0.village.area].bandits;
       if (!p.map) leaveVillage(s0);
       const g = makeGroup(s0, app.rng!, id, { x: p.map!.x, y: p.map!.y }, { x: p.map!.x, y: p.map!.y, r: 4 });
-      if (g) { g.x = p.map!.x + 3.5; g.y = p.map!.y + 0.5; g.seen = true; s0.island.groups.push(g); app.mapMessages.push(`Debug: ${g.hp.length} ${id === "wolf" ? "wolves" : "bandits"} nearby.`); }
+      if (g) { g.x = p.map!.x + 3.5; g.y = p.map!.y + 0.5; g.seen = true; s0.island.groups.push(g); app.mapMessages.push(`Debug: ${g.hp.length} ${kind === "pack" ? (CREATURES[id] as CreatureDef).plural : "bandits"} nearby.`); }
       tab = "here";
     });
-    byId("dbg-wolves").onclick = () => spawnNear("wolf");
-    byId("dbg-bandits").onclick = () => spawnNear("bandit");
+    byId("dbg-wolves").onclick = () => spawnNear("pack");
+    byId("dbg-bandits").onclick = () => spawnNear("bandits");
     byId("dbg-reveal").onclick = () => app.change(() => { s0.island.known = "1".repeat(s0.island.w * s0.island.h); for (const site of s0.island.sites) site.known = true; });
     byId("dbg-gear").onclick = () => app.change(() => {
       const c = addGear(p.combat, "cutlass", 1);

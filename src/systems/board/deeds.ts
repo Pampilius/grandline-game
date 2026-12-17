@@ -1,3 +1,5 @@
+import { FAUNA } from "../../data/fauna";
+import { TERRAIN, type TerrainId } from "../../data/terrain";
 // Deeds board, NPC adventurers, lost items and loot circulation, monthly rankings and your
 // rival (design 12 §4–6). Valuables move around: lost by people, held by beasts and bandits,
 // found by others, fenced, auctioned, returned.
@@ -111,14 +113,15 @@ export function outingsDaily(state: GameState, rng: Rng): void {
   for (const n of pool) {
     if (!rng.chance(n.id === state.board.rival ? 0.12 : 0.04)) continue;
     const t = npcTier(n);
-    const prey: CreatureId[] = (["rabbit", "fox", "deer", "wildDog", "boar", "wolf", "bear"] as CreatureId[]).filter((c) => (CREATURES[c] as CreatureDef).tier <= t + 1);
-    const target: CreatureId = prey.length ? rng.pick(prey) : "rabbit";
+    const fauna = FAUNA[state.village.area];
+    const prey: CreatureId[] = fauna.prey.filter((c) => (CREATURES[c] as CreatureDef).tier <= t + 1);
+    const target: CreatureId = prey.length ? rng.pick(prey) : fauna.small;
     const def = CREATURES[target] as CreatureDef;
     const gap = t - def.tier;
     const win = gap >= 1 ? 0.85 : gap === 0 ? 0.6 : 0.3;
     if (rng.chance(win)) {
       addKill(state, n.id);
-      if (def.tier >= 2) addDeed(state, { who: fullName(n), whoId: n.id, what: `killed ${def.group[1] > 1 && target !== "deer" ? `a pack of ${def.plural}` : `a ${def.name.toLowerCase()}`}`, tier: def.tier, where: target === "wolf" || target === "bear" ? "the Deepwood" : "the forest edge", kind: "battle" }, rng.int(DEED_DELAY[0]!, DEED_DELAY[1]!));
+      if (def.tier >= 2) addDeed(state, { who: fullName(n), whoId: n.id, what: `killed ${def.group[1] > 1 && target !== "deer" ? `a pack of ${def.plural}` : `a ${def.name.toLowerCase()}`}`, tier: def.tier, where: `the ${TERRAIN[(Object.entries(def.terrain).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] ?? "edge") as TerrainId].name.toLowerCase()}`, kind: "battle" }, rng.int(DEED_DELAY[0]!, DEED_DELAY[1]!));
       // A good outing makes them stronger.
       n.attributes.strength = Math.min(70, n.attributes.strength + (rng.chance(0.3) ? 1 : 0));
       n.skills.athletics = Math.min(80, (n.skills.athletics ?? 0) + 0.5);
@@ -164,9 +167,11 @@ export function banditsDaily(state: GameState, rng: Rng): void {
   const item = newItem(state, rng.pick(["silverCompass", "signetRing", "pearlLocket", "brassSpyglass"] as GearId[]), 0.9 + rng.next() * 0.2, undefined, v.id);
   item.name = `${v.first}'s ${(GEAR[item.id] as GearDef).name.toLowerCase()}`;
   // It's at the camp, or carried by a crew out on the island.
-  const crew = state.island.groups.find((g) => g.creature === "bandit");
-  const holder: LostItem["holder"] = crew && rng.chance(0.5) ? { kind: "group", id: crew.id, creature: "bandit" } : { kind: "site", id: camp.id };
-  const lost = loseItem(state, rng, item, v, fullName(v), holder, holder.kind === "group" ? "Taken by forest bandits on the road. They may still have it." : `Taken by forest bandits${camp.known ? " to their camp" : ", probably to their camp in the woods"}.`);
+  const bandits = FAUNA[state.village.area].bandits;
+  const who = (CREATURES[bandits] as CreatureDef).plural;
+  const crew = state.island.groups.find((g) => g.creature === bandits);
+  const holder: LostItem["holder"] = crew && rng.chance(0.5) ? { kind: "group", id: crew.id, creature: bandits } : { kind: "site", id: camp.id };
+  const lost = loseItem(state, rng, item, v, fullName(v), holder, holder.kind === "group" ? `Taken by ${who} on the road. They may still have it.` : `Taken by ${who}${camp.known ? " to their camp" : ", probably to their camp out in the wilds"}.`);
   v.money = Math.max(0, v.money * 0.6);
   addLog(state, "people", `Bandits robbed ${fullName(v)} on the road.`);
   addDeed(state, { who: "Forest bandits", whoId: null, what: `robbed ${fullName(v)} of ${itemName(item).replace(`${v.first}'s `, "a ")}`, tier: 3, where: "the road", kind: "enemy" });
