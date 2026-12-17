@@ -8,8 +8,9 @@ import type { LocationId } from "../data/locations";
 import type { SeaName } from "../data/names";
 import type { ProfessionId, ResourceId, ServiceId } from "../data/professions";
 import type { WeatherState } from "../systems/weather";
+import type { Player } from "../systems/player/types";
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -52,6 +53,17 @@ export interface Village {
   marketDay: number;
   /** Goods currently flagged as short (to avoid repeating alerts). */
   shortages: GoodId[];
+  /** Coin each shop has on hand to buy from the player. */
+  shopCash: Partial<Record<LocationId, number>>;
+  /** Today's market: set in the morning when goods come in, settled at night. */
+  today: DayFlowState | null;
+}
+
+export interface DayFlowState {
+  startStock: Record<GoodId, number>;
+  produced: Record<GoodId, number>;
+  used: Record<GoodId, number>;
+  wanted: Record<GoodId, number>;
 }
 
 export interface Trader {
@@ -68,7 +80,7 @@ export interface Trader {
 
 export interface LogEntry {
   t: number; // game minutes
-  kind: "village" | "trade" | "economy" | "weather" | "world";
+  kind: "village" | "trade" | "economy" | "weather" | "world" | "you";
   text: string;
 }
 
@@ -85,6 +97,8 @@ export interface GameState {
     trader: Trader | null;
     nextTraderDay: number;
   };
+  /** null until the player has created their character. */
+  player: Player | null;
   log: LogEntry[];
 }
 
@@ -128,5 +142,14 @@ export function validateState(state: GameState): string[] {
   }
   if (workers > v.population) p.push(`more workers (${workers}) than people (${v.population})`);
   if (state.log.length > LOG_LIMIT) p.push(`log too long: ${state.log.length}`);
+  const pl = state.player;
+  if (pl) {
+    if (bad(pl.money) || pl.money < 0) p.push(`player money invalid: ${pl.money}`);
+    for (const [k, x] of Object.entries(pl.needs)) if (bad(x) || x < 0 || x > 100) p.push(`player ${k} invalid: ${x}`);
+    if (bad(pl.health.blood)) p.push("player blood invalid");
+    for (const [k, x] of Object.entries(pl.inventory)) if (bad(x ?? 0) || (x ?? 0) < 0) p.push(`inventory ${k} invalid: ${x}`);
+    for (const [k, a] of Object.entries(pl.attributes)) if (bad(a.level) || a.level < 0) p.push(`attribute ${k} invalid`);
+    for (const [k, sk] of Object.entries(pl.skills)) if (bad(sk.level) || sk.level < 0 || sk.level > 100) p.push(`skill ${k} invalid`);
+  }
   return p;
 }

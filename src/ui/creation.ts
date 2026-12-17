@@ -7,7 +7,7 @@ import type { GameState } from "../core/state";
 import { describeVillage, generateGame, mainIndustries, randomSeed, type VillageOptions } from "../systems/generator";
 import { app } from "./app";
 import { byId, esc, onClickAll, root, showError } from "./dom";
-import { showMain } from "./main-screen";
+import { showPlayerCreation } from "./player-creation";
 import { showTitle } from "./title";
 
 const LEVEL_NAMES = ["", "Hamlet", "Village", "Town", "Port town", "City"];
@@ -84,7 +84,7 @@ function render(): void {
   byId("begin").onclick = () => {
     if (!preview) return;
     app.start(preview);
-    showMain();
+    showPlayerCreation();
   };
   byId("reroll").onclick = () => { opts.seed = randomSeed(); render(); };
   byId<HTMLInputElement>("seed").onchange = (e) => {

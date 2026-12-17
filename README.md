@@ -6,9 +6,9 @@ A hard, strategic life-sim and adventure game in a One Piece-inspired world.
 Download **`play/GrandLine.html`** and double-click it. It runs in any modern browser, with
 no install. Progress saves automatically in your browser; use **Export save** to back it up.
 
-**Current version (v0.1.0, Milestone 1):** create a village from a seed and watch it live:
-its economy, seasons, weather, trader ships and people. You arrive as a playable character in
-Milestone 2.
+**Current version (v0.2.0, Milestone 2):** create a village from a seed, then a 14-year-old
+born there. Work shifts, buy and sell, eat, sleep, train, get hurt, heal, and try not to die,
+while the village economy, seasons, weather and trader ships run around you.
 
 ## Found a bug?
 Tell Claude what you did, what happened, what you expected, plus a screenshot.

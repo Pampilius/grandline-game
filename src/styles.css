@@ -109,3 +109,61 @@ td.good, .num.good { color: var(--good); } td.ok { color: var(--ok); } td.warn, 
 .news li { margin-bottom: .25rem; }
 .news-trade { color: #f0c987; } .news-economy { color: #e8b4b4; } .news-weather { color: #9fc5e8; } .news-village { color: var(--text); }
 .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--accent); padding: .5rem 1rem; border-radius: 8px; z-index: 50; }
+
+/* ---------- Milestone 2: the player ---------- */
+h3 { font-size: .9rem; color: var(--muted); margin: .9rem 0 .3rem; font-weight: 600; }
+.warn-text { color: var(--warn); }
+.bad-text { color: var(--bad); }
+.stack { display: flex; flex-direction: column; gap: 1rem; }
+.sticky { position: sticky; top: 1rem; }
+.counter { float: right; text-transform: none; letter-spacing: 0; color: var(--good); font-size: .85rem; }
+.counter.bad { color: var(--bad); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .5rem; }
+.card { text-align: left; display: flex; flex-direction: column; gap: .25rem; padding: .6rem; }
+.card.active { border-color: var(--accent); background: #2a2a1a; }
+.attr-table td { padding: .35rem .3rem; }
+.num.big, td.big { font-size: 1.15rem; font-weight: 600; }
+.apt-cat { margin-bottom: .6rem; }
+.apt-cat h3 { margin-top: .4rem; }
+.apt-row { display: flex; justify-content: space-between; align-items: center; padding: .15rem 0; border-bottom: 1px solid #1d3044; }
+.seg.small button { padding: .1rem .45rem; font-size: .75rem; min-width: 2rem; }
+.with-side { display: grid; grid-template-columns: 270px 1fr; align-items: start; }
+@media (max-width: 860px) { .with-side { grid-template-columns: 1fr; } }
+.you { margin: 1rem 0 1rem 1rem; position: sticky; top: 1rem; }
+.facts.tight { gap: .25rem .6rem; margin: .5rem 0; }
+.facts.tight .meter { width: 110px; }
+.conds { display: flex; flex-wrap: wrap; gap: .25rem; }
+.conds .tag { margin-left: 0; }
+.tag.bad { border-color: var(--bad); color: var(--bad); }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li { margin-bottom: .25rem; }
+.here { display: flex; flex-direction: column; gap: 1rem; }
+.msgs { border-left: 3px solid var(--accent); padding: .3rem .8rem; margin: .5rem 0 .8rem; background: #1d2b1d22; }
+.msgs p { margin: .2rem 0; }
+.actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .5rem; }
+.action { text-align: left; display: flex; flex-direction: column; gap: .2rem; position: relative; padding-right: 3.5rem; }
+.action .dur { position: absolute; right: .6rem; top: .5rem; color: var(--accent); font-size: .8rem; }
+.action:disabled .dur { color: var(--muted); }
+.go-row { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-bottom: .4rem; }
+.go-row > .fine { width: 110px; }
+.go { padding: .25rem .6rem; font-size: .85rem; }
+.go.dim { opacity: .65; }
+button.mini { padding: .1rem .5rem; font-size: .75rem; }
+.loc.here-loc { border-left-color: var(--accent); background: #2a2a1a; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 1000px) { .two-col { grid-template-columns: 1fr; } }
+td.btns { white-space: nowrap; text-align: right; }
+td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
+.char-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 1rem; align-items: start; }
+@media (max-width: 1000px) { .char-grid { grid-template-columns: 1fr; } }
+.skills tr.dim td { opacity: .55; }
+.apt-poor { color: var(--bad); } .apt-good { color: var(--ok); } .apt-great { color: var(--good); } .apt-prodigy { color: var(--accent); font-weight: 600; }
+.death { max-width: 640px; margin: 10vh auto; text-align: center; display: flex; flex-direction: column; gap: 1rem; }
+.death h1 { font-size: 2.4rem; color: var(--danger); }
+.death .cause { font-size: 1.2rem; }
+.death .panel { text-align: left; }
+.chain { margin: 0; padding-left: 1.3rem; color: var(--muted); }
+.chain li { margin-bottom: .2rem; }
+.chain li:last-child { color: var(--text); }
+.row.center { justify-content: center; }
+.news-you { color: #b9e6c6; }

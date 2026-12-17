@@ -66,7 +66,7 @@ export const PROFESSIONS = {
   brewer: { name: "Brewer", cls: "working", inputs: { grain: 3 }, outputs: { ale: 16 } },
   ropemaker: { name: "Ropemaker", cls: "working", inputs: { hemp: 1.5 }, outputs: { rope: 2 } },
   tanner: { name: "Tanner", cls: "working", inputs: { hides: 1.2 }, outputs: { leather: 1 } },
-  tailor: { name: "Tailor", cls: "working", inputs: { cloth: 0.6 }, outputs: { clothing: 0.6 } },
+  tailor: { name: "Tailor", cls: "working", inputs: { cloth: 0.6 }, outputs: { clothing: 0.5, bandages: 1.5 } },
   smith: { name: "Smith", cls: "middle", inputs: { iron: 0.5, firewood: 1.5 }, outputs: { tools: 0.5 } },
   herbalist: { name: "Herbalist", cls: "working", outputs: { medicine: 0.35 }, resource: "herbs", season: { Winter: 0.4 } },
   carpenter: { name: "Carpenter", cls: "working", inputs: { timber: 0.4 } },

@@ -37,10 +37,36 @@ with sync_playwright() as p:
     page.screenshot(path=str(shots / "1-creation.png"), full_page=True)
     name = page.inner_text(".village-name")
     page.click("#begin")
+    # Character creation
+    page.wait_for_selector("#pc-begin", timeout=15000)
+    check("who are you" in page.inner_text("main").lower(), "character creation missing")
+    page.click("#pc-random")
+    page.fill("#pc-name", "Smoke")
+    page.press("#pc-name", "Tab")
+    page.screenshot(path=str(shots / "1b-character.png"), full_page=True)
+    check(page.is_enabled("#pc-begin"), "can't begin with a random character: " + page.inner_text("main")[:300])
+    page.click("#pc-begin")
     page.wait_for_selector("#topbar", timeout=15000)
+    check("smoke" in page.inner_text("#side").lower(), "sidebar doesn't show the character")
+    check(page.locator(".action").count() > 2, "no actions on the Here tab")
+    page.screenshot(path=str(shots / "2a-here.png"), full_page=True)
+    # Do something that takes time: wait an hour.
+    clock0 = page.inner_text(".clock")
+    page.click(".action:has-text('Wait an hour')")
+    check(page.inner_text(".clock") != clock0, "waiting didn't pass time")
+    # Travel to the harbour (every coastal village has one) and look for work.
+    page.click('[data-tab="village"]')
     check(name in page.inner_text("#topbar"), "top bar doesn't show the village name")
     check("school" in page.inner_text("#tab-content").lower(), "school missing from the village map")
     page.screenshot(path=str(shots / "2-village.png"), full_page=True)
+    page.click('[data-go="harbour"]')
+    check("harbour" in page.inner_text("#side").lower(), "travel to the harbour failed")
+    check("dockhand" in page.inner_text("#tab-content").lower(), "no dockhand job at the harbour")
+    page.screenshot(path=str(shots / "2b-harbour.png"), full_page=True)
+    page.click('[data-tab="you"]')
+    check("attributes" in page.inner_text("#tab-content").lower() and "skills" in page.inner_text("#tab-content").lower(), "character tab incomplete")
+    page.screenshot(path=str(shots / "2c-character-tab.png"), full_page=True)
+    page.click('[data-tab="village"]')
 
     # Time runs at the fastest speed, then pauses.
     clock_before = page.inner_text(".clock")
@@ -64,12 +90,35 @@ with sync_playwright() as p:
     check("trader in port" in page.inner_text("#tab-content").lower(), "debug trader did not arrive")
     page.screenshot(path=str(shots / "6-market-trader.png"), full_page=True)
 
+    # Cheat reveal (debug panel is still open)
+    page.click("#dbg-fate")
+    check("conqueror's spark" in page.inner_text("#tab-content").lower(), "fate reveal didn't show")
+    page.screenshot(path=str(shots / "6b-fate.png"), full_page=True)
+    page.click("#debug")
+
     # The save must survive a reload.
     date_before = page.inner_text("#topbar")
     page.reload()
     page.wait_for_selector("#topbar", timeout=15000)
     check(name in page.inner_text("#topbar"), "save did not persist across reload")
     check(page.inner_text("#topbar").split("\n")[0] == date_before.split("\n")[0], "village changed after reload")
+
+    # Death: bleed out from debug wounds, then load the last save.
+    page.click('[data-tab="here"]')
+    page.click("#debug")
+    for _ in range(4):
+        page.click("#dbg-hurt")
+    page.click("#debug")
+    for _ in range(60):
+        if page.locator(".death").count():
+            break
+        page.click(".action:has-text('Wait an hour')")
+    check(page.locator(".death").count() == 1, "never died from heavy bleeding")
+    check("bled" in page.inner_text(".death").lower(), "death cause missing")
+    page.screenshot(path=str(shots / "7-death.png"), full_page=True)
+    page.click("#death-load")
+    page.wait_for_selector("#topbar", timeout=15000)
+    check("smoke" in page.inner_text("#side").lower(), "load after death failed")
 
     if page.locator(".error-box").count():
         errors.append("error box shown: " + page.inner_text(".error-box"))

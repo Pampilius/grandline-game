@@ -1,3 +1,4 @@
+import { GOODS } from "../data/goods";
 import { type GameState, SAVE_VERSION, validateState } from "./state";
 
 const STORAGE_KEY = "grandline.save";
@@ -31,6 +32,18 @@ function migrate(raw: { saveVersion: number }): GameState {
     // v1 saves came from the v0.0.1 skeleton (a placeholder day counter, no village).
     // There is nothing to carry over, so they are refused with a clear message.
     throw new Error("This save is from the v0.0.1 test skeleton and can't be loaded. Please start a new village.");
+  }
+  if (raw.saveVersion === 2) {
+    // v0.1.0 (Milestone 1): no player yet, no per-shop cash, no bandages.
+    const s = raw as unknown as GameState;
+    s.player = null;
+    s.village.shopCash = {};
+    s.village.today = null;
+    if (!s.village.goods.bandages) {
+      s.village.goods.bandages = { stock: 20, price: GOODS.bandages.base, demand: 1, produced: 0, consumed: 0, history: [] };
+      s.world.outside.bandages = 1;
+    }
+    raw.saveVersion = 3;
   }
   return raw as GameState;
 }

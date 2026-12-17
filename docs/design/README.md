@@ -34,6 +34,15 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-17 (Milestone 2 build, Claude's calls — Zohaib can overrule)**
+- Character creation: 35 attribute points (base 5, max 20 at 14), 6 aptitude points, 9 backgrounds, one good + one bad birth trait. Numbers in `docs/notes/player-model.md`.
+- Attribute limits grow with age (35 at 14, +10 a year) so a kid can't out-train an adult.
+- Family kids get a bed and two free plain meals; orphans and drifters sleep rough and can be robbed.
+- The game never saves a dead character: "load last save" returns to before the fatal action.
+- Debug time-skips move the village only; your character doesn't eat, heal or work.
+- Village production now happens in the morning and villagers buy at night, so you can buy today's food during the day.
+- Bandages added as a good (tailors make them).
+
 **2026-12-17**
 - One difficulty for now: hard, Scroll of Taiwu-style ("easy to fail unless you're mindful"). Becomes "Hard" when difficulties are added.
 - Conqueror's Haki: everyone (player included) has the same tiny natural chance of being born with it (~50–100 holders worldwide among millions). Born with it → a mandatory discovery event, at the latest a few days into the Grand Line. Not born with it → one hidden personality-based unlock event (1 of 5, random) is the only way. A cheat button reveals it.

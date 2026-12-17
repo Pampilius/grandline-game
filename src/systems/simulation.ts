@@ -4,7 +4,7 @@ import { PROFESSIONS } from "../data/professions";
 import type { Rng } from "../core/rng";
 import { DAYS_PER_SEASON, MINUTES_PER_DAY, dayIndexOf, seasonOfDay } from "../core/time";
 import { type GameState, LOG_LIMIT, type LogEntry } from "../core/state";
-import { economyDay, monthlyUpdate } from "./economy";
+import { economyDay, monthlyUpdate, productionPhase } from "./economy";
 import { createTrader, driftOutsidePrices, scheduleNextTrader, tradeDay } from "./traders";
 import { rollWeather } from "./weather";
 
@@ -85,6 +85,7 @@ export function startOfDay(state: GameState, rng: Rng, dayIndex: number, quiet =
   };
   if (dayIndex % DAYS_PER_SEASON === 0 && dayIndex > 0) log("weather", `${season} has begun.`);
   if (state.weather.kind === "Storm") log("weather", "A storm batters the island. The boats stay in.");
+  productionPhase(state, dayIndex);
 
   if (!state.world.trader && dayIndex >= state.world.nextTraderDay) {
     if (state.weather.kind === "Storm") {

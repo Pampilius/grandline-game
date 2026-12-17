@@ -39,6 +39,7 @@ export const GOODS = {
   clothing: { name: "Clothing", unit: "set", category: "Crafted", base: 40, weight: 1.5, spoil: 0, importable: true, stockDays: 40 },
   iron: { name: "Iron", unit: "ingot", category: "Raw", base: 50, weight: 5, spoil: 0, importable: true, stockDays: 30 },
   tools: { name: "Tools", unit: "tool", category: "Crafted", base: 60, weight: 2, spoil: 0, importable: true, stockDays: 40 },
+  bandages: { name: "Bandages", unit: "roll", category: "Medicine", base: 5, weight: 0.1, spoil: 0, importable: true, stockDays: 20 },
   medicine: { name: "Medicine", unit: "bottle", category: "Medicine", base: 30, weight: 0.5, spoil: 0.003, importable: true, stockDays: 30 },
   spices: { name: "Spices", unit: "pouch", category: "Luxury", base: 80, weight: 0.2, spoil: 0, importable: true, stockDays: 30 },
 } as const satisfies Record<string, GoodDef>;

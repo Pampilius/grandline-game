@@ -86,7 +86,10 @@ export const NEEDS: Record<NeedId, NeedDef> = {
     season: { Winter: 1.6, Autumn: 1.2 },
     budget: { poor: 0.04, working: 0.04, middle: 0.04, wealthy: 0.03 },
     weight: 1.5,
-    goods: [{ good: "medicine", value: 1, pref: all(1) }],
+    goods: [
+      { good: "medicine", value: 1, pref: all(1) },
+      { good: "bandages", value: 0.25, pref: all(0.6) },
+    ],
   },
   luxury: {
     name: "Luxuries",

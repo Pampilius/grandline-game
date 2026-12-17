@@ -16,7 +16,7 @@ import { bar, esc, pct, satClass, sparkline } from "./dom";
 const LEVEL_NAMES = ["", "Hamlet", "Village", "Town", "Port town", "City"];
 
 // ---------- Village (map) ----------
-export function villageTab(s: GameState): string {
+export function villageTab(s: GameState, canTravel = false): string {
   const v = s.village;
   const hour = toDate(s.time).hour;
   const market = isMarketDay(s);
@@ -31,8 +31,9 @@ export function villageTab(s: GameState): string {
         const name = l === "tavern" ? `${v.tavernName} (tavern)` : def.name;
         const workers = (def.workers ?? []).map((p) => (v.workers[p] ?? 0) > 0 ? `${v.workers[p]} ${PROFESSIONS[p].name.toLowerCase()}${v.workers[p] === 1 ? "" : "s"}` : "").filter(Boolean);
         const hours = def.hours === null ? "Always open" : `${def.hours[0]}:00–${def.hours[1]}:00${def.marketDayOnly ? ", market day" : ""}`;
-        return `<div class="loc ${open ? "open" : "closed"}">
-          <div class="loc-head"><b>${esc(name)}</b><span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></div>
+        const here = s.player?.location === l;
+        return `<div class="loc ${open ? "open" : "closed"} ${here ? "here-loc" : ""}">
+          <div class="loc-head"><b>${esc(name)}</b><span>${here ? `<span class="tag trade">You are here</span>` : canTravel ? `<button class="mini" data-go="${l}">Go</button>` : ""}<span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></span></div>
           <div class="fine">${esc(def.description)}</div>
           <div class="fine">${esc(hours)}${workers.length ? " · " + esc(workers.join(", ")) : ""}</div>
         </div>`;

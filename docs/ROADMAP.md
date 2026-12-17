@@ -21,12 +21,12 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Village ledger screen (accuracy placeholder)
 - [x] Soak test: the economy stays stable for 3 in-game years across many seeds
 
-## Milestone 2 — You
-- [ ] Character creation: background, attribute points, aptitude points, birth traits, hidden personality, Conqueror's spark roll
-- [ ] Attributes, skills (learn by doing), aptitude, needs, conditions
-- [ ] Health v1: body parts, bleeding, injuries, healing
-- [ ] Jobs and work shifts; shops; buying and selling with the spread and cash limits
-- [ ] Food and eating; sleep
+## Milestone 2 — You ✅ (v0.2.0)
+- [x] Character creation: background, attribute points, aptitude points, birth traits, hidden personality, Conqueror's spark roll
+- [x] Attributes, skills (learn by doing), aptitude, needs, conditions
+- [x] Health v1: body parts, bleeding, injuries, healing
+- [x] Jobs and work shifts; shops; buying and selling with the spread and cash limits
+- [x] Food and eating; sleep
 
 ## Milestone 3 — People
 - [ ] Interactable characters: personalities, schedules, needs, goals, relationships

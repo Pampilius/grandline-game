@@ -4,6 +4,9 @@ import { clearBrowserSave, deserialize, loadFromBrowser, saveToBrowser, serializ
 import type { GameState } from "../core/state";
 import { dayIndexOf, toDate } from "../core/time";
 import { advance } from "../systems/simulation";
+import { perform, travel, type Action, type ActionOutcome } from "../systems/player/actions";
+import type { LocationId } from "../data/locations";
+import { advancePlayer } from "../systems/player/time";
 import { showError, toast } from "./dom";
 
 export type Speed = 0 | 1 | 2 | 3;
@@ -51,10 +54,71 @@ class App {
   advanceBy(minutes: number): void {
     if (!this.state || !this.rng) return;
     const beforeHour = toDate(this.state.time).hour;
-    const days = advance(this.state, this.rng, minutes);
+    const p = this.state.player;
+    let days: number;
+    if (p && !p.dead) {
+      const r = advancePlayer(this.state, this.rng, minutes, { kind: "idle", effort: 0.8 });
+      days = r.days;
+      if (r.interrupted) this.afterInterrupt(r.interrupted, r.message);
+    } else {
+      days = advance(this.state, this.rng, minutes);
+    }
     this.state.rngState = this.rng.getState();
     if (days > 0) this.persist();
     this.screen?.onTick?.(days, toDate(this.state.time).hour !== beforeHour);
+  }
+
+  /** Debug: skip time for the village only. Your character is frozen and doesn't age, eat or heal. */
+  debugSkip(minutes: number): void {
+    if (!this.state || !this.rng) return;
+    const days = advance(this.state, this.rng, minutes);
+    this.state.rngState = this.rng.getState();
+    this.persist();
+    this.screen?.onTick?.(days, true);
+  }
+
+  /** Do a player action (blocks the clock while it runs), then redraw everything. */
+  doAction(action: Action): ActionOutcome | null {
+    return this.run(() => perform(this.state!, this.rng!, action));
+  }
+
+  goTo(loc: LocationId): ActionOutcome | null {
+    return this.run(() => travel(this.state!, this.rng!, loc));
+  }
+
+  /** Run a quick player change (buying, selling) and redraw. */
+  change(fn: () => void): void {
+    if (!this.state) return;
+    try {
+      fn();
+      this.persist();
+      this.screen?.render();
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  private run(fn: () => ActionOutcome): ActionOutcome | null {
+    if (!this.state || !this.rng) return null;
+    try {
+      const out = fn();
+      this.state.rngState = this.rng.getState();
+      if (out.advance.interrupted) this.afterInterrupt(out.advance.interrupted, out.advance.message);
+      this.persist();
+      this.screen?.render();
+      return out;
+    } catch (e) {
+      this.setSpeed(0);
+      showError(e);
+      return null;
+    }
+  }
+
+  private afterInterrupt(kind: "dead" | "collapse", message: string | null): void {
+    this.setSpeed(0);
+    if (kind === "collapse") toast(message ?? "You collapsed.");
+    this.persist();
+    this.screen?.render();
   }
 
   private tick(): void {
@@ -71,7 +135,9 @@ class App {
     this.timer = null;
   }
 
+  /** Save to the browser. Never saves a dead character, so "load last save" goes back to before the death. */
   persist(): void {
+    if (this.state?.player?.dead) return;
     if (this.state && this.rng) {
       this.state.rngState = this.rng.getState();
       saveToBrowser(this.state);

@@ -1,0 +1,98 @@
+// Advancing time with the player in it: the village simulates, and the player's needs and
+// health tick along. Interrupts when the player collapses or dies.
+import type { Rng } from "../../core/rng";
+import { MINUTES_PER_DAY, dayIndexOf, DAYS_PER_SEASON } from "../../core/time";
+import { GOODS, type GoodId } from "../../data/goods";
+import type { GameState } from "../../core/state";
+import { addLog, advance } from "../simulation";
+import { checkCrisis, healthDaily, healthTick, remember } from "./health";
+import { needsTick } from "./needs";
+import { ageYears } from "./progress";
+import type { Activity, Player } from "./types";
+import { refreshShopCash } from "./shop";
+import { checkMissedShifts } from "./work";
+
+const CHUNK = 15; // minutes
+
+export interface AdvanceResult {
+  minutes: number;
+  interrupted: null | "dead" | "collapse";
+  message: string | null;
+  days: number;
+}
+
+export function advancePlayer(state: GameState, rng: Rng, minutes: number, activity: Activity): AdvanceResult {
+  const p = state.player;
+  let done = 0;
+  let days = 0;
+  if (!p || p.dead) {
+    days = advance(state, rng, minutes);
+    return { minutes, interrupted: null, message: null, days };
+  }
+  while (done < minutes) {
+    const step = Math.min(CHUNK, minutes - done);
+    const beforeDay = dayIndexOf(state.time);
+    const d = advance(state, rng, step);
+    done += step;
+    needsTick(p, step / 60, activity);
+    healthTick(p, step / 60, activity.kind === "sleep", state.time);
+    if (d > 0) {
+      days += d;
+      for (let i = 0; i < d; i++) playerDaily(state, rng, beforeDay + i);
+    }
+    const crisis = checkCrisis(p, state.time);
+    if (crisis?.kind === "dead") {
+      die(state, crisis.cause);
+      return { minutes: done, interrupted: "dead", message: crisis.cause, days };
+    }
+    if (crisis?.kind === "collapse" && activity.kind !== "sleep") {
+      remember(p, crisis.cause);
+      addLog(state, "you", crisis.cause);
+      // You lie where you fell until your body recovers a little.
+      const r = advancePlayer(state, rng, 6 * 60, { kind: "sleep", effort: 0, sleepQuality: 0.4 });
+      return { minutes: done + r.minutes, interrupted: r.interrupted ?? "collapse", message: r.message ?? crisis.cause, days: days + r.days };
+    }
+  }
+  return { minutes: done, interrupted: null, message: null, days };
+}
+
+/** Runs once per finished day (at midnight). */
+function playerDaily(state: GameState, rng: Rng, finishedDay: number): void {
+  const p = state.player;
+  if (!p) return;
+  p.stats.daysAlive++;
+  // Food in your bag spoils like food in the market.
+  for (const g of Object.keys(p.inventory) as GoodId[]) {
+    const q = p.inventory[g] ?? 0;
+    const left = q * (1 - GOODS[g].spoil);
+    if (left < 0.05) delete p.inventory[g];
+    else p.inventory[g] = Math.round(left * 100) / 100;
+  }
+  // Nutrition: a rolling average of how well you ate.
+  const ate = Math.min(1, p.body.foodToday);
+  p.body.nutrition = p.body.nutrition * 0.85 + ate * 0.15;
+  p.body.foodToday = 0;
+  p.body.proteinToday = 0;
+  for (const m of healthDaily(p, rng)) addLog(state, "you", m);
+  // Growth: a little each month until 20, more if well fed.
+  if ((finishedDay + 1) % DAYS_PER_SEASON === 0 && ageYears(p, state.time) < 20) {
+    const grow = p.body.nutrition > 0.75 ? 1.2 : p.body.nutrition > 0.5 ? 0.7 : 0.3;
+    p.body.stature = Math.round((p.body.stature + grow) * 10) / 10;
+    p.body.weight = Math.round((p.body.weight + grow * 0.6 * p.body.nutrition) * 10) / 10;
+  }
+  const yearsBefore = p.startAge + Math.floor(finishedDay / 120);
+  if (ageYears(p, (finishedDay + 1) * MINUTES_PER_DAY) > yearsBefore) addLog(state, "you", `You turned ${ageYears(p, (finishedDay + 1) * MINUTES_PER_DAY)} today.`);
+  for (const m of checkMissedShifts(p, finishedDay + 1)) addLog(state, "you", m);
+  refreshShopCash(state);
+}
+
+export function die(state: GameState, cause: string): void {
+  const p = state.player;
+  if (!p || p.dead) return;
+  p.dead = { t: state.time, cause, chain: [...p.recent] };
+  addLog(state, "you", `${p.name} died. ${cause}`);
+}
+
+export function isPlayerAlive(p: Player | null): p is Player {
+  return !!p && !p.dead;
+}

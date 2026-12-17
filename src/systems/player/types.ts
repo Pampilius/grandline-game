@@ -1,0 +1,96 @@
+// Player state types (design 03). JSON-serializable.
+import type { BackgroundId, TraitId } from "../../data/backgrounds";
+import type { GoodId } from "../../data/goods";
+import type { InjuryKind, JobId } from "../../data/jobs";
+import type { LocationId } from "../../data/locations";
+import type { PersonalityId } from "../../data/personalities";
+import type { Aptitude, AttributeId, SkillId } from "../../data/skills";
+
+export const BODY_PARTS = ["head", "chest", "stomach", "leftArm", "rightArm", "leftLeg", "rightLeg"] as const;
+export type BodyPart = (typeof BODY_PARTS)[number];
+export const BODY_PART_NAMES: Record<BodyPart, string> = {
+  head: "Head", chest: "Chest", stomach: "Stomach", leftArm: "Left arm", rightArm: "Right arm", leftLeg: "Left leg", rightLeg: "Right leg",
+};
+/** Base max HP of each part for an average 14-year-old (design 03 §4). */
+export const BASE_PART_HP: Record<BodyPart, number> = { head: 30, chest: 50, stomach: 40, leftArm: 30, rightArm: 30, leftLeg: 35, rightLeg: 35 };
+
+export interface Stat {
+  level: number; // whole number 0–100+
+  xp: number; // progress toward the next level
+}
+
+export interface SkillState extends Stat {
+  aptitude: Aptitude;
+}
+
+export interface Injury {
+  id: number;
+  kind: InjuryKind | "infection";
+  part: BodyPart;
+  severity: 1 | 2 | 3;
+  daysLeft: number;
+  /** Blood lost per hour. */
+  bleeding: number;
+  treated: boolean;
+}
+
+export interface JobState {
+  shifts: number;
+  hiredDay: number;
+  lastShiftDay: number;
+}
+
+export interface Player {
+  name: string;
+  background: BackgroundId;
+  traits: TraitId[];
+  startAge: number;
+  attributes: Record<AttributeId, Stat>;
+  skills: Record<SkillId, SkillState>;
+  /** Hidden from the player (cheat button reveals). */
+  hidden: {
+    personality: PersonalityId;
+    conquerorSpark: boolean;
+    conquerorEvent: number; // 0–4
+    revealed: boolean;
+  };
+  body: {
+    stature: number; // cm
+    weight: number; // kg
+    /** 7-day rolling food quality 0–1. */
+    nutrition: number;
+    foodToday: number; // food value eaten today
+    proteinToday: number;
+  };
+  health: {
+    parts: Record<BodyPart, number>;
+    blood: number; // 0–100
+    injuries: Injury[];
+    nextInjuryId: number;
+  };
+  needs: {
+    hunger: number; // 100 = full, 0 = starving
+    energy: number; // 100 = rested
+    stress: number; // 0 = calm
+  };
+  money: number; // bronze
+  inventory: Partial<Record<GoodId, number>>;
+  location: LocationId;
+  jobs: Partial<Record<JobId, JobState>>;
+  homeMeals: { day: number; morning: boolean; evening: boolean };
+  stats: { shiftsWorked: number; moneyEarned: number; daysAlive: number };
+  /** Set when the character dies. */
+  dead: null | { t: number; cause: string; chain: string[] };
+  /** Recent things that happened to you, for the death recap. */
+  recent: string[];
+}
+
+export type ActivityKind = "idle" | "sleep" | "work" | "train" | "travel" | "social" | "study" | "rest";
+
+export interface Activity {
+  kind: ActivityKind;
+  /** How tiring (1 = normal waking pace). */
+  effort: number;
+  /** For sleep: how restful (home 1, inn 1, rough 0.6). */
+  sleepQuality?: number;
+}

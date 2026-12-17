@@ -79,6 +79,8 @@ export function generateGame(opts: VillageOptions): GameState {
     tideOffset: rng.int(0, 744),
     marketDay: rng.int(0, 6),
     shortages: [],
+    shopCash: {},
+    today: null,
   };
 
   assignWorkers(village, area, rng);
@@ -96,6 +98,7 @@ export function generateGame(opts: VillageOptions): GameState {
     village,
     weather: rollWeather(rng, opts.area, "Winter", null),
     world: { outside, trader: null, nextTraderDay: 0 },
+    player: null,
     log: [],
   };
   void CLASS_IDS;

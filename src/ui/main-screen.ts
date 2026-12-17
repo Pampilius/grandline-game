@@ -6,10 +6,22 @@ import { describeWeather } from "../systems/weather";
 import { app, SPEED_LABELS, type Speed } from "./app";
 import { byId, esc, maybeById, onClickAll, root } from "./dom";
 import { ledgerTab, marketTab, newsTab, villageTab } from "./tabs";
+import { characterTab, deathScreen, hereTab, youSidebar } from "./player-panels";
+import { showPlayerCreation } from "./player-creation";
+import { availableActions } from "../systems/player/actions";
+import { buy, sell } from "../systems/player/shop";
+import { injure } from "../systems/player/health";
+import { maxPartHp } from "../systems/player/health";
+import { BODY_PARTS } from "../systems/player/types";
+import type { GoodId } from "../data/goods";
+import type { LocationId } from "../data/locations";
+import { toast } from "./dom";
 import { showTitle } from "./title";
 
-type Tab = "village" | "ledger" | "market" | "news";
-let tab: Tab = "village";
+type Tab = "here" | "you" | "village" | "ledger" | "market" | "news";
+const TABS: Tab[] = ["here", "you", "village", "ledger", "market", "news"];
+let tab: Tab = "here";
+let lastMessages: string[] = [];
 let debugOpen = false;
 
 export function showMain(): void {
@@ -19,6 +31,8 @@ export function showMain(): void {
 function render(): void {
   const s = app.state;
   if (!s) return showTitle();
+  if (!s.player) return showPlayerCreation();
+  if (s.player.dead) return renderDeath();
   root().innerHTML = `
     <header class="bar" id="topbar">${topBar()}</header>
     <nav class="controls">
@@ -27,14 +41,17 @@ function render(): void {
       <button id="plus-hour">+1 hour</button>
       <button id="plus-day">+1 day</button>
       <span class="spacer"></span>
-      <div class="seg tabs">${(["village", "ledger", "market", "news"] as Tab[]).map((t) =>
+      <div class="seg tabs">${TABS.map((t) =>
         `<button data-tab="${t}" class="${tab === t ? "active" : ""}">${tabLabel(t)}</button>`).join("")}</div>
       <span class="spacer"></span>
       <button id="export">Export save</button>
       <button id="menu">Menu</button>
       <button id="debug">Debug</button>
     </nav>
-    <main class="content" id="tab-content">${tabHtml()}</main>
+    <div class="with-side">
+      <div id="side">${youSidebar(s)}</div>
+      <main class="content" id="tab-content">${tabHtml()}</main>
+    </div>
     ${debugOpen ? debugPanel() : ""}`;
 
   onClickAll(root(), "[data-speed]", (el) => { app.setSpeed(Number(el.dataset.speed) as Speed); render(); });
@@ -44,20 +61,90 @@ function render(): void {
   byId("export").onclick = () => app.exportSave();
   byId("menu").onclick = () => { app.setSpeed(0); showTitle(); };
   byId("debug").onclick = () => { debugOpen = !debugOpen; render(); };
+  wireTab();
   if (debugOpen) wireDebug();
 }
 
+function wireTab(): void {
+  const s = app.state;
+  const c = maybeById("tab-content");
+  if (!s?.player || !c) return;
+  onClickAll(c, "[data-act]", (el) => {
+    const a = availableActions(s)[Number(el.dataset.act)];
+    if (!a) return;
+    app.setSpeed(0);
+    const out = app.doAction(a);
+    if (out) showMessages(out.messages, out.advance.message);
+  });
+  onClickAll(c, "[data-go]", (el) => {
+    app.setSpeed(0);
+    const out = app.goTo(el.dataset.go as LocationId);
+    if (out) {
+      tab = "here";
+      showMessages(out.messages, out.advance.message);
+    }
+  });
+  onClickAll(c, "[data-buy]", (el) => trade("buy", el.dataset.buy as GoodId, el.dataset.q ?? "1"));
+  onClickAll(c, "[data-sell]", (el) => trade("sell", el.dataset.sell as GoodId, el.dataset.q ?? "1"));
+}
+
+function trade(kind: "buy" | "sell", g: GoodId, q: string): void {
+  const s = app.state;
+  const p = s?.player;
+  if (!s || !p) return;
+  app.change(() => {
+    const qty = q === "all" ? Math.floor((p.inventory[g] ?? 0) * 100) / 100 : Number(q);
+    const r = kind === "buy" ? buy(s, p, p.location, g, qty) : sell(s, p, p.location, g, qty);
+    lastMessages = [r.message];
+  });
+}
+
+function showMessages(msgs: string[], extra: string | null): void {
+  lastMessages = extra ? [...msgs, extra] : msgs;
+  const c = maybeById("tab-content");
+  if (c && tab === "here" && app.state?.player && !app.state.player.dead) {
+    c.innerHTML = tabHtml();
+    wireTab();
+  } else render();
+}
+
+function renderDeath(): void {
+  const s = app.state!;
+  app.setSpeed(0);
+  root().innerHTML = deathScreen(s);
+  byId("death-load").onclick = () => {
+    const r = app.loadSaved();
+    if (!r.ok) { toast(r.error ?? "No save found."); return; }
+    lastMessages = ["You loaded your last save."];
+    tab = "here";
+    render();
+  };
+  byId("death-new").onclick = () => {
+    s.player = null;
+    lastMessages = [];
+    tab = "here";
+    app.persist();
+    showPlayerCreation();
+  };
+  byId("death-title").onclick = () => showTitle();
+}
+
 function onTick(daysPassed: number, hourChanged: boolean): void {
+  const s = app.state;
+  if (s?.player?.dead) return renderDeath();
   const bar = maybeById("topbar");
   if (bar) bar.innerHTML = topBar();
+  const side = maybeById("side");
+  if (side && s?.player) side.innerHTML = youSidebar(s);
   // Redraw tab content when something it shows may have changed.
-  const needs = daysPassed > 0 || (hourChanged && tab === "village");
+  const needs = daysPassed > 0 || (hourChanged && (tab === "village" || tab === "here" || tab === "you"));
   if (needs) {
     const c = maybeById("tab-content");
     if (c) {
       const scroll = c.scrollTop;
       c.innerHTML = tabHtml();
       c.scrollTop = scroll;
+      wireTab();
     }
     if (debugOpen) {
       const d = maybeById("debug-state");
@@ -87,7 +174,9 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "village": return villageTab(s);
+    case "here": return s.player ? hereTab(s, lastMessages) : "";
+    case "you": return s.player ? characterTab(s) : "";
+    case "village": return villageTab(s, !!s.player);
     case "ledger": return ledgerTab(s);
     case "market": return marketTab(s);
     case "news": return newsTab(s);
@@ -95,7 +184,7 @@ function tabHtml(): string {
 }
 
 function tabLabel(t: Tab): string {
-  return { village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
+  return { here: "Here", you: "Character", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
 }
 
 function speedIcon(sp: Speed): string {
@@ -117,19 +206,25 @@ function debugPanel(): string {
       <h2>Debug</h2>
       <p id="debug-state">${stateCheck()}</p>
       <p class="fine">Seed ${s?.seed ?? ""}</p>
+      <p class="fine">Skips move the village only. You don't eat, heal or work (you still age).</p>
       <button id="dbg-7">Skip 7 days</button>
       <button id="dbg-30">Skip 30 days</button>
       <button id="dbg-120">Skip 1 year</button>
       <button id="dbg-trader">Bring a trader tomorrow</button>
       <button id="dbg-storm">Make today stormy</button>
+      ${s?.player ? `<h3>You</h3>
+      <button id="dbg-fate">Reveal hidden fate (cheat)</button>
+      <button id="dbg-money">+100 b</button>
+      <button id="dbg-heal">Heal fully, fill needs</button>
+      <button id="dbg-hurt">Give yourself a bad cut</button>` : ""}
       <button id="dbg-reset" class="danger">Delete save &amp; restart</button>
     </aside>`;
 }
 
 function wireDebug(): void {
-  byId("dbg-7").onclick = () => app.advanceBy(7 * 1440);
-  byId("dbg-30").onclick = () => app.advanceBy(30 * 1440);
-  byId("dbg-120").onclick = () => app.advanceBy(120 * 1440);
+  byId("dbg-7").onclick = () => app.debugSkip(7 * 1440);
+  byId("dbg-30").onclick = () => app.debugSkip(30 * 1440);
+  byId("dbg-120").onclick = () => app.debugSkip(120 * 1440);
   byId("dbg-trader").onclick = () => {
     const s = app.state;
     if (!s || s.world.trader) return;
@@ -142,6 +237,25 @@ function wireDebug(): void {
     s.weather = { ...s.weather, kind: "Storm" };
     render();
   };
+  const s0 = app.state;
+  if (s0?.player) {
+    const p = s0.player;
+    byId("dbg-fate").onclick = () => {
+      if (!p.hidden.revealed && !window.confirm("This is a cheat. Reveal your hidden personality and Conqueror's fate? It can't be hidden again.")) return;
+      p.hidden.revealed = true;
+      tab = "you";
+      app.persist();
+      render();
+    };
+    byId("dbg-money").onclick = () => app.change(() => { p.money += 100; });
+    byId("dbg-heal").onclick = () => app.change(() => {
+      p.health.injuries = [];
+      p.health.blood = 100;
+      for (const b of BODY_PARTS) p.health.parts[b] = maxPartHp(p, b, s0.time);
+      p.needs = { hunger: 100, energy: 100, stress: 0 };
+    });
+    byId("dbg-hurt").onclick = () => app.change(() => { lastMessages = [`Debug: ${injure(p, app.rng!, "cut", 1)}`]; });
+  }
   byId("dbg-reset").onclick = () => {
     if (!window.confirm("Delete your save and go back to the title screen?")) return;
     debugOpen = false;

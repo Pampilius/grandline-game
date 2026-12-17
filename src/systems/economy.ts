@@ -365,14 +365,25 @@ export interface DailyResult {
 
 const WATCHED_SHORTAGES: GoodId[] = ["bread", "fish", "firewood", "vegetables", "salted_fish", "medicine", "tools", "clothing"];
 
-export function economyDay(state: GameState, dayIndex: number): DailyResult {
+/** Morning: the day's goods come in (fishers land their catch, bakers bring bread...). */
+export function productionPhase(state: GameState, dayIndex: number): void {
   const v = state.village;
-  const season = seasonOfDay(dayIndex);
   const flow: DayFlow = { supply: zeroGoods(), produced: zeroGoods(), used: zeroGoods(), wanted: zeroGoods(), eaten: zeroGoods() };
   const startStock = zeroGoods();
   for (const g of GOOD_IDS) startStock[g] = v.goods[g].stock;
-  runProduction(v, season, state.weather, flow);
-  for (const g of GOOD_IDS) flow.supply[g] = startStock[g] + flow.produced[g];
+  runProduction(v, seasonOfDay(dayIndex), state.weather, flow);
+  v.today = { startStock, produced: flow.produced, used: flow.used, wanted: flow.wanted };
+}
+
+/** Night: villagers buy what's left, prices settle, the day is booked. */
+export function economyDay(state: GameState, dayIndex: number): DailyResult {
+  const v = state.village;
+  const season = seasonOfDay(dayIndex);
+  if (!v.today) productionPhase(state, dayIndex);
+  const today = v.today!;
+  const flow: DayFlow = { supply: zeroGoods(), produced: today.produced, used: today.used, wanted: today.wanted, eaten: zeroGoods() };
+  for (const g of GOOD_IDS) flow.supply[g] = today.startStock[g] + flow.produced[g];
+  v.today = null;
   runConsumption(v, season, flow);
   updatePrices(v, flow);
   // Sailors bring in wages from outside.
