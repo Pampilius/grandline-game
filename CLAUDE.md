@@ -1,18 +1,30 @@
 # Instructions for Claude (read every session)
 
-This is Zohaib's (GitHub: Pampilius) game: a UI-driven, minimal-graphics pirate-life
-management/adventure game set in a One Piece-inspired world, in the spirit of Free Cities
-and Fort of Chains. Player starts as a nobody in a village in one of the four Blues.
+This is Zohaib's (GitHub: Pampilius) game: a hard, strategic, UI-driven life-sim and
+adventure game in a One Piece-inspired world (Scroll of Taiwu, Kenshi, Free Cities,
+Patrician III, Battle Brothers). The player starts as a 14-year-old nobody in a
+procedurally generated island village and tries to leave with a ship. Phase 1 = the village.
 
 ## Start of every session
 1. Read `docs/HANDOFF.md` (current state, known bugs, next step) — always.
-2. Read `docs/DESIGN.md` sections relevant to the task. It is the source of truth for
-   design decisions; Zohaib approves changes to it.
+2. Read `docs/design/README.md` (index, scope, decision log), then the design files relevant
+   to the task. `docs/design/` is the source of truth; Zohaib's own words are in
+   `docs/design/sources/` (never edit those). `docs/design/archive/` is superseded.
 3. Check `docs/ROADMAP.md` for which milestone we're on.
 
 ## How we work
-- Design before code. If a request conflicts with or isn't covered by DESIGN.md, ask or
-  propose the DESIGN.md change first.
+- Zohaib no longer uses Obsidian. He tells Claude things in chat (often long voice notes,
+  sent in parts with "more coming" / "done"). Claude saves each voice note and answer round
+  verbatim into `docs/design/sources/voice-and-answers/`, then folds decisions into the
+  design files and the decision log. Claude may keep its own notes in the repo.
+- Voice-transcription slips are common: "hockey" = Haki, "Scroll"/"Taibu" = Scroll of Taiwu,
+  "Mountain Blade" = Mount & Blade, "Songs of Six" = Songs of Syx.
+- Zohaib wants Claude to reference games that do each system well, and to propose options
+  in its questions. Anything he doesn't comment on = agreed.
+- The game must be hard and strategic everywhere (Scroll of Taiwu difficulty). Never make
+  progress just "spend more time"; make it skill, preparation, items, people and knowledge.
+- Design before code. If a request conflicts with or isn't covered by the design, ask or
+  propose the design change first, and log decisions in `docs/design/README.md`.
 - Small milestones. One system/feature per change. Never rewrite working systems wholesale.
 - Bugs: Zohaib reports what he did / what happened / expected / screenshot / console errors.
   Reproduce with a test first when possible, then fix.

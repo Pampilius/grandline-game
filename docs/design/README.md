@@ -1,0 +1,59 @@
+# Grand Line — Design Set v2
+
+**Source of truth for the game's design.** Merged on 2026-12-17 from Zohaib's own notes, the earlier Obsidian notes, three voice notes, and two rounds of answers. Where earlier material disagrees with this set, **this set wins**.
+
+- Zohaib's original words: [`sources/`](sources/) (never edited; read these when in doubt)
+- Superseded earlier notes: [`archive/`](archive/) (kept for ideas only)
+- Open questions: [`16-open-questions.md`](16-open-questions.md)
+
+## Scope right now
+**Phase 1 = the starting village only**, until the player leaves with a ship. Everything after that (sailing, the Blues, the Grand Line…) is designed later. The world outside the village is simulated in low detail from day 1 so news, rivals and Haki holders exist.
+
+**Not in scope yet** (decided to do later): becoming mayor, running businesses, buying industry shares, hiring employees for businesses, difficulty options.
+
+## Files
+| # | File | What it covers |
+|---|---|---|
+| 00 | [Pillars and references](00-pillars-and-references.md) | Design rules, the difficulty philosophy, which game we borrow what from |
+| 01 | [World, tiers and rarity](01-world-tiers-rarity.md) | Tiers for people, creatures, moves and bases; rarity for items, treasures and Devil Fruits; quality; village levels; world simulation scale |
+| 02 | [Village generation](02-village-generation.md) | Seeds, area types, population, professions, optional features, locations, wild areas |
+| 03 | [Character](03-character.md) | Character creation, attributes, body, health, injuries, needs, age |
+| 04 | [Skills, aptitude and talents](04-skills-aptitude-talents.md) | The full skill list, how skills grow, aptitude, mastery, education, books, mentors, talents |
+| 05 | [Combat](05-combat.md) | The four fighting styles, turn-based fights, moves, Style XP |
+| 06 | [Personality and Haki](06-personality-and-haki.md) | 30 personalities, hidden personality, Conqueror's Haki, normal Haki, Devil Fruits |
+| 06b | [Conqueror's unlock events](06b-conqueror-unlock-events.md) | The 5 unlock events for each personality |
+| 07 | [People and relationships](07-people-and-relationships.md) | Interactable NPCs vs residents, closeness, tiers, recruiting, crew, people in charge |
+| 08 | [Economy](08-economy.md) | Patrician 3 / Free Cities-style economy, classes, services, market, shops, auctions, bank |
+| 09 | [Items](09-items.md) | Item categories, rarity vs quality, repair, boosters, materials |
+| 10 | [Building and camping](10-building-and-camping.md) | Slot-based building ladder, camps, upkeep, raids |
+| 11 | [Map, travel and time](11-map-travel-time.md) | Area map, real time with pause, speed, map knowledge, day/night, weather |
+| 12 | [Quests, events and deeds](12-quests-events-deeds.md) | Contracts, events, lost items, the deeds board, rankings, rivals |
+| 13 | [Creatures and enemies](13-creatures-and-enemies.md) | Wildlife and bandits for each area type, behaviour, the legendary beast |
+| 14 | [Failure, crime and death](14-failure-crime-death.md) | Knockouts, capture, jail, suspicion, one life + saves |
+| 15 | [Getting a ship](15-getting-a-ship.md) | Every route off the island |
+| 16 | [Open questions](16-open-questions.md) | What's still undecided |
+
+## Decision log (most recent first)
+**2026-12-17**
+- One difficulty for now: hard, Scroll of Taiwu-style ("easy to fail unless you're mindful"). Becomes "Hard" when difficulties are added.
+- Conqueror's Haki: everyone (player included) has the same tiny natural chance of being born with it (~50–100 holders worldwide among millions). Born with it → a mandatory discovery event, at the latest a few days into the Grand Line. Not born with it → one hidden personality-based unlock event (1 of 5, random) is the only way. A cheat button reveals it.
+- Normal Haki: mentor-only, impossible before the Grand Line; advanced forms New World+.
+- Four fighting styles: **Brawler, Swordsman, Sniper, Devil Fruit**. Turn-based Scroll of Taiwu-lite fights with distance, stamina and moves; rows when a crew exists.
+- **Tiers** (10) for people, creatures, moves, bases. **Rarity** (6) for items, treasures, Devil Fruits. **Quality** (condition) separate from rarity.
+- Village is **procedurally generated from a seed**; 3 area types to start (Coastal Forest, Mountain Highland, Desert Steppe); population 150–900; ~70% ordinary citizens; optional features chosen at creation (e.g. a school).
+- Village level (1–5) controls which tiers live in and visit the village.
+- No finite "finds pool": the village has existed for years, so no easy buried treasure; noteworthy lost items and bandit loot are the ongoing source.
+- Village is mostly cooperative: rivals exist, but no village-wide battleground.
+- People in positions of power are never recruitable while they hold the position.
+- Map: Mount & Blade + Caravaneer 2 style, real time with pause; map knowledge bought or explored.
+- Deeds board (on the notice board) + monthly rankings.
+- Mayor path, businesses, industry shares, money-pressure rent: **not now**.
+- Obsidian dropped; the repo is the single home for design.
+
+**2026-11-19**
+- One life per character; saving and reloading allowed.
+- Charisma added (7 attributes).
+- Devil Fruits possible in the village but ultra rare; good ones rarer.
+
+**2026-11-18**
+- TypeScript + single HTML file build; tests and smoke test before every delivery.

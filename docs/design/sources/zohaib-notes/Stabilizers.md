@@ -1,0 +1,6 @@
+- **Drift to normal:** island stats slowly move back toward their baseline unless pushed
+- **Spawn control:** new rookies spawn faster when there are few pirates and slower when there are many
+- **Budget recovery:** the WG and Marines slowly rebuild after losses
+- **Vacancy filling:** empty seats (Warlord, Emperor territory, Admiral, island ruler) get filled over time
+- **Caps:** no single NPC crew can control more than X% of the world's islands
+- **The player is not the main character to the world:** the world shouldn't wait for you, but the strongest NPC threats shouldn't hunt a weak rookie either (the escalation ladder handles this)
