@@ -3,7 +3,11 @@
 import type { LocationId } from "./locations";
 import type { StyleId } from "./moves";
 
-export type GearSlot = "weapon" | "armour" | "kit";
+export type GearSlot = "weapon" | "armour" | "kit" | "valuable";
+
+/** Rarity for items (design 01 §3). Quality is separate. */
+export const RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical"] as const;
+export type Rarity = (typeof RARITIES)[number];
 export type Proficiency = "fists" | "club" | "knife" | "axe" | "sabre";
 
 export interface GearDef {
@@ -28,6 +32,7 @@ export interface GearDef {
   /** Where it's sold. */
   sold: LocationId[];
   description: string;
+  rarity?: Rarity;
 }
 
 export const GEAR = {
@@ -45,6 +50,16 @@ export const GEAR = {
   bedroll: { name: "Bedroll", slot: "kit", weight: 2, price: 20, sold: ["generalStore", "tailor"], description: "Better sleep in the wilds." },
   tinderbox: { name: "Tinderbox", slot: "kit", weight: 0.3, price: 6, sold: ["generalStore"], description: "Make a fire: warmth, cooking, and animals keep away. People can see it, though." },
   snares: { name: "Snares", slot: "kit", weight: 0.5, price: 12, sold: ["generalStore", "woodcutters"], description: "Wire loops. Better hunting for small game." },
+  // Valuables: things worth more than they weigh. They circulate: lost, stolen, found, auctioned.
+  silverCompass: { name: "Silver compass", slot: "valuable", weight: 0.2, price: 160, sold: [], rarity: "Rare", description: "Engraved, heavy, still points true." },
+  signetRing: { name: "Signet ring", slot: "valuable", weight: 0.05, price: 220, sold: [], rarity: "Rare", description: "Gold, with a family crest." },
+  brassSpyglass: { name: "Brass spyglass", slot: "valuable", weight: 0.6, price: 180, sold: [], rarity: "Rare", description: "See ships long before they see you." },
+  pearlLocket: { name: "Pearl locket", slot: "valuable", weight: 0.05, price: 140, sold: [], rarity: "Uncommon", description: "A portrait inside, faded by salt." },
+  marineMedal: { name: "Marine medal", slot: "valuable", weight: 0.1, price: 120, sold: [], rarity: "Rare", description: "For valour. Someone was proud of this." },
+  bottledMap: { name: "Map in a bottle", slot: "valuable", weight: 0.4, price: 60, sold: [], rarity: "Uncommon", description: "Sealed with wax. Something is drawn inside." },
+  carvedIdol: { name: "Carved idol", slot: "valuable", weight: 1, price: 300, sold: [], rarity: "Epic", description: "Black wood, from no island anyone here knows." },
+  fineCutlass: { name: "Officer's cutlass", slot: "weapon", style: "swordsman", prof: "sabre", damage: 2.6, acc: 4, parry: 10, str: 16, weight: 1.5, price: 420, sold: [], rarity: "Rare", description: "Balanced like a feather. Someone important lost this." },
+  huntersKnife: { name: "Hunter's knife", slot: "weapon", style: "swordsman", prof: "knife", damage: 1.55, acc: 8, parry: 3, weight: 0.3, price: 90, sold: [], rarity: "Uncommon", description: "Razor-sharp and worn smooth by one hand for years." },
 } satisfies Record<string, GearDef>;
 
 export type GearId = keyof typeof GEAR;

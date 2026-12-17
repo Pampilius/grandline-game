@@ -139,6 +139,11 @@ export function enterVillage(state: GameState): string {
   p.map = null;
   p.camp = null;
   p.location = "square";
+  const found = state.board.contracts.find((c) => c.kind === "find" && c.carrying && c.status === "accepted");
+  if (found) {
+    found.status = "ready";
+    return `You're back in the village. People come running: ${found.posterName} sobs and won't let go of the child. Collect your reward at the notice board.`;
+  }
   return "You're back in the village.";
 }
 

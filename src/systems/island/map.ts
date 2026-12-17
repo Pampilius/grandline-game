@@ -17,6 +17,8 @@ import { bandage, eatFromBag } from "../player/actions";
 import { edibleInInventory } from "../player/needs";
 import type { Activity } from "../player/types";
 import { playerTier } from "../people/talk";
+import { contractsAtTile } from "../board/contracts";
+import { takeLoot } from "../board/deeds";
 import { terrainAt } from "./generate";
 import { cdef, direction, groupAt, groupName, hostile, makeGroup, moveGroups, spawnGroups } from "./groups";
 import { atVillage, enterVillage, isNight, playerTile, shoalsOpen, siteAt, walk } from "./travel";
@@ -269,6 +271,19 @@ export function mapActions(state: GameState): MapAction[] {
   if (t === "beach" || t === "cliffs") {
     add({ id: "fish", label: "Fish from the rocks", detail: "A line and some patience.", minutes: 120, activity: { kind: "work", effort: 0.8 }, blocked: state.weather.kind === "Storm" ? "Not in a storm." : null, run: (s, r) => fishRun(s, r) });
   }
+  // Contract work here.
+  for (const c of contractsAtTile(state)) {
+    if (c.kind === "deliver") add({ id: `deliver:${c.id}`, label: "Hand over the parcel", detail: c.title, minutes: 15, activity: { kind: "social", effort: 0.6 }, run: () => { c.status = "ready"; return ["Someone takes the parcel without a word and signs for it. Collect your pay at the notice board."]; } });
+    if (c.kind === "investigate") {
+      const night = isNight(state);
+      add({ id: `watch:${c.id}`, label: "Watch the cove from cover", detail: night ? "Stay hidden. Stealth matters." : "Nothing happens here by day.", minutes: 120, activity: { kind: "rest", effort: 0.6 }, blocked: night ? null : "Come back at night.",
+        run: (s, r) => watchCove(s, r, c.id) });
+    }
+    if (c.kind === "find") add({ id: `find:${c.id}`, label: "Search the area", detail: c.title, minutes: 30, activity: { kind: "work", effort: 1.1 }, run: (s) => findChild(s, c.id) });
+  }
+  if (site && (site.loot?.length ?? 0) > 0) {
+    add({ id: "search", label: `Search the ${SITES[site.kind].name.toLowerCase()}`, detail: "Something was left here.", minutes: 45, activity: { kind: "work", effort: 1.2 }, run: (s, r) => searchSite(s, r, site.id) });
+  }
   if (site?.kind === "wreck") {
     add({ id: "salvage", label: "Salvage the wreck", detail: "Best after a storm. Only at low tide.", minutes: 120, activity: { kind: "work", effort: 1.5 }, blocked: shoalsOpen(state) ? null : "The tide is in.", run: (s, r) => salvageRun(s, r) });
   }
@@ -454,6 +469,51 @@ function hermitRun(state: GameState, rng: Rng): string[] {
   p.inventory.meat = (p.inventory.meat ?? 0) + 0.3;
   p.needs.stress = Math.max(0, p.needs.stress - 5);
   return lines;
+}
+
+function watchCove(state: GameState, rng: Rng, id: number): string[] {
+  const p = state.player!;
+  const c = state.board.contracts.find((x) => x.id === id);
+  if (!c) return [];
+  const chance = 0.35 + p.skills.stealth.level / 100 + p.attributes.perception.level / 200;
+  trainSkill(p, "stealth", 1.5, state.time, 35);
+  const cove = state.island.sites.find((s) => s.id === c.site);
+  if (rng.chance(Math.min(0.85, chance))) {
+    c.status = "ready";
+    if (cove && !cove.known) cove.known = true;
+    return ["Around midnight a longboat slides in without lights. Crates of rum and powder, and a face you recognise from the village. You've seen enough. Report back at the notice board."];
+  }
+  const g = makeGroup(state, rng, "smuggler", { x: p.map!.x, y: p.map!.y }, { x: p.map!.x, y: p.map!.y, r: 2 });
+  if (g) { g.x = p.map!.x + 0.5; g.y = p.map!.y + 0.5; g.aware = true; g.state = "hunt"; state.island.groups.push(g); startEncounter(state, rng, g); return [p.encounter!.text]; }
+  return ["A twig snaps under your foot. The lights on the water go out. They know someone's watching."];
+}
+
+function findChild(state: GameState, id: number): string[] {
+  const c = state.board.contracts.find((x) => x.id === id);
+  if (!c) return [];
+  const day = toDate(state.time).dayIndex;
+  if (c.doom !== undefined && day > c.doom) {
+    c.status = "failed";
+    remember(state.player!, `Found the lost child too late`);
+    state.people.events.push({ title: "Too late", text: `You find ${c.title.replace("Find ", "")} under a fallen tree. Too late. You carry them home anyway.`, t: state.time });
+    return ["You were too late."];
+  }
+  c.carrying = true;
+  return [`You find ${c.title.replace("Find little ", "")} curled up in a hollow, cold and scared but alive. They hold your hand all the way. Bring them back to the village.`];
+}
+
+function searchSite(state: GameState, rng: Rng, siteId: number): string[] {
+  const p = state.player!;
+  const site = state.island.sites.find((s) => s.id === siteId);
+  if (!site) return [];
+  const resident = site.kind === "wolfDen" ? "wolf" : site.kind === "bearCave" ? "bear" : site.kind === "banditCamp" ? "bandit" : null;
+  if (resident && rng.chance(0.5)) {
+    const g = makeGroup(state, rng, resident, { x: p.map!.x, y: p.map!.y }, { x: site.x, y: site.y, r: 2 });
+    if (g) { g.x = p.map!.x + 0.5; g.y = p.map!.y + 0.5; g.aware = true; g.state = "hunt"; state.island.groups.push(g); startEncounter(state, rng, g); return ["You're not alone.", p.encounter!.text]; }
+  }
+  const got = takeLoot(state, site.loot);
+  site.loot = [];
+  return got.length ? got : ["Whatever was here is gone."];
 }
 
 function makeCamp(state: GameState, fire: boolean): string[] {

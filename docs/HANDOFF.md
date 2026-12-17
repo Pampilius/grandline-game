@@ -1,22 +1,25 @@
 # Handoff — current state
 
-_Last updated: 2026-12-17 (v0.4.0, Milestone 4 done)_
+_Last updated: 2026-12-17 (v0.5.0, Milestone 5 done)_
 
 ## Where things stand
-- **Milestones 1–4 are done:** a living village; you; people; and now the island map with
-  creatures, bandits, encounters, turn-based combat (Brawler, Swordsman), gear, losing outcomes,
-  captivity, and wild activities.
+- **Milestones 1–5 are done:** a living village; you; people; the island map with creatures,
+  bandits, encounters, turn-based combat, gear, captivity and wild activities; and now the notice
+  board (contracts), story events and visitors, deeds and monthly rankings with a rival, lost and
+  stolen items that really circulate, and the market (weekly auction, listings, buy orders).
 - Code map: `src/systems/player/` (you), `src/systems/people/` (villagers), `src/systems/island/`
   (map, travel, groups, encounters, activities), `src/systems/combat/` (gear, fights, outcomes),
+  `src/systems/board/` (contracts, events, deeds, market),
   `src/systems/` (economy, simulation, traders, weather), `src/ui/` (screens; island UI in
-  `island-ui.ts`). Numbers: `docs/notes/*-model.md`.
-- Dev tools: `scripts/sim-report.ts`, `scripts/people-report.ts`, `scripts/fight-report.ts`, the bot
+  `island-ui.ts`, board in `board-ui.ts`). Numbers: `docs/notes/*-model.md`.
+- Dev tools: `scripts/sim-report.ts`, `scripts/people-report.ts`, `scripts/fight-report.ts`, `scripts/board-report.ts`, the bot
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Milestone 5 — Board and deeds** (`docs/ROADMAP.md`). Read design 12 (quests and events) first.
-Natural hooks from M4: the head woodcutter / militia captain can post beast and bandit contracts;
-"tough" reputation and fights won feed deeds; the bandit camp and smuggler cove are quest sites.
+**Milestone 6 — Growth** (`docs/ROADMAP.md`): Sniper, proficiencies, move tiers and loadouts;
+books, mentors, insight, school; talents; training methods with ceilings; the two new area types.
+Read the design files on skills/attributes and fighting styles first. Hooks from M5: the mentor
+event and the wandering smith/bounty hunter visitors are natural places for mentors and books.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch
@@ -24,6 +27,9 @@ Natural hooks from M4: the head woodcutter / militia captain can post beast and 
 - No sub-proficiencies per weapon type yet; mastery per move only. No Sniper (M6).
 - Groups only simulate while you're on the island; they don't raid the village.
 - Gossip doesn't lie yet. No followers yet (M7).
+- M5 balance is first-pass: contract pay, NPC outing death rates, auction bidder budgets
+  (`docs/notes/board-model.md`). Bandit raids only happen as the fixed day-34 event so far.
+- Only one camp-clearing / cove investigation at a time; deliveries only go to known sites.
 - `jobName` for people without a trade estimates age from birth relative to day 0.
 - Debug skips don't tick the player (no eating/healing) but the player still ages.
 

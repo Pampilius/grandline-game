@@ -4,6 +4,7 @@ import { generatePeople } from "../systems/people/generate";
 import { addPlayerFamily } from "../systems/people/family";
 import { generateIsland } from "../systems/island/generate";
 import { newCombatState } from "../systems/combat/gear";
+import { initBoard } from "../systems/board/setup";
 
 const STORAGE_KEY = "grandline.save";
 
@@ -70,6 +71,14 @@ function migrate(raw: { saveVersion: number }): GameState {
       p.camp = null;
     }
     raw.saveVersion = 5;
+  }
+  if (raw.saveVersion === 5) {
+    // v0.4.0 (Milestone 4): no notice board, deeds or auction yet.
+    const s = raw as unknown as GameState;
+    s.board = initBoard(s, Math.floor(s.time / 1440));
+    // Opening hooks are for new lives only.
+    if (s.player) s.board.done.push("opening");
+    raw.saveVersion = 6;
   }
   return raw as GameState;
 }

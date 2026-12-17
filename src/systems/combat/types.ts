@@ -12,6 +12,10 @@ export interface GearItem {
   quality: number;
   /** Edge for blades, 0–100: dulls with use. */
   edge: number;
+  /** A named item ("Kolt's hunting knife"). */
+  name?: string;
+  /** Villager it belongs to (lost or stolen items). */
+  owner?: number;
 }
 
 export interface StyleState {
@@ -35,6 +39,10 @@ export interface Foe {
   out: null | "dead" | "ko" | "fled" | "surrendered";
   /** Chokehold progress. */
   choke: number;
+  /** Stats of a particular person (spars, bullies), overriding the creature's. */
+  att?: number;
+  def?: number;
+  power?: number;
 }
 
 export interface FightState {
@@ -62,6 +70,10 @@ export interface FightState {
   result: null | "won" | "escaped" | "fled" | "lost" | "surrendered";
   /** It's a hunt: prey runs instead of fighting. */
   hunt: boolean;
+  /** A spar or schoolyard fight: first to yield loses, nobody dies. */
+  spar?: { npc: number | null; why: "rival" | "bully" | "friendly" };
+  /** A fight in the village (guarding, a raid): not on the island map. */
+  village?: "guard" | "raid";
 }
 
 export interface EncounterState {

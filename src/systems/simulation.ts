@@ -6,6 +6,7 @@ import { DAYS_PER_SEASON, MINUTES_PER_DAY, dayIndexOf, seasonOfDay } from "../co
 import { type GameState, LOG_LIMIT, type LogEntry } from "../core/state";
 import { economyDay, monthlyUpdate, productionPhase } from "./economy";
 import { peopleDay } from "./people/daily";
+import { boardDay } from "./board/daily";
 import { createTrader, driftOutsidePrices, scheduleNextTrader, tradeDay } from "./traders";
 import { rollWeather } from "./weather";
 
@@ -65,6 +66,7 @@ export function endOfDay(state: GameState, rng: Rng, dayIndex: number, quiet = f
 
   driftOutsidePrices(state, rng);
   peopleDay(state, rng, dayIndex, quiet);
+  boardDay(state, rng, dayIndex, quiet);
 
   // Monthly (every 30 days): population, labour, level.
   if ((dayIndex + 1) % DAYS_PER_SEASON === 0) {

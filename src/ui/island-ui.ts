@@ -49,6 +49,13 @@ export function islandSvg(state: GameState): string {
     if (s.known) out.push(`<text x="${s.x * CELL + CELL / 2}" y="${s.y * CELL + CELL * 0.78}" class="map-site"><title>${esc(def.name)}</title>${def.icon}</text>`);
     else if (s.believedX !== undefined && s.believedY !== undefined) out.push(`<text x="${s.believedX * CELL + CELL / 2}" y="${s.believedY * CELL + CELL * 0.78}" class="map-site guess"><title>${esc(def.name)} (according to a map)</title>?</text>`);
   }
+  // Contract marks: where a missing person might be.
+  for (const c of state.board.contracts) {
+    if (c.kind === "find" && c.status === "accepted" && !c.carrying && c.tile) {
+      const ox = ((c.id * 7) % 3) - 1, oy = ((c.id * 11) % 3) - 1;
+      out.push(`<text x="${(c.tile.x + ox) * CELL + CELL / 2}" y="${(c.tile.y + oy) * CELL + CELL * 0.8}" class="map-site contract-mark"><title>${esc(c.title)} (somewhere around here)</title>!</text>`);
+    }
+  }
   // Path.
   if (p.map?.path.length) {
     const pts = [`${(p.map.x + 0.5) * CELL},${(p.map.y + 0.5) * CELL}`, ...p.map.path.map((k) => `${((k % is.w) + 0.5) * CELL},${(Math.floor(k / is.w) + 0.5) * CELL}`)];
@@ -58,7 +65,7 @@ export function islandSvg(state: GameState): string {
   for (const g of is.groups) {
     if (!g.seen) continue;
     const cls = hostile(g) ? (g.aware && g.state === "hunt" ? "danger" : "hostile") : "calm";
-    out.push(`<g class="map-group ${cls}${selectedGroup === g.id ? " sel" : ""}" data-group="${g.id}"><circle cx="${g.x * CELL}" cy="${g.y * CELL}" r="${CELL * 0.42}"/><text x="${g.x * CELL}" y="${g.y * CELL + 4}">${g.hp.length}</text><title>${esc(groupName(g))}</title></g>`);
+    out.push(`<g class="map-group ${cls}${selectedGroup === g.id ? " sel" : ""}${g.contract !== undefined ? " contract" : ""}" data-group="${g.id}"><circle cx="${g.x * CELL}" cy="${g.y * CELL}" r="${CELL * 0.42}"/><text x="${g.x * CELL}" y="${g.y * CELL + 4}">${g.hp.length}</text><title>${esc(groupName(g))}</title></g>`);
   }
   // Camp and you.
   if (p.camp) out.push(`<text x="${p.camp.x * CELL + CELL / 2}" y="${p.camp.y * CELL - 2}" class="map-site">${p.camp.fire ? "🔥" : "⛺"}</text>`);
@@ -262,8 +269,8 @@ export function fightingSection(state: GameState): string {
   const gear = c.gear.map((g) => {
     const def = gearDef(g);
     const on = c.equipped.weapon === g.uid || c.equipped.armour === g.uid;
-    const btn = def.slot === "kit" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
-    return `<li><b>${esc(def.name)}</b>${on ? " <span class=\"tag good\">in use</span>" : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}, damage ×${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : "kit"} · quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` · edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
+    const btn = g.id === "bottledMap" ? `<button class="mini" data-openbottle>Open it</button>` : def.slot === "kit" || def.slot === "valuable" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
+    return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? " <span class=\"tag good\">in use</span>" : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}, damage ×${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : "kit"} · quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` · edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
   }).join("");
   return `<section class="panel">
     <h2>Fighting</h2>

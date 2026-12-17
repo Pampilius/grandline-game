@@ -18,6 +18,9 @@ import { advancePlayer, die } from "../player/time";
 import { terrainAt } from "../island/generate";
 import { groupAt, removeGroup } from "../island/groups";
 import { checkDiscoveries, count, currentStyle, gainStyleXp, weaponOf } from "./gear";
+import { guardNightDone, onGroupBeaten } from "../board/contracts";
+import { raidResult } from "../board/events";
+import { addDeed, addKill, takeLoot } from "../board/deeds";
 import type { FightState } from "./types";
 
 export interface FightReport {
@@ -59,9 +62,16 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
       g.state = f.result === "fled" ? "wander" : g.state;
     }
   }
-  if (f.result === "won") {
+  if (f.result === "won" && f.spar) {
+    title = "You won the spar";
+    lines.push(...sparWon(state, f));
+  } else if (f.result === "won") {
     title = f.hunt ? "A good hunt" : "You won";
     const down = f.foes.filter((x) => x.out === "dead" || x.out === "ko");
+    // Contracts, carried loot, the hunters' tally, the deeds board.
+    if (g) { lines.push(...onGroupBeaten(state, g)); lines.push(...takeLoot(state, g.loot)); }
+    if (def.tier >= 2) addKill(state, -1, Math.max(1, down.length));
+    if (def.tier >= 2 && !f.village) addDeed(state, { who: p.name, whoId: -1, what: `beat ${f.foes.length > 1 ? `${f.foes.length} ${def.plural}` : `a ${def.name.toLowerCase()}`}`, tier: def.tier + (f.foes.length >= 3 ? 1 : 0), where: where(state), kind: "battle" }, rng.int(1, 2));
     count(p, "wins");
     if (!weaponOf(p)) count(p, "unarmedWins");
     if (def.human && f.foes.some((x) => x.weapon)) count(p, "armedWins");
@@ -102,11 +112,17 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
     title = "You gave up";
     lines.push(...robbed(state, rng, "They take what you have and shove you to the ground."));
     if (g) { g.state = "wander"; g.aware = false; const home = state.island.sites.find((s) => s.id === g.home); if (home) { g.tx = home.x + 0.5; g.ty = home.y + 0.5; } }
+  } else if (f.result === "lost" && f.spar) {
+    title = "You yielded";
+    lines.push(f.spar.why === "bully" ? "They laugh and take what's in your pockets. It stings more than the bruises." : "You lost. The crowd goes back to its business.");
+    if (f.spar.why === "bully") { const took = Math.min(5, Math.floor(p.money)); p.money -= took; if (took) lines.push(`They took ${took} b.`); }
   } else if (f.result === "lost") {
     const out = knockedOut(state, rng, f);
     title = out.title;
     lines.push(...out.lines);
   }
+  if (f.village === "raid") lines.push(...raidResult(state, f.result === "won"));
+  if (f.village === "guard" && !p.dead) lines.push(...guardNightDone(state, f.result === "won" || f.result === "escaped"));
   const found = checkDiscoveries(p);
   for (const m of found) lines.push(`You've worked out a new move through practice: ${m}!`);
   if (!p.dead && !p.captive && f.result !== "lost") advancePlayer(state, rng, minutes, { kind: "train", effort: 2 });
@@ -114,6 +130,25 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
   p.encounter = null;
   void currentStyle;
   return { lines, title };
+}
+
+function sparWon(state: GameState, f: FightState): string[] {
+  const p = state.player!;
+  const lines: string[] = [];
+  const npc = f.spar?.npc !== null && f.spar?.npc !== undefined ? living(state).find((n) => n.id === f.spar!.npc) : undefined;
+  deed(state, "tough", 3, npc ? [npc.id, ...npc.ties.map((t) => t.id).slice(0, 5)] : [], npc);
+  if (npc) {
+    npc.player.met = true;
+    if (f.spar!.why === "rival") {
+      npc.player.closeness = Math.min(54, npc.player.closeness + 4);
+      lines.push(`${npc.first} spits, then grins despite themselves. "Next month. I'll be ready."`);
+    } else {
+      npc.player.closeness = Math.max(-100, npc.player.closeness - 5);
+      lines.push(`${npc.first} backs off, holding their jaw. They won't forget this, and neither will anyone who saw it.`);
+    }
+    addDeed(state, { who: p.name, whoId: -1, what: `beat ${npc.first} ${npc.family} in a fight in the square`, tier: 1, where: "the square", kind: "battle" });
+  }
+  return lines;
 }
 
 function escapeStep(state: GameState, f: FightState): void {
@@ -204,7 +239,7 @@ function knockedOut(state: GameState, rng: Rng, f: FightState): FightReport {
   // Robbers: take your things, sometimes take you.
   lines.push(...robbed(state, rng, "You wake up with a split lip and empty pockets."));
   const camp = state.island.sites.find((s) => s.kind === "banditCamp");
-  if (camp && def.behaviour === "robber" && rng.chance(0.4)) {
+  if (camp && p.map && f.foes[0]!.creature === "bandit" && rng.chance(0.4)) {
     p.captive = { by: f.foes[0]!.creature, siteId: camp.id, since: day, ransom: 40 + rng.int(0, 60), escapes: 0, worked: 0 };
     if (p.map) { p.map.x = camp.x; p.map.y = camp.y; p.map.path = []; }
     lines.push("They don't leave you, though. They tie your hands and drag you to their camp.");

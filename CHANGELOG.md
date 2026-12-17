@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.5.0 — 2026-12-17 — Milestone 5: The board and deeds
+- **The notice board (Board tab):** hunts, culls, clearing the bandit camp, watching the smuggler
+  cove, guarding warehouses and farms at night, gathering, deliveries, retrieving stolen things,
+  finding a lost child. 3–5 on offer, you hold 2. Haggle once. Deadlines matter: fail one and the
+  poster remembers. Contract targets are marked with a gold ring on the map.
+- **Story events:** your first days have hooks (a job offer, a bully, someone watching you train,
+  a stranger at the tavern, a missing child, a bottle with a map), then a festival, a raid warning
+  and a bandit raid on the farms. Random events later: a famous visitor, a shipwreck, fever, a
+  strange trader, a wandering smith, an old sailor's stories. Visitors stay at the tavern.
+- **Spars:** the bully and your rival fight you without killing you.
+- **Deeds and rankings:** villagers really go out hunting and fighting; their deeds (and yours)
+  reach the board a day or two later. Monthly rankings: strongest, top hunters, finds. You get a rival.
+- **Lost and stolen things:** dead hunters' blades lie in dens, bandits rob villagers and keep
+  the loot. Find it (beat the holder or search the place) and return it for a reward — or sell it.
+  Unfound items get fenced and turn up at auction.
+- **Market:** a weekly auction on market day (10:00–14:00) with villagers bidding against you,
+  a listing board to sell your things, and buy orders (yours and the villagers').
+- **New items:** valuables with rarity (compass, signet ring, spyglass, locket, medal, a bottled
+  map, a carved idol), a fine cutlass and a hunter's knife.
+- **Debug:** post contracts, next story event, market day now (with lots), +500 b.
+- Milestone 4 saves load and get a notice board, an event schedule and a market.
+
 ## v0.4.0 — 2026-12-17 — Milestone 4: The wilds and combat v1
 - **The island map:** every village now sits on a generated island: beaches, farmland, forest
   edge, deepwood, cliffs and wreck shoals, with hidden places to find (wolf den, bear cave,

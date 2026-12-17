@@ -10,6 +10,7 @@ import { characterTab, deathScreen, hereTab, youSidebar } from "./player-panels"
 import { conversationPanel, eventModal, peopleHere, peopleTab, type TalkView } from "./people-panels";
 import type { TalkKind } from "../systems/people/conversation";
 import { showPlayerCreation } from "./player-creation";
+import { boardOverlay, boardTab, hasBoardOverlay, wireBoard, wireBoardOverlay } from "./board-ui";
 import { captiveScreen, fightingSection, gearShopPanel, hasIslandOverlay, islandOverlay, islandView, mapTab, wireCaptive, wireIsland, wireIslandOverlay } from "./island-ui";
 import { availableActions } from "../systems/player/actions";
 import { buy, sell } from "../systems/player/shop";
@@ -22,13 +23,16 @@ import { leadersMonthly } from "../systems/people/leaders";
 import { leaveVillage } from "../systems/island/travel";
 import { makeGroup } from "../systems/island/groups";
 import { addGear, equip } from "../systems/combat/gear";
+import { duplicate, makeContract } from "../systems/board/contracts";
+import { fire as fireEvent } from "../systems/board/events";
+import { newItem } from "../systems/board/deeds";
 import type { GoodId } from "../data/goods";
 import type { LocationId } from "../data/locations";
 import { toast } from "./dom";
 import { showTitle } from "./title";
 
-type Tab = "here" | "you" | "people" | "map" | "village" | "ledger" | "market" | "news";
-const TABS: Tab[] = ["here", "you", "people", "map", "village", "ledger", "market", "news"];
+type Tab = "here" | "you" | "people" | "board" | "map" | "village" | "ledger" | "market" | "news";
+const TABS: Tab[] = ["here", "you", "people", "board", "map", "village", "ledger", "market", "news"];
 const captiveLog: string[] = [];
 let talk: TalkView | null = null;
 let tab: Tab = "here";
@@ -83,6 +87,7 @@ function overlayHtml(): string {
   const s = app.state;
   if (!s?.player) return "";
   if (hasIslandOverlay(s)) return islandOverlay(s);
+  if (hasBoardOverlay(s)) return boardOverlay(s);
   if (talk) return conversationPanel(s, talk);
   const e = s.people.events[0];
   if (e) {
@@ -104,6 +109,7 @@ function wireOverlay(): void {
   const s = app.state;
   if (!o || !s) return;
   wireIslandOverlay(o, islandHooks);
+  wireBoardOverlay(o, () => render(), (lines) => { lastMessages = lines; app.mapMessages.push(...lines); });
   const ok = o.querySelector<HTMLElement>("#event-ok");
   if (ok) ok.onclick = () => { s.people.events.shift(); app.persist(); refreshOverlay(); };
   const all = o.querySelector<HTMLElement>("#event-all");
@@ -139,6 +145,7 @@ function wireTab(): void {
   const c = maybeById("tab-content");
   if (!s?.player || !c) return;
   wireIsland(c, islandHooks);
+  wireBoard(c, () => render());
   onClickAll(c, "[data-act]", (el) => {
     const a = availableActions(s)[Number(el.dataset.act)];
     if (!a) return;
@@ -226,7 +233,7 @@ function onTick(daysPassed: number, hourChanged: boolean): void {
   if (bar) bar.innerHTML = topBar();
   const side = maybeById("side");
   if (side && s?.player) side.innerHTML = youSidebar(s);
-  if (s?.people.events.length && !talk && !maybeById("event-ok")) refreshOverlay();
+  if ((s?.people.events.length || s?.board.events.length) && !talk && !maybeById("event-ok") && !maybeById("overlay")?.querySelector("[data-story]")) refreshOverlay();
   // Redraw tab content when something it shows may have changed.
   const onMap = !!s?.player?.map && (tab === "here" || tab === "map");
   const needs = onMap || daysPassed > 0 || (hourChanged && (tab === "village" || tab === "here" || tab === "you"));
@@ -268,6 +275,7 @@ function tabHtml(): string {
   switch (tab) {
     case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s) + gearShopPanel(s))) : "";
     case "map": return s.player ? mapTab(s) : "";
+    case "board": return s.player ? boardTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";
     case "you": return s.player ? characterTab(s) + fightingSection(s) : "";
     case "village": return villageTab(s, !!s.player);
@@ -278,7 +286,7 @@ function tabHtml(): string {
 }
 
 function tabLabel(t: Tab): string {
-  return { here: "Here", you: "Character", people: "People", map: "Map", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
+  return { here: "Here", you: "Character", people: "People", board: "Board", map: "Map", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
 }
 
 function speedIcon(sp: Speed): string {
@@ -321,7 +329,12 @@ function debugPanel(): string {
       <button id="dbg-bandits">Bandits near me</button>
       <button id="dbg-reveal">Reveal the whole island</button>
       <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
-      <button id="dbg-xp">+500 style XP each</button>` : ""}
+      <button id="dbg-xp">+500 style XP each</button>
+      <h3>Board</h3>
+      <button id="dbg-contracts">Post 5 contracts</button>
+      <button id="dbg-event">Next story event</button>
+      <button id="dbg-auction">Market day now, 10:00, with lots</button>
+      <button id="dbg-money500">+500 b</button>` : ""}
       <button id="dbg-reset" class="danger">Delete save &amp; restart</button>
     </aside>`;
 }
@@ -384,6 +397,22 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { p.combat.styles.brawler.xp += 500; p.combat.styles.swordsman.xp += 500; });
+    byId("dbg-contracts").onclick = () => app.change(() => { for (let i = 0; i < 8; i++) { const c = makeContract(s0, app.rng!); if (c && !duplicate(s0, c) && s0.board.contracts.filter((x) => x.status === "open").length < 5) s0.board.contracts.push(c); } tab = "board"; });
+    byId("dbg-event").onclick = () => app.change(() => {
+      const keys = ["firstJob", "bully", "mentor", "stranger", "lostChild", "curio", "firstFestival", "raidWarning", "raid", "shipwreck", "fever", "famousVisitor", "strangeTrader", "wanderingSmith", "oldSailor"];
+      const next = keys.find((k) => !s0.board.done.includes(`dbg:${k}`)) ?? keys[0]!;
+      s0.board.done.push(`dbg:${next}`);
+      fireEvent(s0, app.rng!, next);
+    });
+    byId("dbg-auction").onclick = () => app.change(() => {
+      const d = toDate(s0.time);
+      s0.village.marketDay = d.dayIndex % 7;
+      if (d.hour < 10 || d.hour >= 14) s0.time += ((10 - d.hour + 24) % 24) * 60 - d.minute;
+      for (const id of ["silverCompass", "brassSpyglass", "huntersKnife"] as const) s0.board.lots.push({ id: s0.board.nextId++, item: { kind: "gear", item: newItem(s0, id, 1) }, seller: null, sellerName: "debug", start: 30, value: 150 });
+      if (!p.map) p.location = s0.village.locations.includes("auctionHouse") ? "auctionHouse" : "square";
+      tab = "board";
+    });
+    byId("dbg-money500").onclick = () => app.change(() => { p.money += 500; });
   }
   byId("dbg-reset").onclick = () => {
     if (!window.confirm("Delete your save and go back to the title screen?")) return;

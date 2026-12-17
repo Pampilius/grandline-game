@@ -8,6 +8,9 @@ import type { Rng } from "../../core/rng";
 import type { GameState } from "../../core/state";
 import { MINUTES_PER_DAY, toDate } from "../../core/time";
 import { addLog, isMarketDay } from "../simulation";
+import { guardContractHere, guardNightDone } from "../board/contracts";
+import { talkToVisitor, visitorHere } from "../board/events";
+import { startFightWith } from "../combat/fight";
 import { fullName } from "../people/generate";
 import { hearRumour, living, pickRumour } from "../people/gossip";
 import { curfewNow, isFestival } from "../people/leaders";
@@ -312,6 +315,23 @@ export function availableActions(state: GameState): Action[] {
     add({ ...trainingAction("swim", "Swim in the harbour", "Laps between the boats.", 60, { endurance: 1 }, { swimming: 2 }, 25, p, 0.01),
       blocked: state.weather.kind === "Storm" ? "Not in a storm. You'd drown." : null });
   }
+
+  // Contract: keep watch at night.
+  const guard = guardContractHere(state);
+  if (guard) {
+    const window = d.hour >= 21 || d.hour < 2;
+    add({ id: "guard", label: `Keep watch (contract, night ${guard.progress + 1} of ${guard.need})`, detail: "From now until dawn. Thieves may come.", minutes: Math.max(60, ((d.hour >= 21 ? 29 : 5) - d.hour) * 60 - d.minute),
+      activity: { kind: "work", effort: 0.9 }, blocked: window ? null : "The watch starts between 21:00 and 2:00.", run: (s, r, pl) => {
+        if (r.chance(0.45)) {
+          pl.fight = startFightWith(pl, "thief", r.int(1, 2), null, { village: "guard" });
+          return ["In the darkest hour, shapes creep toward the doors. Thieves!"];
+        }
+        return ["A long, cold, quiet night.", ...guardNightDone(s, true)];
+      } });
+  }
+  // Wandering visitors at the tavern.
+  const visitor = visitorHere(state);
+  if (visitor) add({ id: "visitor", label: visitor.label, detail: "A stranger in the village.", minutes: 10, activity: { kind: "social", effort: 0.6 }, run: (s) => { talkToVisitor(s); return []; } });
 
   // Jobs here
   for (const id of villageJobs(state)) {

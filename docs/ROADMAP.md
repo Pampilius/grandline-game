@@ -42,12 +42,12 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Knockout outcomes, capture, death recap
 - [x] Hunting, foraging, camping
 
-## Milestone 5 — Board and deeds
-- [ ] Notice board: contracts with spawning and caps, announcements
-- [ ] Opening-days events, fixed and random events, wandering visitors
-- [ ] Lost-item notices and loot circulation
-- [ ] Deeds board, monthly rankings, rivals
-- [ ] Weekly auction, listing board, buy orders
+## Milestone 5 — Board and deeds ✅ (v0.5.0)
+- [x] Notice board: contracts with spawning and caps, announcements
+- [x] Opening-days events, fixed and random events, wandering visitors
+- [x] Lost-item notices and loot circulation
+- [x] Deeds board, monthly rankings, rivals
+- [x] Weekly auction, listing board, buy orders
 
 ## Milestone 6 — Growth
 - [ ] Sniper style; Swordsman and Sniper proficiencies; move tiers and loadouts

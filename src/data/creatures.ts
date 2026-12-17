@@ -119,6 +119,24 @@ export const CREATURES = {
     attacks: [{ name: "slashes", power: 5, acc: 5, dmg: "cut", bleed: 1 }], weapons: ["knife", "cutlass", "belayingPin"],
     drops: { rum: [0, 2], spices: [0, 1] }, description: "Witnesses end up in the sea.",
   },
+  thief: {
+    name: "Thief", plural: "thieves", tier: 2, human: true, behaviour: "robber", group: [1, 2], hp: 45, att: 34, def: 30, armour: 1, str: 1,
+    speed: 7, sight: 3, active: "night", terrain: {}, cap: 0,
+    attacks: [{ name: "swings at you", power: 4, acc: 0, dmg: "blunt" }], weapons: ["knife", "club"],
+    drops: {}, description: "Sneak thieves. They run if it goes badly.",
+  },
+  bully: {
+    name: "Bully", plural: "bullies", tier: 1, human: true, behaviour: "robber", group: [1, 1], hp: 30, att: 26, def: 22, armour: 0, str: 0.9,
+    speed: 6, sight: 3, active: "day", terrain: {}, cap: 0,
+    attacks: [{ name: "punches", power: 3.5, acc: 0, dmg: "blunt" }],
+    drops: {}, description: "Bigger than you, and knows it.",
+  },
+  villager: {
+    name: "Villager", plural: "villagers", tier: 2, human: true, behaviour: "robber", group: [1, 1], hp: 50, att: 30, def: 25, armour: 0, str: 1,
+    speed: 6, sight: 3, active: "day", terrain: {}, cap: 0,
+    attacks: [{ name: "strikes", power: 4, acc: 0, dmg: "blunt" }],
+    drops: {}, description: "Someone from the village.",
+  },
   legendaryBoar: {
     name: "Old One-Tusk", plural: "Old One-Tusk", tier: 5, human: false, behaviour: "territorial", group: [1, 1], hp: 420, att: 60, def: 30, armour: 6, str: 3,
     speed: 10, sight: 4, active: "any", terrain: { deep: 3 }, cap: 1, home: "beastLair", fearless: true, mauls: true,

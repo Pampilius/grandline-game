@@ -29,6 +29,18 @@ export function foeFromGroup(g: Group, i: number): Foe {
   };
 }
 
+/** A fight not on the island map: a spar, a bully, thieves in the night, a raid. */
+export function startFightWith(p: Player, creature: CreatureId, n: number, opener: FightState["opener"], extra: Partial<FightState> = {}, custom?: Partial<Foe> & { name?: string }): FightState {
+  const def = CREATURES[creature] as CreatureDef;
+  const g: Group = { id: -1, creature, hp: Array.from({ length: n }, () => custom?.maxHp ?? def.hp), weapons: Array.from({ length: n }, (_, i) => (def.weapons ? def.weapons[i % def.weapons.length]! : null)), x: 0, y: 0, tx: 0, ty: 0, state: "hunt", home: null, seen: true, aware: true, born: 0 };
+  const f = startFight(p, g, opener);
+  f.groupId = null;
+  if (custom) for (const foe of f.foes) Object.assign(foe, custom, { hp: custom.maxHp ?? foe.hp });
+  Object.assign(f, extra);
+  if (f.spar || f.village) f.range = "close";
+  return f;
+}
+
 export function startFight(p: Player, g: Group, opener: FightState["opener"], hunt = false): FightState {
   const foes = g.hp.map((_, i) => foeFromGroup(g, i));
   const max = maxFightStamina(p);
@@ -199,7 +211,7 @@ function useMove(state: GameState, rng: Rng, f: FightState, m: MoveId, ti: numbe
   if (def.effects?.counter && wasDefended) att += 15;
   if (f.stamina <= 0) att -= 15;
   att *= performanceMultiplier(p);
-  let dfn = fdef.def + (foe.down ? -20 : 0) + (foe.stagger > 0 ? -10 : 0);
+  let dfn = (foe.def ?? fdef.def) + (foe.down ? -20 : 0) + (foe.stagger > 0 ? -10 : 0);
   if (f.grappling === ti) dfn -= 10;
   const chance = clamp(0.55 + (att - dfn) / 100, 0.05, 0.95);
   const targets = def.effects?.hitsAll ? activeFoes(f).filter((i) => f.range === "close" || i === ti) : [ti];
@@ -253,6 +265,7 @@ function foeAttack(def: CreatureDef, foe: Foe, range: Range, rng: Rng): Attack |
     const edged = w.style === "swordsman";
     return { name: `${edged ? "slashes" : "swings"} with a ${w.name.toLowerCase()}`, power: a.power * (w.damage ?? 1), acc: a.acc + (w.acc ?? 0), dmg: edged ? "cut" : "blunt", bleed: edged ? 1 : 0, ...(a.knockdown ? { knockdown: a.knockdown } : {}) };
   }
+  if (foe.power !== undefined) return { name: rng.pick(["punches", "swings at you", "kicks"]), power: foe.power, acc: 0, dmg: "blunt" };
   if (def.human && !foe.weapon) return { name: "punches", power: 3.5, acc: 0, dmg: "blunt" };
   return a;
 }
@@ -266,7 +279,7 @@ function foeTurn(state: GameState, rng: Rng, f: FightState, i: number): void {
   if (foe.stagger > 0) { foe.stagger--; f.log.push(`The ${foe.name.toLowerCase()} is still reeling.`); return; }
   // Morale: most things flee or give up when badly hurt (design 05 §4.6). Prey runs.
   const hurt = foe.hp / foe.maxHp;
-  if (!def.fearless) {
+  if (!def.fearless && !f.spar) {
     const allyDown = f.foes.some((x) => x.out === "dead" || x.out === "ko");
     if (f.hunt || def.behaviour === "flee") {
       if (!foe.slowed && rng.chance(f.hunt ? 0.45 : 0.6)) { foe.out = "fled"; f.log.push(`The ${foe.name.toLowerCase()} bolts and gets away.`); return; }
@@ -304,7 +317,7 @@ function foeTurn(state: GameState, rng: Rng, f: FightState, i: number): void {
   dfn -= Math.max(0, activeFoes(f).length - 1) * 5;
   if (f.stamina <= 0) dfn -= 10;
   dfn *= performanceMultiplier(p);
-  const chance = clamp(0.5 + (def.att + atk.acc - dfn) / 100, 0.05, 0.95);
+  const chance = clamp(0.5 + ((foe.att ?? def.att) + atk.acc - dfn) / 100, 0.05, 0.95);
   if (!rng.chance(chance)) {
     f.defended = true;
     const parried = parry > 0 && parry >= p.skills.dodge.level * 0.5;
@@ -378,6 +391,10 @@ function endOfTurn(state: GameState, f: FightState): void {
   // Your stamina recovers a little each turn; bleeding drains your blood.
   f.stamina = Math.min(f.maxStamina, Math.max(0, f.stamina) + 2);
   for (const i of p.health.injuries) if (i.bleeding > 0) p.health.blood = Math.max(0, p.health.blood - i.bleeding * 0.02);
+  if (f.spar) {
+    for (const x of f.foes) if (!x.out && x.hp < x.maxHp * 0.35) { x.out = "surrendered"; f.log.push(`The ${x.name.toLowerCase()} stumbles back and raises a hand: they yield.`); }
+    if (healthFraction(p, state.time) < 0.6 && !f.result && activeFoes(f).length) { f.result = "lost"; f.log.push("You can't keep going. You yield."); return; }
+  }
   if (activeFoes(f).length === 0 && !f.result) {
     const beaten = f.foes.some((x) => x.out === "dead" || x.out === "ko" || x.out === "surrendered");
     f.result = beaten ? "won" : "escaped";

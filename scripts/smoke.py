@@ -21,7 +21,9 @@ def check(cond: bool, msg: str) -> None:
 def settle(page) -> None:
     """Deal with whatever the island threw at us (pop-ups, encounters, fights, capture, death)."""
     for _ in range(200):
-        if page.locator("#event-all").count():
+        if page.locator("[data-story]").count():
+            page.locator("[data-story]").last.click()
+        elif page.locator("#event-all").count():
             page.click("#event-all")
         elif page.locator("#event-ok").count():
             page.click("#event-ok")
@@ -44,7 +46,14 @@ def settle(page) -> None:
 
 def dismiss_events(page) -> None:
     for _ in range(20):
-        if page.locator("#event-all").count():
+        if page.locator("[data-story]").count():
+            # Story events: take the last (safe) choice.
+            page.locator("[data-story]").last.click()
+        elif page.locator("#report-ok").count():
+            page.click("#report-ok")
+        elif page.locator(".fight").count():
+            page.locator("[data-fight]:not([disabled])").first.click()
+        elif page.locator("#event-all").count():
             page.click("#event-all")
         elif page.locator("#event-ok").count():
             page.click("#event-ok")
@@ -185,6 +194,43 @@ with sync_playwright() as p:
     page.click("#death-load")
     page.wait_for_selector("#topbar", timeout=15000)
     check("smoke" in page.inner_text("#side").lower(), "load after death failed")
+
+    # The notice board: post contracts, take one, look at deeds; then a quick auction.
+    dismiss_events(page)
+    page.click("#debug")
+    page.click("#dbg-heal")
+    page.click("#dbg-contracts")
+    page.click("#dbg-money500")
+    page.click("#debug")
+    dismiss_events(page)
+    page.click('[data-tab="board"]')
+    check("notice board" in page.inner_text("#tab-content").lower(), "board tab missing")
+    if page.locator('#tab-content [data-go="square"]').count():
+        page.locator('#tab-content [data-go="square"]').first.click()
+        dismiss_events(page)
+        page.click('[data-tab="board"]')
+    if page.locator("[data-haggle]:not([disabled])").count():
+        page.locator("[data-haggle]:not([disabled])").first.click()
+    if page.locator("[data-accept]:not([disabled])").count():
+        page.locator("[data-accept]:not([disabled])").first.click()
+        check("your contracts (1 of 2)" in page.inner_text("#tab-content").lower() or "your contracts (2 of 2)" in page.inner_text("#tab-content").lower(), "accepting a contract failed")
+    page.screenshot(path=str(shots / "7b-board.png"), full_page=True)
+    page.click("#debug")
+    page.click("#dbg-auction")
+    page.click("#debug")
+    dismiss_events(page)
+    page.click('[data-tab="board"]')
+    if page.locator("#auction-go:not([disabled])").count():
+        page.click("#auction-go")
+        page.wait_for_selector(".auction", timeout=5000)
+        if page.locator("#auction-bid:not([disabled])").count():
+            page.click("#auction-bid")
+        page.screenshot(path=str(shots / "7c-auction.png"), full_page=True)
+        for _ in range(8):
+            if not page.locator("#auction-hammer").count():
+                break
+            page.click("#auction-hammer")
+    dismiss_events(page)
 
     # The island: map tab, head out, do something, then a fight with bandits.
     dismiss_events(page)

@@ -227,3 +227,21 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
 button.move { border-color: #5d7a9a; }
 .hint { margin-top: .8rem; color: var(--accent); }
 .captive h1 { color: var(--warn); }
+
+/* ---------- Milestone 5: the board ---------- */
+.board-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 1100px) { .board-grid { grid-template-columns: 1fr; } }
+.contract { border-left: 3px solid var(--line); padding: .45rem .7rem; margin-bottom: .6rem; background: #0e1822; border-radius: 4px; }
+.contract.ready { border-left-color: var(--good); }
+.contract.accepted { border-left-color: var(--accent); }
+.contract p { margin: .25rem 0; }
+.row-between { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.pay { color: var(--accent); font-weight: 700; }
+.you-row { color: var(--good); font-weight: 600; }
+.rival-row { color: var(--warn); }
+.deeds li { margin-bottom: .3rem; }
+.trade-forms select, .trade-forms input { max-width: 16rem; }
+.map-group.contract circle { stroke: #ffd36a; stroke-width: 3; }
+.contract-mark { fill: #ffd36a; font-weight: 800; font-size: 14px; }
+.story { width: min(620px, 100%); }
+.auction { width: min(700px, 100%); }

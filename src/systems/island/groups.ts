@@ -160,7 +160,7 @@ export function moveGroups(state: GameState, rng: Rng, minutes: number, youMovin
     if (!out.contact && g.state === "hunt" && nd < 0.6) out.contact = g;
   }
   // Groups far away and out of sight fade out (they went elsewhere).
-  is.groups = is.groups.filter((g) => g.seen || g.state === "hunt" || Math.hypot(g.x - yx, g.y - yy) < 12 || !rng.chance(0.02 * (minutes / 15)));
+  is.groups = is.groups.filter((g) => g.contract !== undefined || (g.loot?.length ?? 0) > 0 || g.seen || g.state === "hunt" || Math.hypot(g.x - yx, g.y - yy) < 12 || !rng.chance(0.02 * (minutes / 15)));
   return out;
 }
 

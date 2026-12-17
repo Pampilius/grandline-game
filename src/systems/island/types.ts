@@ -13,6 +13,8 @@ export interface Site {
   /** A wrong map can put it somewhere else: where you think it is. */
   believedX?: number;
   believedY?: number;
+  /** Lost items hidden here (ids in board.lost). */
+  loot?: number[];
 }
 
 export type GroupState = "wander" | "rest" | "hunt" | "flee" | "home";
@@ -36,6 +38,10 @@ export interface Group {
   aware: boolean;
   /** Last day it was seen by anyone (for despawning). */
   born: number;
+  /** Contract it belongs to (never despawns). */
+  contract?: number;
+  /** Lost items it carries (ids in board.lost). */
+  loot?: number[];
 }
 
 export interface Island {

@@ -34,6 +34,16 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-17 (Milestone 5 build, Claude's calls — Zohaib can overrule)**
+- The notice board is in the square; the Board tab can be read anywhere but taking, haggling and collecting happen at the board.
+- You hold at most 2 contracts; 3–5 are on offer; you can haggle once per contract; missed deadlines cost closeness and leave an "unreliable" deed.
+- Opening hooks are timed by your days alive (first job, bully, mentor, stranger, lost child, bottle), then fixed beats (festival, raid warning, raid) and 6 random events scheduled at world start.
+- Bully and rival fights are spars (non-lethal; you yield at 60% health). The bandit raid is a real fight.
+- Gossip stays truthful for now.
+- Weekly auction on market day 10:00–14:00 with NPC bidders and a 10% fee; listing board 5% fee; buy orders hold your money in escrow.
+- Lost and stolen items are real objects held by a group, a site or a fence; after ~30 days they are fenced into the auction.
+- NPC adventurers really go out; they can die and lose their gear, which becomes a lost-item notice.
+
 **2026-12-17 (Milestone 4 build, Claude's calls — Zohaib can overrule)**
 - The island map is a 40 × 28 tile grid (0.5 km a tile) generated from the seed; you click to walk, time runs and pauses itself when something happens.
 - Gossip stays truthful for now (Zohaib didn't answer the question about lies; easy to add later).

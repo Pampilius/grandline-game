@@ -11,8 +11,9 @@ import type { WeatherState } from "../systems/weather";
 import type { Player } from "../systems/player/types";
 import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
+import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -105,6 +106,8 @@ export interface GameState {
   people: PeopleState;
   /** The island map outside the village (Milestone 4). */
   island: Island;
+  /** Notice board, deeds, events, auction, listings, orders (Milestone 5). */
+  board: BoardState;
   log: LogEntry[];
 }
 
@@ -204,6 +207,21 @@ export function validateState(state: GameState): string[] {
     for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
     for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
     if (pl.fight && pl.fight.foes.some((f) => bad(f.hp))) p.push("fight foe hp invalid");
+  }
+  const b = state.board;
+  if (!b) p.push("board missing");
+  else {
+    const open = b.contracts.filter((c) => c.status === "open").length;
+    const held = b.contracts.filter((c) => c.status === "accepted" || c.status === "ready").length;
+    if (open > 6) p.push(`too many open contracts: ${open}`);
+    if (held > 2) p.push(`holding too many contracts: ${held}`);
+    if (b.contracts.length > 60) p.push("contract history not trimmed");
+    if (b.deeds.length > 120) p.push("deeds not trimmed");
+    for (const c of b.contracts) if (bad(c.pay) || c.pay < 0) p.push(`contract ${c.id} pay invalid`);
+    for (const o of b.orders) if (bad(o.escrow) || o.escrow < -0.01 || o.filled > o.qty) p.push(`order ${o.id} invalid`);
+    for (const l of b.listings) if (bad(l.price) || l.price <= 0) p.push(`listing ${l.id} invalid`);
+    if (b.lots.length > 30) p.push("too many auction lots");
+    if (b.lost.length > 40) p.push("lost items not trimmed");
   }
   return p;
 }
