@@ -1,3 +1,4 @@
+import { newTalents } from "../growth/talents";
 // Character creation (design 03 §1, 06 §2): point allotment decides your hidden personality.
 import { BACKGROUNDS, type BackgroundDef, type BackgroundId, TRAITS, type TraitDef, type TraitId } from "../../data/backgrounds";
 import { PERSONALITY_IDS, type PersonalityId } from "../../data/personalities";
@@ -154,6 +155,7 @@ export function createPlayer(state: GameState, c: CreationChoices, rng: Rng): Pl
     dead: null,
     recent: [],
     combat: newCombatState(c.background, c.styleAptitudes ?? {}),
+    talents: newTalents(),
     map: null,
     fight: null,
     encounter: null,

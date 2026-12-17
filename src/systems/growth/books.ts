@@ -1,3 +1,4 @@
+import { talent } from "./talents";
 // Books (design 04 §5, 05 §3): bought, found, won at auction. Read an hour at a time over days.
 // Skill books teach up to their level (rare ones past your natural ceiling); move books teach a move.
 import { type BookInfo, GEAR, type GearDef } from "../../data/gear";
@@ -52,7 +53,7 @@ export function readBook(state: GameState, rng: Rng, uid: number, hours = 1): st
   const name = (GEAR[item.id] as GearDef).name;
   const before = item.read ?? 0;
   item.read = before + hours;
-  const study = boostMult(p, state.time, "study");
+  const study = boostMult(p, state.time, "study") * (1 + talent(p, "quickStudy") * 0.2);
   const out: string[] = [];
   // Reading itself teaches you to read.
   trainSkill(p, "literacy", 0.3 * hours * study, state.time, b.literacy + 10);

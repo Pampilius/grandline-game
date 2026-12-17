@@ -1,3 +1,4 @@
+import { checkTalents } from "../growth/talents";
 // Advancing time with the player in it: the village simulates, and the player's needs and
 // health tick along. Interrupts when the player collapses or dies.
 import type { Rng } from "../../core/rng";
@@ -61,6 +62,7 @@ function playerDaily(state: GameState, rng: Rng, finishedDay: number): void {
   const p = state.player;
   if (!p) return;
   p.stats.daysAlive++;
+  for (const t of checkTalents(state)) state.people.events.push({ title: "A new talent", text: t, t: state.time });
   // Food in your bag spoils like food in the market.
   for (const g of Object.keys(p.inventory) as GoodId[]) {
     const q = p.inventory[g] ?? 0;

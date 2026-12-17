@@ -1,3 +1,5 @@
+import { count } from "../combat/gear";
+import { talent } from "../growth/talents";
 // Buying and selling (design 08 §1, §3–4): the spread, Haggling, and shops' limited cash.
 import { GOODS, type GoodId } from "../../data/goods";
 import type { LocationId } from "../../data/locations";
@@ -20,7 +22,7 @@ function traitPriceFactor(p: Player): number {
 
 /** What you pay per unit. */
 export function buyPrice(state: GameState, p: Player, g: GoodId): number {
-  return state.village.goods[g].price * (1.25 - 0.22 * hagglePower(p)) * traitPriceFactor(p);
+  return state.village.goods[g].price * (1.25 - 0.22 * hagglePower(p)) * traitPriceFactor(p) * [1, 0.97, 0.95, 0.92][talent(p, "pennyPincher")]!;
 }
 
 /** What a shop pays you per unit (0 if it doesn't buy that good). */
@@ -28,7 +30,7 @@ export function sellPrice(state: GameState, p: Player, g: GoodId, shop: ShopDef)
   const listed = shop.buys === "all" || shop.buys.includes(g);
   if (!listed) return 0;
   const allCut = shop.buys === "all" && !shop.sells.includes(g) ? shop.buyAllFactor ?? 0.85 : 1;
-  return (state.village.goods[g].price * (0.55 + 0.3 * hagglePower(p)) * allCut) / traitPriceFactor(p);
+  return ((state.village.goods[g].price * (0.55 + 0.3 * hagglePower(p)) * allCut) / traitPriceFactor(p)) * (1 + talent(p, "hagglersEye") * 0.04);
 }
 
 export function shopCash(state: GameState, loc: LocationId): number {
@@ -52,7 +54,7 @@ export function carryWeight(p: Player): number {
 }
 
 export function carryCapacity(p: Player): number {
-  return 15 + p.attributes.strength.level * 0.5;
+  return 15 + p.attributes.strength.level * 0.5 + [0, 3, 6, 10][talent(p, "logCarrier")]!;
 }
 
 export interface TradeResult {
@@ -75,6 +77,7 @@ export function buy(state: GameState, p: Player, loc: LocationId, g: GoodId, qty
   state.village.goods[g].stock -= qty;
   p.inventory[g] = (p.inventory[g] ?? 0) + qty;
   trainSkill(p, "haggling", Math.min(3, cost / 40), state.time);
+  count(p, "goodTrades");
   return { ok: true, message: `Bought ${qty} ${GOODS[g].unit}${qty === 1 ? "" : "s"} of ${GOODS[g].name.toLowerCase()} for ${cost} b.` };
 }
 
@@ -95,5 +98,6 @@ export function sell(state: GameState, p: Player, loc: LocationId, g: GoodId, qt
   if (left < 0.001) delete p.inventory[g];
   else p.inventory[g] = left;
   trainSkill(p, "haggling", Math.min(3, value / 40), state.time);
+  count(p, "goodTrades");
   return { ok: true, message: `Sold ${qty} ${GOODS[g].unit}${qty === 1 ? "" : "s"} of ${GOODS[g].name.toLowerCase()} for ${value} b.` };
 }

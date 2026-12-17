@@ -1,3 +1,6 @@
+import { type TalentDef, TALENT_IDS, TALENTS } from "../data/talents";
+import { checkTalents } from "../systems/growth/talents";
+import { talentsSection, wireTalents } from "./growth-ui";
 // Main screen: top bar (date, time, weather, tide), time controls, tabs, debug panel.
 import { validateState } from "../core/state";
 import { formatClock, formatDate, minutesToNextHigh, tideState, toDate } from "../core/time";
@@ -146,6 +149,7 @@ function wireTab(): void {
   const c = maybeById("tab-content");
   if (!s?.player || !c) return;
   wireIsland(c, islandHooks);
+  wireTalents(c, (lines) => { lastMessages = lines; });
   wireBoard(c, () => render());
   onClickAll(c, "[data-act]", (el) => {
     const a = availableActions(s)[Number(el.dataset.act)];
@@ -278,7 +282,7 @@ function tabHtml(): string {
     case "map": return s.player ? mapTab(s) : "";
     case "board": return s.player ? boardTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";
-    case "you": return s.player ? characterTab(s) + fightingSection(s) : "";
+    case "you": return s.player ? characterTab(s) + fightingSection(s) + talentsSection(s) : "";
     case "village": return villageTab(s, !!s.player);
     case "ledger": return ledgerTab(s);
     case "market": return marketTab(s);
@@ -333,6 +337,7 @@ function debugPanel(): string {
       <button id="dbg-xp">+500 style XP each</button>
       <button id="dbg-bow">Hunting bow, 40 arrows, 40 stones</button>
       <button id="dbg-books">Five books, Literacy 40</button>
+      <button id="dbg-talents">Earn every talent (level 1)</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
       <button id="dbg-event">Next story event</button>
@@ -400,6 +405,10 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-talents").onclick = () => app.change(() => {
+      for (const id of TALENT_IDS) p.combat.counters[(TALENTS[id] as TalentDef).counter] = Math.max(p.combat.counters[(TALENTS[id] as TalentDef).counter] ?? 0, (TALENTS[id] as TalentDef).need[0]);
+      lastMessages = checkTalents(s0);
+    });
     byId("dbg-books").onclick = () => app.change(() => {
       for (const b of ["primer", "herbBook", "streetFighter", "footworkBook", "flurryBook"] as const) addGear(p.combat, b, 1);
       p.skills.literacy.level = Math.max(p.skills.literacy.level, 40);

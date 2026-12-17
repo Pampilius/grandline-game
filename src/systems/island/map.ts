@@ -1,3 +1,4 @@
+import { talent } from "../growth/talents";
 // Time on the island (design 11): walking, groups moving, being spotted and spotting,
 // encounters (fight / run / talk / pay / give up), and the things you can do out there.
 import { type CreatureDef, CREATURES } from "../../data/creatures";
@@ -8,7 +9,7 @@ import type { Rng } from "../../core/rng";
 import type { GameState } from "../../core/state";
 import { toDate } from "../../core/time";
 import { addLog } from "../simulation";
-import { hasKit } from "../combat/gear";
+import { count, hasKit } from "../combat/gear";
 import { startFight } from "../combat/fight";
 import { injure, remember } from "../player/health";
 import { trainAttribute, trainSkill } from "../player/progress";
@@ -311,7 +312,7 @@ export function mapActions(state: GameState): MapAction[] {
       add({
         id: "sleep", label: "Sleep at camp", detail: `Until 6:00 (at most 10 hours). Sleep quality ${Math.round(q * 100)}%.`, minutes: Math.max(60, Math.min(600, wake)),
         activity: { kind: "sleep", effort: 0, sleepQuality: q }, blocked: p.needs.energy > 75 && d.hour >= 7 && d.hour < 20 ? "You're not tired enough." : null,
-        run: (s) => { trainSkill(s.player!, "camping", 1.5, s.time, 30); return ["You wake at your camp."]; },
+        run: (s) => { trainSkill(s.player!, "camping", 1.5, s.time, 30); count(s.player!, "wildNights"); return ["You wake at your camp."]; },
       });
       add({ id: "breakCamp", label: "Break camp", detail: "Pack up.", minutes: 10, activity: { kind: "work", effort: 1 }, run: (s) => { s.player!.camp = null; return ["You pack up your camp."]; } });
     }
@@ -342,8 +343,9 @@ function forageRun(state: GameState, rng: Rng, table: [GoodId, number][], season
   const skill = p.skills.foraging.level + p.skills.herbalism.level * 0.5 + p.attributes.perception.level * 0.5;
   const seasonMult = season === "Winter" ? 0.3 : season === "Autumn" ? 1.4 : season === "Spring" ? 0.8 : 1.1;
   const got: string[] = [];
+  const scav = [1, 1.15, 1.3, 1.5][talent(p, "scavenger")]!;
   for (const [good, base] of table) {
-    let q = base * (0.4 + skill / 40) * seasonMult * (rich ? 1.8 : 1) * (0.5 + rng.next());
+    let q = base * (0.4 + skill / 40) * seasonMult * (rich ? 1.8 : 1) * (0.5 + rng.next()) * scav;
     if (good === "firewood" || good === "salt") q = base * (0.6 + rng.next() * 0.6);
     q = Math.round(q * 10) / 10;
     if (q >= 0.1) {
@@ -357,6 +359,7 @@ function forageRun(state: GameState, rng: Rng, table: [GoodId, number][], season
   }
   trainSkill(p, "foraging", 1.5, state.time, 30);
   trainSkill(p, "herbalism", 0.5, state.time, 25);
+  if (got.length) count(p, "finds", got.length);
   return got.length ? [`You gathered ${got.join(", ")}.`] : ["You found nothing worth carrying."];
 }
 
@@ -375,7 +378,7 @@ function huntSearch(state: GameState, rng: Rng): string[] {
     trainSkill(p, "trapping", 1.5, state.time, 30);
   }
   const dusk = toDate(state.time).hour < 9 || toDate(state.time).hour >= 17;
-  const chance = Math.min(0.85, 0.2 + skill / 120 + (dusk ? 0.15 : 0));
+  const chance = Math.min(0.85, 0.2 + skill / 120 + (dusk ? 0.15 : 0) + talent(p, "patientHunter") * 0.05);
   if (!rng.chance(chance)) return [...lines, "You find old tracks, but nothing fresh."];
   const prey = t === "farmland" ? "rabbit" : t === "deep" ? rng.pick(["deer", "deer", "boar", "rabbit"] as const) : rng.pick(["rabbit", "rabbit", "deer"] as const);
   const g = makeGroup(state, rng, prey, { x, y }, { x, y, r: 2.2 });
@@ -412,6 +415,7 @@ function fishRun(state: GameState, rng: Rng): string[] {
   const p = state.player!;
   const q = Math.round(Math.max(0, (0.3 + p.skills.fishing.level / 30) * (0.4 + rng.next()) * state.village.resources.fish) * 10) / 10;
   trainSkill(p, "fishing", 1.5, state.time, 35);
+  count(p, "seaHours", 2);
   if (q < 0.2) return ["Not a single bite."];
   p.inventory.fish = Math.round(((p.inventory.fish ?? 0) + q) * 10) / 10;
   return [`You caught ${q} kg of fish.`];
@@ -425,8 +429,10 @@ function salvageRun(state: GameState, rng: Rng): string[] {
   const table: [GoodId, number][] = [["rope", 1], ["timber", 1], ["iron", 0.5], ["cloth", 0.5], ["tools", 0.4], ["rum", 0.4]];
   for (let i = 0; i < rolls; i++) {
     if (!rng.chance(0.45 + p.attributes.perception.level / 200)) continue;
-    const [good, q] = rng.pick(table);
+    const [good, q0] = rng.pick(table);
+    const q = Math.round(q0 * [1, 1.15, 1.3, 1.5][talent(p, "scavenger")]! * 10) / 10;
     p.inventory[good] = Math.round(((p.inventory[good] ?? 0) + q) * 10) / 10;
+    count(p, "finds");
     lines.push(`${q} ${GOODS[good].name.toLowerCase()}`);
   }
   if (fresh && rng.chance(0.1)) {
@@ -461,6 +467,7 @@ function caveRun(state: GameState, rng: Rng): string[] {
   if (rng.chance(0.2)) { p.inventory.fish = (p.inventory.fish ?? 0) + 1; lines.push("A fish trapped in a pool."); }
   if (rng.chance(0.15) && !shoalsOpen(state)) lines.push(`The water rises fast. You scramble out: ${injure(p, rng, "cut")}.`);
   trainSkill(p, "climbing", 1.2, state.time, 30);
+  if (lines.length) count(p, "finds", lines.length);
   return lines.length ? lines : ["Wet rocks, crabs, nothing else."];
 }
 

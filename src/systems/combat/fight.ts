@@ -13,6 +13,9 @@ import { playerTier } from "../people/talk";
 import { cdef } from "../island/groups";
 import { activeLoadout, ammoInHand, ammoName, armourOf, count, currentStyle, gainProf, gearDef, profInHand, profLevel, styleName, usable, weaponOf } from "./gear";
 import type { FightState, Foe } from "./types";
+import { type TalentDef, type TalentId, TALENTS } from "../../data/talents";
+import { talent } from "../growth/talents";
+import { isNight } from "../island/travel";
 import type { Group } from "../island/types";
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -74,8 +77,9 @@ export function activeFoes(f: FightState): number[] {
 
 // ---------- Your options ----------
 export interface FightOption {
-  kind: "move" | "closer" | "back" | "defend" | "bandage" | "talk" | "flee" | "surrender";
+  kind: "move" | "closer" | "back" | "defend" | "bandage" | "talk" | "flee" | "surrender" | "talent";
   move?: MoveId;
+  talent?: TalentId;
   label: string;
   detail: string;
   blocked: string | null;
@@ -104,6 +108,12 @@ export function fightOptions(state: GameState, f: FightState): FightOption[] {
     else if (def.stance && f.stance === m) blocked = "Already in this stance.";
     else if (f.down) blocked = "You're on the ground. Get up first (Defend).";
     opts.push({ kind: "move", move: m, label: def.name, detail: `${def.description} ${def.stamina} stamina.`, blocked });
+  }
+  for (const t of ["secondWind", "fearless"] as TalentId[]) {
+    const lvl = talent(p, t);
+    if (!lvl) continue;
+    const def = TALENTS[t] as TalentDef;
+    opts.push({ kind: "talent", talent: t, label: `${def.name} (talent)`, detail: def.effect[lvl - 1]!, blocked: f.usedTalents?.includes(t) ? "Used this fight." : null });
   }
   const ri = RANGES.indexOf(f.range);
   opts.push({ kind: "closer", label: "Close in", detail: "Move one range band closer.", blocked: ri === 0 ? "You're as close as it gets." : f.down ? "You're on the ground." : null });
@@ -163,11 +173,12 @@ export function act(state: GameState, rng: Rng, f: FightState, choice: FightOpti
       p.inventory.bandages = (p.inventory.bandages ?? 0) - 1;
       if ((p.inventory.bandages ?? 0) < 0.01) delete p.inventory.bandages;
       const worst = [...p.health.injuries].sort((a, b) => b.bleeding - a.bleeding)[0];
-      if (worst && rng.chance(0.4 + p.skills.firstAid.level / 100)) { worst.bleeding = 0; worst.treated = true; f.log.push("You tie off the worst wound."); }
+      if (worst && rng.chance(0.4 + p.skills.firstAid.level / 100 + talent(p, "steadyHands") * 0.1)) { worst.bleeding = 0; worst.treated = true; count(p, "bandages"); f.log.push("You tie off the worst wound."); }
       else f.log.push("You fumble with the bandage. It barely helps.");
       break;
     }
     case "talk": talk(state, rng, f); break;
+    case "talent": useTalent(state, f, choice.talent!); break;
     case "flee": flee(state, rng, f); break;
     case "surrender":
       f.result = "surrendered";
@@ -230,6 +241,11 @@ function useMove(state: GameState, rng: Rng, f: FightState, m: MoveId, ti: numbe
   if (def.effects?.counter && wasDefended) att += 15;
   const stance = f.stance ? (MOVES[f.stance] as MoveDef) : null;
   if (stance?.effects?.accuracy) att += stance.effects.accuracy;
+  // Talents.
+  if (f.fearless) att += f.fearless.bonus;
+  if (ranged) att += talent(p, "deadEye") * 5;
+  if (f.hunt && f.turn === 1) att += [0, 15, 25, 35][talent(p, "patientHunter")]!;
+  if (p.map && isNight(state)) att += [0, 0, 5, 10][talent(p, "nightOwl")]!;
   // Bows and slings are clumsy up close; at far range everything is harder to hit.
   if (ranged && (f.range === "close" || f.range === "grapple") && m !== "pointBlank" && m !== "snapShot" && m !== "retreatingShot") att -= 15;
   if (ranged && f.range === "far" && m !== "aimedShot") att -= 5;
@@ -253,17 +269,19 @@ function useMove(state: GameState, rng: Rng, f: FightState, m: MoveId, ti: numbe
       : def.dmg === "blunt" || !w.cutting ? 0.55 + p.attributes.strength.level / 40 : 0.4 + (p.attributes.strength.level + p.attributes.agility.level) / 80;
     const spent = def.momentum < 0 ? -def.momentum : 0;
     let dmg = def.power * w.mult * strF * (1 + spent * 0.25) * (1 + rec.mastery / 200) * (1 + pl / 200) * (0.8 + rng.next() * 0.4) * loc.mult;
-    const crit = rng.chance(0.07 + (ranged && loc.part === "head" ? 0.05 : 0));
+    if (def.style === "brawler" && def.dmg === "blunt") dmg *= 1 + talent(p, "ironFists") * 0.1;
+    const crit = rng.chance(0.07 + (ranged && loc.part === "head" ? 0.05 + (talent(p, "deadEye") >= 3 ? 0.05 : 0) : 0));
     if (crit) dmg *= 1.6;
     dmg = Math.max(0.5, dmg - fdef.armour * (def.dmg === "cut" && w.cutting ? 0.7 : 1));
     t.hp -= dmg;
     const bits: string[] = [`${dmg.toFixed(0)} damage`];
     if (w.cutting && def.dmg === "cut") {
-      t.bleed += (def.effects?.bleed ?? 0) + dmg * 0.06;
+      const keen = talent(p, "keenEdge");
+      t.bleed += ((def.effects?.bleed ?? 0) + dmg * 0.06) * (1 + keen * 0.25);
       if (w.style === "swordsman") {
         count(p, "cuts");
         const wi = weaponOf(p);
-        if (wi) wi.edge = Math.max(0, wi.edge - 0.4);
+        if (wi) wi.edge = Math.max(0, wi.edge - 0.4 * [1, 0.7, 0.5, 0.3][keen]!);
       }
     } else if (!ranged) count(p, f.grappling !== null ? "grappleHits" : "punches");
     if (ranged) {
@@ -308,6 +326,22 @@ export function recoverAmmo(p: Player, f: FightState, rng: Rng): string | null {
     if (back) { p.combat.ammo[a] = (p.combat.ammo[a] ?? 0) + back; got.push(`${back} ${ammoName(a)}`); }
   }
   return got.length ? `You gather up ${got.join(" and ")}.` : null;
+}
+
+function useTalent(state: GameState, f: FightState, t: TalentId): void {
+  const p = state.player!;
+  const lvl = talent(p, t);
+  if (!lvl || f.usedTalents?.includes(t)) return;
+  (f.usedTalents ??= []).push(t);
+  if (t === "secondWind") {
+    f.stamina = Math.min(f.maxStamina, f.stamina + [0, 25, 40, 50][lvl]!);
+    f.momentum = Math.min(5, f.momentum + [0, 0, 1, 2][lvl]!);
+    if (lvl >= 3) { const worst = [...p.health.injuries].sort((a, b) => b.bleeding - a.bleeding)[0]; if (worst) worst.bleeding = 0; }
+    f.log.push("You find a second wind. Your breath comes back, and your legs with it.");
+  } else if (t === "fearless") {
+    f.fearless = { turns: [0, 3, 4, 5][lvl]!, bonus: [0, 10, 15, 20][lvl]! };
+    f.log.push("Something in you goes still and cold. You're not afraid of them.");
+  }
 }
 
 function foeAttack(def: CreatureDef, foe: Foe, range: Range, rng: Rng): Attack | null {
@@ -377,6 +411,8 @@ function foeTurn(state: GameState, rng: Rng, f: FightState, i: number): void {
   const arm = armourOf(p);
   if (arm) dfn -= (gearDef(arm).agiPenalty ?? 0) * 2;
   if (f.defending) dfn += 15;
+  if (f.fearless) dfn += f.fearless.bonus;
+  if (p.map && isNight(state)) dfn += [0, 0, 5, 10][talent(p, "nightOwl")]!;
   if (f.down) dfn -= 15;
   // Outnumbered: you can't watch everyone at once.
   dfn -= Math.max(0, activeFoes(f).length - 1) * 5;
@@ -455,7 +491,9 @@ function endOfTurn(state: GameState, f: FightState): void {
   }
   // Your stamina recovers a little each turn; bleeding drains your blood.
   f.stamina = Math.min(f.maxStamina, Math.max(0, f.stamina) + 2);
-  for (const i of p.health.injuries) if (i.bleeding > 0) p.health.blood = Math.max(0, p.health.blood - i.bleeding * 0.02);
+  const tough = talent(p, "hardToKill");
+  for (const i of p.health.injuries) if (i.bleeding > 0) p.health.blood = Math.max(0, p.health.blood - i.bleeding * 0.02 * [1, 1, 0.85, 0.7][tough]!);
+  if (f.fearless && --f.fearless.turns <= 0) { delete f.fearless; f.log.push("The fire goes out of you. You're just yourself again."); }
   if (f.spar) {
     for (const x of f.foes) if (!x.out && x.hp < x.maxHp * 0.35) { x.out = "surrendered"; f.log.push(`The ${x.name.toLowerCase()} stumbles back and raises a hand: they yield.`); }
     if (healthFraction(p, state.time) < 0.6 && !f.result && activeFoes(f).length) { f.result = "lost"; f.log.push("You can't keep going. You yield."); return; }
@@ -470,7 +508,7 @@ function endOfTurn(state: GameState, f: FightState): void {
   if (crisis) {
     f.result = "lost";
     f.log.push(crisis.kind === "dead" ? crisis.cause : "Everything goes black.");
-  } else if (healthFraction(p, state.time) < 0.35) {
+  } else if (healthFraction(p, state.time) < [0.35, 0.3, 0.25, 0.2][tough]!) {
     f.result = "lost";
     f.log.push("The pain is too much. Your legs give out and everything goes black.");
   }

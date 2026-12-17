@@ -1,3 +1,4 @@
+import { MAX_TALENT_SLOTS, TALENTS } from "../data/talents";
 import { loadoutSlots, type MoveDef, MOVES } from "../data/moves";
 // The entire game state lives in ONE plain JSON-serializable object.
 // Bump SAVE_VERSION and add a migration in save.ts whenever its shape changes.
@@ -14,7 +15,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -209,6 +210,12 @@ export function validateState(state: GameState): string[] {
     for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
     for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
     if (!pl.combat.styles.sniper) p.push("no sniper style");
+    if (!pl.talents) p.push("no talents");
+    else {
+      if (pl.talents.equipped.length > MAX_TALENT_SLOTS) p.push("too many talents equipped");
+      for (const t of pl.talents.equipped) if (!pl.talents.levels[t]) p.push(`talent ${t} equipped but not earned`);
+      for (const [t, l] of Object.entries(pl.talents.levels)) if (!(t in TALENTS) || !l || l < 1 || l > 3) p.push(`talent ${t} level invalid`);
+    }
     for (const g of pl.combat.gear) if (g.read !== undefined && (bad(g.read) || g.read < 0)) p.push(`book ${g.id} read invalid`);
     for (const st of Object.values(pl.combat.styles)) if (st.bonusCap !== undefined && (st.bonusCap < 0 || st.bonusCap > 20)) p.push("style bonus cap invalid");
     for (const [k, v] of Object.entries(pl.combat.prof)) if (bad(v) || v < 0 || v > 100) p.push(`proficiency ${k} invalid`);

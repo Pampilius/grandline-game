@@ -1,3 +1,4 @@
+import type { TalentId } from "../../data/talents";
 // Fight, encounter and capture state (design 05 §4, 11 §4, 14 §1–2). JSON-serializable.
 import type { CreatureId } from "../../data/creatures";
 import type { AmmoId, GearId, Proficiency } from "../../data/gear";
@@ -82,6 +83,9 @@ export interface FightState {
   village?: "guard" | "raid";
   /** Arrows, stones, knives and shot used (some can be picked up afterwards). */
   ammoUsed?: Partial<Record<AmmoId, number>>;
+  /** Active talents already used this fight; Fearless turns left. */
+  usedTalents?: TalentId[];
+  fearless?: { turns: number; bonus: number };
   /** Moves you saw them use (insight checks afterwards). */
   seen?: MoveId[];
 }

@@ -1,3 +1,5 @@
+import { talent } from "../growth/talents";
+import { count } from "../combat/gear";
 // Everything the player can do, by location and time. Actions take realistic time:
 // talking or buying takes minutes, a shift takes hours (design 11 §5).
 import { GOODS, type GoodId } from "../../data/goods";
@@ -355,7 +357,7 @@ export function availableActions(state: GameState): Action[] {
       const rank = jobRank(p, id);
       const now = d.hour * 60 + d.minute;
       add({ id: `work-${id}`, label: `Work a shift: ${j.name.toLowerCase()}`, detail: `${rankName(rank)}. ${j.shiftHours} hours, about ${j.pay[rank]} b.`,
-        minutes: j.shiftHours * 60, activity: { kind: "work", effort: j.effort }, blocked: shiftBlocker(state, p, id),
+        minutes: j.shiftHours * 60, activity: { kind: "work", effort: j.effort * (1 - talent(p, "tireless") * 0.1) }, blocked: shiftBlocker(state, p, id),
         run: (s, r, pl) => finishShift(s, r, pl, id, Math.max(0, now - j.shiftStart * 60)).messages });
       add({ id: `quit-${id}`, label: `Quit: ${j.name.toLowerCase()}`, detail: "Leave this job.", minutes: 5, activity: IDLE, run: (_s, _r, pl) => [quit(pl, id)] });
     }
@@ -390,7 +392,11 @@ function trainingAction(
   return {
     id, label, detail: `${detail} Stops helping past about ${ceiling}.`, minutes, activity: { kind: "train", effort: 1.8 }, blocked: null,
     run: (s, r, pl) => {
-      for (const [a, base] of Object.entries(attrs) as [AttributeId, number][]) trainAttribute(pl, a, base, s.time, ceiling);
+      const logs = id.startsWith("log-");
+      if (logs) count(pl, "logHours", minutes / 60);
+      if (id === "swim") count(pl, "seaHours", minutes / 60);
+      const carrier = logs ? [1, 1, 1.15, 1.3][talent(pl, "logCarrier")]! : 1;
+      for (const [a, base] of Object.entries(attrs) as [AttributeId, number][]) trainAttribute(pl, a, base * (a === "strength" ? carrier : 1), s.time, ceiling);
       for (const [sk, base] of Object.entries(skills) as [SkillId, number][]) trainSkill(pl, sk, base, s.time, ceiling);
       const per = pl.hidden.personality;
       if (per === "lazy") pl.needs.stress = Math.min(100, pl.needs.stress + 3);
@@ -425,9 +431,11 @@ export function eatFromBag(p: Player): string {
 export function bandage(state: GameState, rng: Rng, p: Player): string {
   p.inventory.bandages = (p.inventory.bandages ?? 0) - 1;
   if ((p.inventory.bandages ?? 0) < 0.01) delete p.inventory.bandages;
-  const chance = 0.55 + p.skills.firstAid.level / 100;
-  trainSkill(p, "firstAid", 2, state.time, 20);
+  const steady = talent(p, "steadyHands");
+  const chance = 0.55 + p.skills.firstAid.level / 100 + steady * 0.1;
+  trainSkill(p, "firstAid", steady >= 3 ? 3 : 2, state.time, 20);
   if (rng.chance(chance)) {
+    count(p, "bandages");
     for (const i of p.health.injuries) if (i.kind !== "infection") { i.bleeding = 0; i.treated = true; }
     return "You clean and bandage your wounds. Neatly, too.";
   }

@@ -1,3 +1,4 @@
+import { talent } from "../growth/talents";
 // Talking to people (design 07 §4, §7): closeness with tier gaps, dialogue lines from pools,
 // asking about people, rumours, gifts, help, personal quest hooks. No DOM.
 import { ABOUT_OTHER, type Cond, LINES, type Topic } from "../../data/dialogue";
@@ -21,6 +22,11 @@ import { curfewNow, isFestival } from "./leaders";
 import { peopleAt, routineText, whereIs } from "./schedule";
 import { powerRating, tierGapFactor, tierOf } from "./tier";
 import type { Fact, Npc, QuestState, TieKind } from "./types";
+
+/** Village Darling talent: people warm to you faster. */
+function darling(p: Player): number {
+  return [1, 1.15, 1.3, 1.5][talent(p, "villageDarling")]!;
+}
 
 // ---------- Closeness levels ----------
 export const LEVELS = [
@@ -233,7 +239,7 @@ export function chat(state: GameState, rng: Rng, n: Npc): TalkResult {
   const warmth = (WARMTH[n.personality] ?? 1) * (n.mood < 35 ? 0.6 : 1) * (w?.doing === "working" ? 0.6 : 1);
   const skill = 1 + p.attributes.charisma.level / 100 + p.skills.persuasion.level / 200;
   const mine = p.hidden.personality === "gregarious" ? 1.3 : p.hidden.personality === "loner" ? 0.8 : 1;
-  const gain = 1.6 * diminish * warmth * skill * mine * gap;
+  const gain = 1.6 * diminish * warmth * skill * mine * gap * darling(p);
   const got = changeCloseness(n, gain);
   if (gain > 0 && got <= 0.01 && n.player.closeness >= closenessCap(n) - 0.01) {
     say(r, "note", `You and ${n.first} won't get any closer just by talking. ${n.player.quest ? "Their personal favour" : "Something real"} would change that.`);
@@ -363,7 +369,7 @@ export function giveGift(state: GameState, rng: Rng, n: Npc, good: GoodId | "coi
     change = 2.5 * Math.min(1.6, 0.5 + GOODS[good].base / 30);
   }
   if (change > 0) change *= gap * generous * repeat;
-  changeCloseness(n, change);
+  changeCloseness(n, change > 0 ? change * darling(state.player!) : change);
   if (change > 0) {
     deed(state, "generous", 0.6, witnesses(state, n));
     remember(n, `gave me ${good === "coin" ? "some coin" : GOODS[good].name.toLowerCase()}`);

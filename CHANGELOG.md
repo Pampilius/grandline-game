@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.5.3 — 2026-12-17 — Milestone 6, part 3: Talents
+- **17 talents**, each with 3 levels earned by doing hard things: Hard to Kill, Second Wind,
+  Fearless, Iron Fists, Keen Edge, Dead Eye, Patient Hunter, Night Owl, Log Carrier, Quick Study,
+  Haggler's Eye, Penny Pincher, Village Darling, Steady Hands, Scavenger, Born on the Sea, Tireless.
+- **Slots:** 3 to start; one more at 16, at Power tier 3, and once you've earned six talent levels
+  (6 at most). Only talents in your slots work. Swap them on the Character tab.
+- **Active talents** (Second Wind, Fearless) appear as buttons in fights, once per fight.
+- New talents and levels pop up when you earn them (checked daily and after every fight).
+- Debug: earn every talent at level 1. Saves load with no talents yet.
+
 ## v0.5.2 — 2026-12-17 — Milestone 6, part 2: Books, mentors, insight, school
 - **Books:** 19 books. Skill books (a primer, an almanac, herbs, knots and stars, ledgers, surgery,
   tales of the Grand Line…) teach up to their level; two rare ones teach past your natural limit.

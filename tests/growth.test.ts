@@ -203,3 +203,54 @@ describe("mentors, spars and insight", () => {
     expect(validateState(s)).toEqual([]);
   });
 });
+
+import { checkTalents, equipTalent, talent, talentSlots } from "../src/systems/growth/talents";
+import { buyPrice, carryCapacity } from "../src/systems/player/shop";
+
+describe("talents", () => {
+  it("are earned by achievements, level up, and fill slots up to the limit", () => {
+    const { s } = game(11);
+    const p = s.player!;
+    expect(checkTalents(s)).toEqual([]);
+    p.combat.counters.punches = 300;
+    expect(checkTalents(s)[0]).toMatch(/Iron Fists/);
+    expect(talent(p, "ironFists")).toBe(1);
+    p.combat.counters.punches = 1000;
+    expect(checkTalents(s)[0]).toMatch(/level 2/);
+    p.combat.counters.cuts = 150; p.combat.counters.rangedHits = 100; p.combat.counters.logHours = 40;
+    checkTalents(s);
+    expect(p.talents.equipped.length).toBe(talentSlots(s));
+    expect(equipTalent(s, "logCarrier", true)).toMatch(/full/);
+    equipTalent(s, "ironFists", false);
+    const cap = carryCapacity(p);
+    expect(equipTalent(s, "logCarrier", true)).toMatch(/in use/);
+    expect(carryCapacity(p)).toBe(cap + 3);
+    expect(validateState(s)).toEqual([]);
+  });
+  it("Second Wind works once a fight; Penny Pincher lowers prices", () => {
+    const { s, rng } = game(12);
+    const p = s.player!;
+    p.combat.counters.hurtWins = 5;
+    p.combat.counters.peakMoney = 300;
+    const price = buyPrice(s, p, "bread");
+    checkTalents(s);
+    expect(buyPrice(s, p, "bread")).toBeLessThan(price);
+    const g = makeGroup(s, rng, "wildDog", { x: 0, y: 0 }, { x: s.island.vx, y: s.island.vy, r: 40 })!;
+    const f = startFight(p, g, null);
+    f.stamina = 5;
+    const sw = fightOptions(s, f).find((o) => o.talent === "secondWind")!;
+    expect(sw.blocked).toBeNull();
+    act(s, rng, f, sw, 0);
+    expect(f.stamina).toBeGreaterThan(20);
+    expect(fightOptions(s, f).find((o) => o.talent === "secondWind")!.blocked).toMatch(/Used/);
+  });
+  it("migrates a v8 save (no talents)", () => {
+    const { s } = game(13);
+    const raw = JSON.parse(serialize(s));
+    raw.saveVersion = 8;
+    delete raw.player.talents;
+    const loaded = deserialize(JSON.stringify(raw));
+    expect(loaded.player!.talents.equipped).toEqual([]);
+    expect(validateState(loaded)).toEqual([]);
+  });
+});

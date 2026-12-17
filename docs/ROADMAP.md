@@ -52,7 +52,7 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 ## Milestone 6 — Growth
 - [x] Sniper style; Swordsman and Sniper proficiencies; move tiers and loadouts
 - [x] Books, mentors, insight, self-discovery; school
-- [ ] Talents (3 levels, slots)
+- [x] Talents (3 levels, slots)
 - [ ] Training methods with ceilings; boosters
 - [ ] Mountain Highland and Desert Steppe area types
 

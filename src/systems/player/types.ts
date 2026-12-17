@@ -1,3 +1,4 @@
+import type { TalentState } from "../growth/talents";
 // Player state types (design 03). JSON-serializable.
 import type { BackgroundId, TraitId } from "../../data/backgrounds";
 import type { GoodId } from "../../data/goods";
@@ -92,6 +93,8 @@ export interface Player {
   encounter: EncounterState | null;
   captive: CaptiveState | null;
   camp: { x: number; y: number; fire: boolean } | null;
+  /** Talents (Milestone 6). */
+  talents: TalentState;
 }
 
 export type ActivityKind = "idle" | "sleep" | "work" | "train" | "travel" | "social" | "study" | "rest";

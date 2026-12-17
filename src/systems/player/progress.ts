@@ -1,3 +1,4 @@
+import { talent } from "../growth/talents";
 // Growth by use (design 04 §3): XP, difficulty, aptitude ceilings, age caps, conditions.
 import { TRAITS } from "../../data/backgrounds";
 import { APTITUDE_INFO, ATTRIBUTE_IDS, type AttributeId, type SkillId, SKILLS } from "../../data/skills";
@@ -62,6 +63,7 @@ export function trainSkill(p: Player, skill: SkillId, base: number, time: number
   if (def.category === "Knowledge" || def.category === "Crafting" || def.category === "Sea")
     mult *= 0.8 + p.attributes.intelligence.level / 100;
   // Past your natural ceiling, learning slows to a crawl (masters and rare books can break it).
+  if ((skill === "swimming" || skill === "fishing") && p.talents) mult *= 1 + talent(p, "bornOnTheSea") * 0.2;
   if (s.level >= apt.ceiling && !(breakCeiling !== undefined && s.level < breakCeiling)) mult *= 0.1;
   const gained = addXp(s, base * mult, 100);
   // The governing attribute grows a little too.

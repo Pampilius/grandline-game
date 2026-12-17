@@ -1,3 +1,4 @@
+import { newTalents } from "../systems/growth/talents";
 import { GOODS } from "../data/goods";
 import { type GameState, SAVE_VERSION, validateState } from "./state";
 import { addRetiredLegend, generatePeople } from "../systems/people/generate";
@@ -108,6 +109,12 @@ function migrate(raw: { saveVersion: number }): GameState {
     const s = raw as unknown as GameState;
     if (s.village.features.retiredLegend && !s.people.npcs.some((n) => n.legend)) addRetiredLegend(s, s.people);
     raw.saveVersion = 8;
+  }
+  if (raw.saveVersion === 8) {
+    // v0.5.2: talents.
+    const s = raw as unknown as GameState;
+    if (s.player) s.player.talents = newTalents();
+    raw.saveVersion = 9;
   }
   return raw as GameState;
 }

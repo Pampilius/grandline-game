@@ -1,3 +1,4 @@
+import { talent } from "../growth/talents";
 // Creatures and bandit groups on the island (design 11 §4, 13 §1): spawning within caps,
 // moving by behaviour and time of day, noticing you and being noticed.
 import { type CreatureDef, type CreatureId, CREATURE_IDS, CREATURES } from "../../data/creatures";
@@ -127,6 +128,7 @@ export function moveGroups(state: GameState, rng: Rng, minutes: number, youMovin
     // Do they notice you?
     let gs = def.sight * (night ? (def.active === "night" ? 1.2 : 0.6) : 1) * stealthy;
     if (fire && night && def.human) gs *= 2.2;
+    if (night) gs *= 1 - talent(p, "nightOwl") * 0.15;
     if (!g.aware && d <= gs && (active || d < 1.5)) {
       g.aware = true;
       g.state = reaction(g, def, d, myTier, active, fire && night);

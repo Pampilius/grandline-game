@@ -232,6 +232,21 @@ with sync_playwright() as p:
             page.click("#auction-hammer")
     dismiss_events(page)
 
+    # Growth: books on the Here tab, talents on the Character tab.
+    page.click("#debug")
+    page.click("#dbg-books")
+    page.click("#dbg-talents")
+    page.click("#debug")
+    dismiss_events(page)
+    page.click('[data-tab="here"]')
+    check(page.locator(".action:has-text('Read:')").count() >= 3, "no reading actions")
+    page.click('[data-tab="you"]')
+    check("talents" in page.inner_text("#tab-content").lower(), "no talents section")
+    if page.locator("[data-talent-off]").count():
+        page.locator("[data-talent-off]").first.click()
+        check(page.locator("[data-talent-on]").count() > 0, "can't swap talents")
+    page.screenshot(path=str(shots / "7d-talents.png"), full_page=True)
+
     # The island: map tab, head out, do something, then a fight with bandits.
     dismiss_events(page)
     page.click("#debug")

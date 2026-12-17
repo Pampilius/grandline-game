@@ -1,3 +1,6 @@
+import { checkTalents } from "../growth/talents";
+import { healthFraction } from "../player/health";
+import { playerTier } from "../people/talk";
 // After a fight (design 05 §4.7, 14 §1–2): loot, Style XP, discoveries, and what happens
 // when you lose: robbed, rescued, mauled to death, dumped in the sea, or captured.
 import { type CreatureDef, CREATURES } from "../../data/creatures";
@@ -78,6 +81,9 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
     if (def.tier >= 2) addKill(state, -1, Math.max(1, down.length));
     if (def.tier >= 2 && !f.village) addDeed(state, { who: p.name, whoId: -1, what: `beat ${f.foes.length > 1 ? `${f.foes.length} ${def.plural}` : `a ${def.name.toLowerCase()}`}`, tier: def.tier + (f.foes.length >= 3 ? 1 : 0), where: where(state), kind: "battle" }, rng.int(1, 2));
     count(p, "wins");
+    if (f.hunt) count(p, "huntKills");
+    if (healthFraction(p, state.time) < 0.6) count(p, "hurtWins");
+    if (!f.spar && def.tier + (f.foes.length >= 3 ? 1 : f.foes.length === 2 ? 0.5 : 0) >= playerTier(p) + 2) count(p, "upsetWins");
     if (!weaponOf(p)) count(p, "unarmedWins");
     if (def.human && f.foes.some((x) => x.weapon)) count(p, "armedWins");
     if (f.foes.length >= 2) count(p, "groupWins");
@@ -130,6 +136,8 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
   if (f.village === "raid") lines.push(...raidResult(state, f.result === "won"));
   if (f.village === "guard" && !p.dead) lines.push(...guardNightDone(state, f.result === "won" || f.result === "escaped"));
   if (!p.dead && f.seen?.length) lines.push(...insightChecks(p, f, rng));
+  if (!p.dead && !f.spar && f.turn > 1 && healthFraction(p, state.time) < 0.4) count(p, "nearDeath");
+  if (!p.dead) lines.push(...checkTalents(state));
   const found = checkDiscoveries(p);
   for (const m of found) lines.push(`You've worked out a new move through practice: ${m}!`);
   if (!p.dead && !p.captive && f.result !== "lost") advancePlayer(state, rng, minutes, { kind: "train", effort: 2 });

@@ -1,3 +1,4 @@
+import { talent } from "../growth/talents";
 // Jobs and work shifts (design: Village Jobs). Your work adds to the village's production,
 // and your wages come out of the village's coin.
 import { JOB_IDS, JOBS, type JobDef, type JobId, RANKS } from "../../data/jobs";
@@ -99,7 +100,7 @@ export function finishShift(state: GameState, rng: Rng, p: Player, id: JobId, la
   const msgs: string[] = [];
 
   // Pay comes out of the village's coin.
-  let pay = j.pay[rank]! * incomeMultiplier(state.village) * (0.85 + 0.3 * Math.min(1, skillFactor(skill)) * perf) * payFactor(state, j.profession);
+  let pay = j.pay[rank]! * incomeMultiplier(state.village) * (0.85 + 0.3 * Math.min(1, skillFactor(skill)) * perf) * payFactor(state, j.profession) * (talent(p, "tireless") >= 3 ? 1.05 : 1);
   if (lateMinutes > 20) {
     pay *= 0.8;
     msgs.push("You were late, and it came out of your pay.");
