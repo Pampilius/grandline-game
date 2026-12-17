@@ -3,7 +3,10 @@ import { type GameState, SAVE_VERSION, validateState } from "./state";
 import { generatePeople } from "../systems/people/generate";
 import { addPlayerFamily } from "../systems/people/family";
 import { generateIsland } from "../systems/island/generate";
-import { newCombatState } from "../systems/combat/gear";
+import { newCombatState, START_LOADOUTS } from "../systems/combat/gear";
+import { GEAR, type GearDef, PROFICIENCIES } from "../data/gear";
+import { type MoveDef, type MoveId, MOVES, START_MOVES } from "../data/moves";
+import type { CombatPlayerState } from "../systems/combat/types";
 import { initBoard } from "../systems/board/setup";
 
 const STORAGE_KEY = "grandline.save";
@@ -79,6 +82,26 @@ function migrate(raw: { saveVersion: number }): GameState {
     // Opening hooks are for new lives only.
     if (s.player) s.board.done.push("opening");
     raw.saveVersion = 6;
+  }
+  if (raw.saveVersion === 6) {
+    // v0.5.0 (Milestone 5): no Sniper, per-style loadouts, weapon proficiency or ammo yet.
+    const s = raw as unknown as GameState;
+    const p = s.player;
+    if (p) {
+      const c = p.combat as CombatPlayerState;
+      const old = (c as unknown as { loadout?: MoveId[] }).loadout ?? [];
+      delete (c as unknown as { loadout?: MoveId[] }).loadout;
+      c.styles.sniper = { level: 1, xp: 0, aptitude: "fair" };
+      c.loadouts = { ...START_LOADOUTS };
+      const style = old[0] ? (MOVES[old[0]] as MoveDef).style : "brawler";
+      if (old.length) c.loadouts[style] = old;
+      c.prof = {};
+      c.ammo = {};
+      for (const m of START_MOVES) c.moves[m] ??= { mastery: 0, uses: 0 };
+      // Weapons you already carry: a little familiarity.
+      for (const g of c.gear) { const prof = (GEAR[g.id] as GearDef).prof; if (prof && PROFICIENCIES[prof]) c.prof[prof] = Math.max(c.prof[prof] ?? 0, 10); }
+    }
+    raw.saveVersion = 7;
   }
   return raw as GameState;
 }

@@ -6,7 +6,7 @@ import { toDate } from "../src/core/time";
 import { MOVES, type MoveDef } from "../src/data/moves";
 import { defaultOptions, generateGame } from "../src/systems/generator";
 import { act, fightOptions, startFight } from "../src/systems/combat/fight";
-import { addGear, checkDiscoveries, count, equip, raiseStyle } from "../src/systems/combat/gear";
+import { activeLoadout, addGear, checkDiscoveries, count, equip, raiseStyle } from "../src/systems/combat/gear";
 import { captiveDay, finishFight } from "../src/systems/combat/outcomes";
 import { isKnown, terrainAt } from "../src/systems/island/generate";
 import { makeGroup } from "../src/systems/island/groups";
@@ -133,7 +133,7 @@ describe("fights", () => {
     expect(checkDiscoveries(p)).toContain("Hip Throw");
     const c = addGear(p.combat, "cutlass");
     equip(p, c.uid, "weapon");
-    expect(p.combat.loadout).toContain("quickCut");
+    expect(activeLoadout(p)).toContain("quickCut");
   });
 });
 

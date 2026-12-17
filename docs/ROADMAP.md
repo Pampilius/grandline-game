@@ -50,7 +50,7 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Weekly auction, listing board, buy orders
 
 ## Milestone 6 — Growth
-- [ ] Sniper style; Swordsman and Sniper proficiencies; move tiers and loadouts
+- [x] Sniper style; Swordsman and Sniper proficiencies; move tiers and loadouts
 - [ ] Books, mentors, insight, self-discovery; school
 - [ ] Talents (3 levels, slots)
 - [ ] Training methods with ceilings; boosters

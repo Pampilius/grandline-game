@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-17 (v0.5.0, Milestone 5 done)_
+_Last updated: 2026-12-17 (v0.5.1, Milestone 6 in progress: part 1 of 5 done)_
 
 ## Where things stand
 - **Milestones 1–5 are done:** a living village; you; people; the island map with creatures,
@@ -16,7 +16,11 @@ _Last updated: 2026-12-17 (v0.5.0, Milestone 5 done)_
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Milestone 6 — Growth** (`docs/ROADMAP.md`): Sniper, proficiencies, move tiers and loadouts;
+**Milestone 6 — Growth, in progress.** Done: Sniper, proficiencies, per-style loadouts (v0.5.1).
+Next: books, mentors, insight, school; then talents; training methods and boosters; then the two
+new area types.
+
+Milestone 6 scope: (`docs/ROADMAP.md`): Sniper, proficiencies, move tiers and loadouts;
 books, mentors, insight, school; talents; training methods with ceilings; the two new area types.
 Read the design files on skills/attributes and fighting styles first. Hooks from M5: the mentor
 event and the wandering smith/bounty hunter visitors are natural places for mentors and books.

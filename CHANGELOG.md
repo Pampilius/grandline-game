@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.5.1 — 2026-12-17 — Milestone 6, part 1: Sniper, weapon skill, loadouts
+- **Sniper style:** slingshots, slings, short and hunting bows, throwing knives and (on the black
+  market) a flintlock pistol. Aimed Shot, Snap Shot, Leg Shot, Steady Breath to start; Stun Stone,
+  Retreating Shot and Pinning Arrow to work out; Point-Blank Shot, Double Nock and Fan of Knives
+  from books and teachers. With a ranged weapon in hand you start fights far away if you saw them
+  first; up close you're clumsy.
+- **Ammunition:** stones (free on any beach, or cheap at the store), arrows, throwing knives,
+  powder and shot. Some arrows and most knives can be picked up after a fight.
+- **Weapon skill (proficiency):** knife, axe, sabre, katana, longsword, greatsword; slingshot and
+  sling, bow, throwing, firearms. Grows as you use that kind of weapon and makes you hit more
+  often and harder. New blades: longsword (smithy), katana and greatsword (rare).
+- **Loadouts per style:** each style keeps its own moves; 4 move slots + 1 stance, one more slot at
+  style levels 10, 20 and 35. Newly learned moves go in if there's room.
+- **New moves to learn later:** Body Blow, Suplex, Low Sweep, Flurry Cut, Crescent Cut.
+- Farmers' and orphans' kids start with a slingshot; hunters' kids with a short bow.
+- Debug: hunting bow with arrows and stones. Milestone 5 saves load (Sniper added at level 1).
+
 ## v0.5.0 — 2026-12-17 — Milestone 5: The board and deeds
 - **The notice board (Board tab):** hunts, culls, clearing the bandit camp, watching the smuggler
   cove, guarding warehouses and farms at night, gathering, deliveries, retrieving stolen things,

@@ -268,6 +268,11 @@ export function mapActions(state: GameState): MapAction[] {
   if (t === "edge" || t === "deep" || t === "farmland") {
     add({ id: "hunt", label: "Look for game", detail: "Search for tracks. Snares help with small game.", minutes: 90, activity: { kind: "work", effort: 1.2 }, run: (s, r) => huntSearch(s, r) });
   }
+  if (t === "beach") {
+    add({ id: "stones", label: "Pick up sling stones", detail: `Smooth, round ones. You have ${p.combat.ammo.stones ?? 0}.`, minutes: 30, activity: { kind: "work", effort: 0.7 },
+      blocked: (p.combat.ammo.stones ?? 0) >= 60 ? "Your pockets are full of stones." : null,
+      run: (s, r) => { const n = r.int(8, 15); s.player!.combat.ammo.stones = (s.player!.combat.ammo.stones ?? 0) + n; return [`You pick out ${n} good stones.`]; } });
+  }
   if (t === "beach" || t === "cliffs") {
     add({ id: "fish", label: "Fish from the rocks", detail: "A line and some patience.", minutes: 120, activity: { kind: "work", effort: 0.8 }, blocked: state.weather.kind === "Storm" ? "Not in a storm." : null, run: (s, r) => fishRun(s, r) });
   }

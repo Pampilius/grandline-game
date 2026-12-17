@@ -1,0 +1,95 @@
+// Milestone 6 — Growth: Sniper and proficiencies, loadouts, books, mentors, insight, talents,
+// training and boosters, new area types.
+import { describe, expect, it } from "vitest";
+import { createRng, type Rng } from "../src/core/rng";
+import { deserialize, serialize } from "../src/core/save";
+import { type GameState, validateState } from "../src/core/state";
+import { defaultOptions, generateGame } from "../src/systems/generator";
+import { act, fightOptions, startFight } from "../src/systems/combat/fight";
+import { activeLoadout, addGear, equip, learnMove, raiseStyle, setLoadout } from "../src/systems/combat/gear";
+import { finishFight } from "../src/systems/combat/outcomes";
+import { makeGroup } from "../src/systems/island/groups";
+import { createPlayer } from "../src/systems/player/creation";
+import type { BackgroundId } from "../src/data/backgrounds";
+
+export function game(seed: number, background: BackgroundId = "fisher"): { s: GameState; rng: Rng } {
+  const s = generateGame(defaultOptions(seed));
+  const rng = createRng(s.rngState);
+  s.player = createPlayer(s, {
+    name: "Tester", background,
+    attributes: { strength: 5, agility: 5, toughness: 5, endurance: 5, perception: 5, intelligence: 5, charisma: 5 },
+    aptitudes: {}, traits: ["hardy", "clumsy"],
+  }, rng);
+  return { s, rng };
+}
+
+describe("Sniper and proficiencies", () => {
+  it("a hunter's kid starts with a bow and arrows; shooting uses ammo and starts from far away", () => {
+    const { s, rng } = game(1, "hunter");
+    const p = s.player!;
+    expect(p.combat.ammo.arrows).toBe(12);
+    const bow = p.combat.gear.find((g) => g.id === "shortBow")!;
+    equip(p, bow.uid, "weapon");
+    expect(activeLoadout(p)).toContain("aimedShot");
+    const g = makeGroup(s, rng, "rabbit", { x: 0, y: 0 }, { x: s.island.vx, y: s.island.vy, r: 40 })!;
+    const f = startFight(p, g, "you", true);
+    expect(f.range).toBe("far");
+    const shot = fightOptions(s, f).find((o) => o.move === "aimedShot")!;
+    expect(shot.blocked).toBeNull();
+    act(s, rng, f, shot, 0);
+    expect(p.combat.ammo.arrows).toBe(11);
+    expect(p.combat.prof.bow).toBeGreaterThan(10);
+  });
+  it("no ammo, no shooting; arrows can be picked up after a win", () => {
+    const { s, rng } = game(2);
+    const p = s.player!;
+    const bow = addGear(p.combat, "shortBow");
+    equip(p, bow.uid, "weapon");
+    p.combat.ammo = {};
+    const g = makeGroup(s, rng, "crab", { x: 0, y: 0 }, { x: s.island.vx, y: s.island.vy, r: 40 })!;
+    const f = startFight(p, g, "you");
+    expect(fightOptions(s, f).find((o) => o.move === "aimedShot")!.blocked).toMatch(/Out of arrows/);
+    p.combat.ammo.arrows = 30;
+    let guard = 0;
+    while (!f.result && guard++ < 60) {
+      const o = fightOptions(s, f).find((x) => !x.blocked && (x.move === "aimedShot" || x.move === "snapShot")) ?? fightOptions(s, f).find((x) => x.kind === "defend")!;
+      act(s, rng, f, o, f.foes.findIndex((x) => !x.out));
+    }
+    const before = p.combat.ammo.arrows!;
+    const used = f.ammoUsed?.arrows ?? 0;
+    expect(used).toBeGreaterThan(0);
+    const rep = finishFight(s, rng, f);
+    if (f.result === "won" || f.result === "escaped") expect(p.combat.ammo.arrows!).toBeGreaterThanOrEqual(before);
+    expect(rep.lines.length).toBeGreaterThan(0);
+    expect(validateState(s)).toEqual([]);
+  });
+  it("loadout slots grow with style level; each style keeps its own set", () => {
+    const { s } = game(3);
+    const p = s.player!;
+    p.combat.moves.bodyBlow = { mastery: 0, uses: 0 };
+    setLoadout(p, "brawler", ["jab", "haymaker", "lowKick", "clinch", "bodyBlow"]);
+    expect(p.combat.loadouts.brawler!.length).toBe(4);
+    p.combat.styles.brawler.level = 9;
+    p.combat.styles.brawler.xp = 1e6;
+    raiseStyle(p, "brawler");
+    setLoadout(p, "brawler", ["jab", "haymaker", "lowKick", "clinch", "bodyBlow"]);
+    expect(p.combat.loadouts.brawler!.length).toBe(5);
+    expect(p.combat.loadouts.swordsman).toContain("quickCut");
+    expect(learnMove(p, "lowSweep")).toBe(true);
+    expect(p.combat.loadouts.swordsman).toContain("lowSweep");
+    expect(validateState(s)).toEqual([]);
+  });
+  it("migrates a Milestone 5 (v6) save", () => {
+    const { s } = game(4);
+    const v6 = JSON.parse(serialize(s));
+    v6.saveVersion = 6;
+    const c = v6.player.combat;
+    c.loadout = ["quickCut", "thrust", "overheadCleave", "guardStance"];
+    delete c.loadouts; delete c.prof; delete c.ammo; delete c.styles.sniper;
+    const loaded = deserialize(JSON.stringify(v6));
+    expect(loaded.player!.combat.styles.sniper.level).toBe(1);
+    expect(loaded.player!.combat.loadouts.swordsman).toEqual(["quickCut", "thrust", "overheadCleave", "guardStance"]);
+    expect(loaded.player!.combat.prof.knife).toBe(10);
+    expect(validateState(loaded)).toEqual([]);
+  });
+});

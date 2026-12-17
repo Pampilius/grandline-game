@@ -1,6 +1,6 @@
 // Fight, encounter and capture state (design 05 §4, 11 §4, 14 §1–2). JSON-serializable.
 import type { CreatureId } from "../../data/creatures";
-import type { GearId } from "../../data/gear";
+import type { AmmoId, GearId, Proficiency } from "../../data/gear";
 import type { MoveId, Range, StyleId } from "../../data/moves";
 import type { MapId } from "../../data/terrain";
 import type { Aptitude } from "../../data/skills";
@@ -74,6 +74,8 @@ export interface FightState {
   spar?: { npc: number | null; why: "rival" | "bully" | "friendly" };
   /** A fight in the village (guarding, a raid): not on the island map. */
   village?: "guard" | "raid";
+  /** Arrows, stones, knives and shot used (some can be picked up afterwards). */
+  ammoUsed?: Partial<Record<AmmoId, number>>;
 }
 
 export interface EncounterState {
@@ -108,7 +110,11 @@ export interface MapPos {
 export interface CombatPlayerState {
   styles: Record<StyleId, StyleState>;
   moves: Partial<Record<MoveId, { mastery: number; uses: number }>>;
-  loadout: MoveId[];
+  /** Moves you bring into fights, per style (design 05 §3). */
+  loadouts: Partial<Record<StyleId, MoveId[]>>;
+  /** Weapon-type proficiency 0–100 (Swordsman and Sniper). */
+  prof: Partial<Record<Proficiency, number>>;
+  ammo: Partial<Record<AmmoId, number>>;
   gear: GearItem[];
   nextGearId: number;
   equipped: { weapon: number | null; armour: number | null };

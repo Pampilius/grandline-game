@@ -1,3 +1,4 @@
+import { loadoutSlots, type MoveDef, MOVES } from "../data/moves";
 // The entire game state lives in ONE plain JSON-serializable object.
 // Bump SAVE_VERSION and add a migration in save.ts whenever its shape changes.
 import type { AreaTypeId } from "../data/areaTypes";
@@ -13,7 +14,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -206,6 +207,16 @@ export function validateState(state: GameState): string[] {
   if (pl) {
     for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
     for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
+    if (!pl.combat.styles.sniper) p.push("no sniper style");
+    for (const [k, v] of Object.entries(pl.combat.prof)) if (bad(v) || v < 0 || v > 100) p.push(`proficiency ${k} invalid`);
+    for (const [k, v] of Object.entries(pl.combat.ammo)) if (bad(v) || v < 0) p.push(`ammo ${k} invalid`);
+    for (const [k, lo] of Object.entries(pl.combat.loadouts)) {
+      if (!lo) continue;
+      const lvl = pl.combat.styles[k as keyof typeof pl.combat.styles]?.level ?? 1;
+      const attacks = lo.filter((m) => !(MOVES[m] as MoveDef).stance).length;
+      if (attacks > loadoutSlots(lvl) || lo.length - attacks > 1) p.push(`loadout ${k} too big`);
+      for (const m of lo) if (!pl.combat.moves[m] || (MOVES[m] as MoveDef).style !== k) p.push(`loadout ${k} has ${m}`);
+    }
     if (pl.fight && pl.fight.foes.some((f) => bad(f.hp))) p.push("fight foe hp invalid");
   }
   const b = state.board;

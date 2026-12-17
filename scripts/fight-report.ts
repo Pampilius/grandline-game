@@ -9,13 +9,31 @@ import { makeGroup } from "../src/systems/island/groups";
 import { BODY_PARTS } from "../src/systems/player/types";
 import { maxPartHp } from "../src/systems/player/health";
 
-function run(kind: "kid" | "teen", creature: CreatureId, n: number, hunt: boolean, single: boolean) {
+type Kind = "kid" | "teen" | "kidSling" | "kidBow" | "teenBow";
+function run(kind: Kind, creature: CreatureId, n: number, hunt: boolean, single: boolean) {
   const res = { won: 0, lost: 0, fled: 0, escaped: 0, dead: 0, turns: 0 };
   for (let i = 0; i < n; i++) {
     const s = generateGame(defaultOptions(1));
     const rng = createRng(1000 + i);
     s.player = createPlayer(s, { name: "T", background: "fisher", attributes: { strength: 5, agility: 5, toughness: 5, endurance: 5, perception: 5, intelligence: 5, charisma: 5 }, aptitudes: {}, traits: ["hardy", "clumsy"] }, rng);
     const p = s.player;
+    if (kind === "kidSling" || kind === "kidBow") {
+      const w = addGear(p.combat, kind === "kidSling" ? "slingshot" : "shortBow", 1);
+      equip(p, w.uid, "weapon");
+      p.combat.ammo = { stones: 40, arrows: 40 };
+    }
+    if (kind === "teenBow") {
+      for (const a of Object.values(p.attributes)) a.level = 25;
+      p.skills.dodge.level = 25; p.skills.athletics.level = 20;
+      p.combat.styles.sniper.level = 10;
+      p.combat.prof.bow = 30;
+      const w = addGear(p.combat, "huntingBow", 1);
+      equip(p, w.uid, "weapon");
+      const a = addGear(p.combat, "leatherJerkin", 1);
+      equip(p, a.uid, "armour");
+      p.combat.ammo = { arrows: 40 };
+      for (const b of BODY_PARTS) p.health.parts[b] = maxPartHp(p, b, s.time);
+    }
     if (kind === "teen") {
       for (const a of Object.values(p.attributes)) a.level = 25;
       p.skills.dodge.level = 25; p.skills.parry.level = 25; p.skills.athletics.level = 20;
@@ -32,8 +50,12 @@ function run(kind: "kid" | "teen", creature: CreatureId, n: number, hunt: boolea
     while (!f.result) {
       const opts = fightOptions(s, f).filter((o) => !o.blocked);
       const moves = opts.filter((o) => o.kind === "move" && !o.label.includes("Stance"));
-      let pick = moves.sort((a, b) => b.label.length - a.label.length)[0];
-      if (f.stamina < 12 || !pick) pick = opts.find((o) => o.kind === (f.range === "mid" || f.range === "far" ? "closer" : "defend"))!;
+      const ranged = kind.endsWith("Sling") || kind.endsWith("Bow");
+      let pick = ranged
+        ? moves.find((o) => o.label === (f.range === "far" ? "Aimed Shot" : "Snap Shot")) ?? moves.find((o) => o.label !== "Steady Breath")
+        : moves.sort((a, b) => b.label.length - a.label.length)[0];
+      if (ranged && f.range === "close" && f.turn % 3 === 0) pick = opts.find((o) => o.kind === "back") ?? pick;
+      if (f.stamina < 12 || !pick) pick = opts.find((o) => o.kind === (!ranged && (f.range === "mid" || f.range === "far") ? "closer" : "defend"))!;
       act(s, rng, f, pick, f.foes.findIndex((x) => !x.out));
     }
     res.turns += f.turn;
@@ -41,6 +63,9 @@ function run(kind: "kid" | "teen", creature: CreatureId, n: number, hunt: boolea
   }
   return `${kind} vs ${single ? "1 " : ""}${creature}${hunt ? " (hunt)" : ""}: won ${res.won}/${n} lost ${res.lost} (dead ${res.dead}) they escaped ${res.escaped} fled ${res.fled} avg turns ${(res.turns / n).toFixed(1)}`;
 }
-for (const kind of ["kid", "teen"] as const)
-  for (const c of CREATURE_IDS) console.log(run(kind, c, 60, ["rabbit", "deer"].includes(c), c === "bandit" && kind === "kid"));
-console.log(run("kid", "bandit", 60, false, false));
+const only = process.argv[2];
+for (const kind of ["kid", "teen", "kidSling", "kidBow", "teenBow"] as const) {
+  if (only && kind !== only) continue;
+  for (const c of CREATURE_IDS) console.log(run(kind, c, 60, ["rabbit", "deer"].includes(c), c === "bandit" && kind.startsWith("kid")));
+}
+if (!only) console.log(run("kid", "bandit", 60, false, false));

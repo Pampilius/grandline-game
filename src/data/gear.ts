@@ -8,7 +8,22 @@ export type GearSlot = "weapon" | "armour" | "kit" | "valuable";
 /** Rarity for items (design 01 §3). Quality is separate. */
 export const RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical"] as const;
 export type Rarity = (typeof RARITIES)[number];
-export type Proficiency = "fists" | "club" | "knife" | "axe" | "sabre";
+export type Proficiency = "fists" | "club" | "knife" | "axe" | "sabre" | "katana" | "longsword" | "greatsword" | "sling" | "bow" | "throwing" | "firearms";
+/** Weapon types you get better with by using them (design 05 §1). Brawler has none. */
+export const PROFICIENCIES: Partial<Record<Proficiency, { name: string; style: StyleId }>> = {
+  knife: { name: "Knife", style: "swordsman" }, axe: { name: "Axe", style: "swordsman" }, sabre: { name: "Sabre", style: "swordsman" },
+  katana: { name: "Katana", style: "swordsman" }, longsword: { name: "Longsword", style: "swordsman" }, greatsword: { name: "Greatsword", style: "swordsman" },
+  sling: { name: "Slingshot and sling", style: "sniper" }, bow: { name: "Bow", style: "sniper" }, throwing: { name: "Throwing", style: "sniper" }, firearms: { name: "Firearms", style: "sniper" },
+};
+
+/** Ammunition (design 05: Sniper). Counted, not individual items. */
+export type AmmoId = "stones" | "arrows" | "knives" | "shot";
+export const AMMO: Record<AmmoId, { name: string; bundle: number; price: number; sold: LocationId[]; recover: number; description: string }> = {
+  stones: { name: "Sling stones", bundle: 15, price: 1, sold: ["generalStore"], recover: 0, description: "Smooth, round, the right weight. You can also pick them up on any beach." },
+  arrows: { name: "Arrows", bundle: 10, price: 12, sold: ["generalStore", "woodcutters"], recover: 0.5, description: "Goose-feathered, iron-tipped. Some can be pulled out and used again." },
+  knives: { name: "Throwing knives", bundle: 4, price: 22, sold: ["smithy"], recover: 0.7, description: "Balanced for the throw, not the cut. You can usually get them back." },
+  shot: { name: "Powder and shot", bundle: 6, price: 45, sold: ["blackMarket", "marinePost"], recover: 0, description: "Lead balls and a horn of black powder. Loud. Expensive." },
+};
 
 export interface GearDef {
   name: string;
@@ -29,6 +44,8 @@ export interface GearDef {
   agiPenalty?: number;
   weight: number;
   price: number;
+  /** Ranged weapons: what they fire. */
+  ammo?: AmmoId;
   /** Where it's sold. */
   sold: LocationId[];
   description: string;
@@ -45,6 +62,15 @@ export const GEAR = {
   hatchet: { name: "Hatchet", slot: "weapon", style: "swordsman", prof: "axe", damage: 1.9, acc: -6, parry: 3, str: 12, weight: 1.2, price: 30, sold: ["smithy", "woodcutters"], description: "A tool first. A weapon when it has to be." },
   cutlass: { name: "Cutlass", slot: "weapon", style: "swordsman", prof: "sabre", damage: 2.3, acc: 2, parry: 8, str: 15, weight: 1.6, price: 150, sold: ["smithy"], description: "A real sword. People will notice you carrying it." },
   woodenSword: { name: "Wooden sword", slot: "weapon", style: "swordsman", prof: "sabre", damage: 0.9, acc: 2, parry: 6, weight: 1, price: 10, sold: ["carpenter", "dojo"], description: "For practice. Bruises, doesn't cut." },
+  longsword: { name: "Longsword", slot: "weapon", style: "swordsman", prof: "longsword", damage: 2.5, acc: 0, parry: 9, str: 18, weight: 2, price: 230, sold: ["smithy"], description: "Long, straight and heavy. Reach and power, if you can swing it." },
+  katana: { name: "Katana", slot: "weapon", style: "swordsman", prof: "katana", damage: 2.7, acc: 4, parry: 8, str: 14, weight: 1.2, price: 650, sold: [], rarity: "Rare", description: "A curved blade from a far-off country. Folded steel, a perfect edge." },
+  greatsword: { name: "Greatsword", slot: "weapon", style: "swordsman", prof: "greatsword", damage: 3.3, acc: -8, parry: 6, str: 28, weight: 4, price: 480, sold: [], rarity: "Uncommon", description: "Taller than you. Built for giants, or people who want to be." },
+  slingshot: { name: "Slingshot", slot: "weapon", style: "sniper", prof: "sling", ammo: "stones", damage: 1.15, acc: 6, weight: 0.2, price: 6, sold: ["generalStore", "carpenter"], description: "A forked stick and a strip of leather. Every kid's first weapon." },
+  sling: { name: "Sling", slot: "weapon", style: "sniper", prof: "sling", ammo: "stones", damage: 1.6, acc: -4, str: 8, weight: 0.1, price: 5, sold: ["ropewalk", "generalStore"], description: "An old shepherd's weapon. Hard to aim, hits like a hammer." },
+  shortBow: { name: "Short bow", slot: "weapon", style: "sniper", prof: "bow", ammo: "arrows", damage: 1.6, acc: 4, str: 10, weight: 0.8, price: 70, sold: ["woodcutters", "generalStore"], description: "A hunter's bow. Light enough for a kid." },
+  huntingBow: { name: "Hunting bow", slot: "weapon", style: "sniper", prof: "bow", ammo: "arrows", damage: 2.3, acc: 4, str: 18, weight: 1.2, price: 180, sold: ["woodcutters"], description: "Yew and sinew. Drops a deer at sixty paces." },
+  throwingKnives: { name: "Knife bandolier", slot: "weapon", style: "sniper", prof: "throwing", ammo: "knives", damage: 1.4, acc: 6, weight: 0.4, price: 30, sold: ["smithy"], description: "A strap for throwing knives. Comes with four." },
+  flintlock: { name: "Flintlock pistol", slot: "weapon", style: "sniper", prof: "firearms", ammo: "shot", damage: 3.2, acc: 0, weight: 1.3, price: 900, sold: ["blackMarket"], rarity: "Uncommon", description: "One shot, then a long reload. Nobody forgets the sound." },
   paddedVest: { name: "Padded vest", slot: "armour", armour: 1.5, weight: 2, price: 45, sold: ["tailor", "generalStore"], description: "Quilted cloth. Takes the edge off." },
   leatherJerkin: { name: "Leather jerkin", slot: "armour", armour: 3, agiPenalty: 2, weight: 4, price: 110, sold: ["tannery", "tailor"], description: "Stiff leather. Turns knives and teeth." },
   bedroll: { name: "Bedroll", slot: "kit", weight: 2, price: 20, sold: ["generalStore", "tailor"], description: "Better sleep in the wilds." },
@@ -64,6 +90,10 @@ export const GEAR = {
 
 export type GearId = keyof typeof GEAR;
 export const GEAR_IDS = Object.keys(GEAR) as GearId[];
+
+export function isRanged(id: GearId): boolean {
+  return (GEAR[id] as GearDef).style === "sniper";
+}
 
 /** Weapons that cut count as Swordsman weapons (design 05: anything with an edge). */
 export function isEdged(id: GearId): boolean {

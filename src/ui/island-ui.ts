@@ -1,15 +1,15 @@
 // Island, fight, encounter, captivity and fighting-gear UI (Milestone 4). State in, HTML out,
 // plus wiring for the buttons. Game rules live in src/systems/island and src/systems/combat.
 import { type CreatureDef, CREATURES } from "../data/creatures";
-import { GEAR, type GearDef, type GearId } from "../data/gear";
-import { maxMoveTier, MOVE_IDS, MOVE_TIERS, type MoveDef, type MoveId, MOVES, RANGE_NAMES, RANGES, STYLES, type StyleId, STYLE_IDS, styleCost } from "../data/moves";
+import { AMMO, type AmmoId, GEAR, type GearDef, type GearId, PROFICIENCIES, type Proficiency } from "../data/gear";
+import { loadoutSlots, maxMoveTier, MOVE_IDS, MOVE_TIERS, type MoveDef, type MoveId, MOVES, RANGE_NAMES, RANGES, STYLES, type StyleId, STYLE_IDS, styleCost } from "../data/moves";
 import { MAPS, type MapId, SITES, TERRAIN } from "../data/terrain";
 import { APTITUDE_INFO } from "../data/skills";
 import type { GameState } from "../core/state";
 import { tideState, toDate } from "../core/time";
 import { act, activeFoes, fightOptions, oddsEstimate } from "../systems/combat/fight";
 import {
-  armourOf, buyGear, canRaiseStyle, discoveryProgress, equip, gearDef, gearForSale, gearPrice, knownMoves, LOADOUT_SIZE, mapsForSale,
+  ammoForSale, ammoPrice, armourOf, buyAmmo, buyGear, canRaiseStyle, currentStyle, defaultLoadout, discoveryProgress, equip, gearDef, gearForSale, gearPrice, knownMoves, mapsForSale,
   raiseStyle, sellGear, setLoadout, usable, weaponOf,
 } from "../systems/combat/gear";
 import { captiveDay, type CaptiveChoice, deathHint, finishFight, type FightReport } from "../systems/combat/outcomes";
@@ -192,7 +192,7 @@ function fightModal(state: GameState): string {
   const other = opts.filter((o) => o.kind !== "move");
   return `<div class="modal-back"><section class="panel fight">
     <header class="talk-head"><div><h2>Fight: ${esc(f.foes.length > 1 ? `${f.foes.length} ${(CREATURES[f.foes[0]!.creature] as CreatureDef).plural}` : f.foes[0]!.name)}</h2>
-      <p class="fine">Turn ${f.turn} · Range: <b>${esc(RANGE_NAMES[f.range])}</b> · ${esc(w ? gearDef(w).name : "Bare hands")}${f.stance ? ` · ${esc((MOVES[f.stance] as MoveDef).name)}` : ""}${f.down ? " · <b>You're down</b>" : ""}</p></div></header>
+      <p class="fine">Turn ${f.turn} · Range: <b>${esc(RANGE_NAMES[f.range])}</b> · ${esc(w ? gearDef(w).name : "Bare hands")}${w && gearDef(w).ammo ? ` (${p.combat.ammo[gearDef(w).ammo!] ?? 0} ${esc(AMMO[gearDef(w).ammo!].name.toLowerCase())})` : ""}${f.stance ? ` · ${esc((MOVES[f.stance] as MoveDef).name)}` : ""}${f.down ? " · <b>You're down</b>" : ""}</p></div></header>
     <div class="ranges">${RANGES.map((r) => `<span class="${r === f.range ? "on" : ""}">${esc(RANGE_NAMES[r])}</span>`).join("")}</div>
     <div class="foes">${foes}</div>
     <div class="you-fight">
@@ -255,30 +255,44 @@ export function fightingSection(state: GameState): string {
       <td><button class="mini" data-raise="${s}" ${canRaiseStyle(p, s) ? "" : "disabled"}>Raise</button></td></tr>`;
   }).join("");
   const known = knownMoves(p);
-  const moves = MOVE_IDS.map((m: MoveId) => {
-    const def = MOVES[m] as MoveDef;
-    const have = known.includes(m);
-    const inLoadout = c.loadout.includes(m);
-    const rec = c.moves[m];
-    const prog = discoveryProgress(p, m);
-    return `<tr class="${have ? "" : "dim"}">
-      <td>${have ? `<input type="checkbox" data-load="${m}" ${inLoadout ? "checked" : ""} ${!inLoadout && c.loadout.length >= LOADOUT_SIZE ? "disabled" : ""}>` : ""}</td>
-      <td><b>${esc(def.name)}</b> <span class="fine">${esc(STYLES[def.style].name)} · ${esc(MOVE_TIERS[def.tier] ?? "")}${def.stance ? " · stance" : ""}</span><div class="fine">${esc(def.description)}</div></td>
+  const inHand = currentStyle(p);
+  const moves = STYLE_IDS.map((sty: StyleId) => {
+    const lo = c.loadouts[sty] ?? defaultLoadout(p, sty);
+    const slots = loadoutSlots(c.styles[sty].level);
+    const attacksIn = lo.filter((m) => !(MOVES[m] as MoveDef).stance).length;
+    const stancesIn = lo.filter((m) => (MOVES[m] as MoveDef).stance).length;
+    const rows = MOVE_IDS.filter((m) => (MOVES[m] as MoveDef).style === sty).map((m: MoveId) => {
+      const def = MOVES[m] as MoveDef;
+      const have = known.includes(m);
+      const inLoadout = lo.includes(m);
+      const full = def.stance ? stancesIn >= 1 : attacksIn >= slots;
+      const rec = c.moves[m];
+      const prog = discoveryProgress(p, m);
+      return `<tr class="${have ? "" : "dim"}">
+      <td>${have ? `<input type="checkbox" data-load="${m}" data-lstyle="${sty}" ${inLoadout ? "checked" : ""} ${!inLoadout && full ? "disabled" : ""}>` : ""}</td>
+      <td><b>${esc(def.name)}</b> <span class="fine">${esc(MOVE_TIERS[def.tier] ?? "")}${def.stance ? " · stance" : ""}${def.profs ? ` · ${esc(def.profs.map((x) => PROFICIENCIES[x]?.name ?? x).join("/"))} only` : ""}</span><div class="fine">${esc(def.description)}</div></td>
       <td class="fine">${have ? (usable(p, m) ? `mastery ${Math.round(rec?.mastery ?? 0)}` : "style level too low") : esc(`${def.learn}${prog ? ` (${prog})` : ""}`)}</td></tr>`;
+    }).join("");
+    return `<h3>${esc(STYLES[sty].name)} moves <span class="fine">(${attacksIn}/${slots} moves + ${stancesIn}/1 stance${sty === inHand ? " · <b>in use now</b>" : ""})</span></h3><table class="table">${rows}</table>`;
   }).join("");
+  const profs = (Object.keys(PROFICIENCIES) as Proficiency[]).filter((x) => (c.prof[x] ?? 0) >= 0.5).map((x) => `<li>${esc(PROFICIENCIES[x]!.name)} ${bar(Math.min(1, (c.prof[x] ?? 0) / 100), `${Math.floor(c.prof[x] ?? 0)}`)}</li>`).join("");
+  const ammo = (Object.keys(AMMO) as AmmoId[]).filter((a) => (c.ammo[a] ?? 0) > 0).map((a) => `${c.ammo[a]} ${esc(AMMO[a].name.toLowerCase())}`).join(", ");
   const gear = c.gear.map((g) => {
     const def = gearDef(g);
     const on = c.equipped.weapon === g.uid || c.equipped.armour === g.uid;
     const btn = g.id === "bottledMap" ? `<button class="mini" data-openbottle>Open it</button>` : def.slot === "kit" || def.slot === "valuable" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
-    return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? " <span class=\"tag good\">in use</span>" : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}, damage ×${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : "kit"} · quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` · edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
+    return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? " <span class=\"tag good\">in use</span>" : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}${def.prof && PROFICIENCIES[def.prof] ? ` (${esc(PROFICIENCIES[def.prof]!.name.toLowerCase())})` : ""}${def.ammo ? `, fires ${esc(AMMO[def.ammo].name.toLowerCase())}` : ""}, damage ×${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : "kit"} · quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` · edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
   }).join("");
   return `<section class="panel">
     <h2>Fighting</h2>
     <table class="table">${styles}</table>
     <p class="fine">Fights give style XP; spend it to raise a style. Higher levels unlock stronger moves. Some moves you work out yourself through practice.</p>
-    <h3>Moves <span class="fine">(tick up to ${LOADOUT_SIZE} to bring into fights)</span></h3>
-    <table class="table">${moves}</table>
+    <p class="fine">Tick the moves to bring into fights. Each style keeps its own set; more slots at style levels 10, 20 and 35. What's in your hands decides the style.</p>
+    ${moves}
+    <h3>Weapon skill</h3>
+    ${profs ? `<ul class="plain">${profs}</ul>` : "<p class=\"fine\">You get better with each kind of blade or ranged weapon by using it.</p>"}
     <h3>Gear</h3>
+    ${ammo ? `<p class="fine">Ammunition: ${ammo}.</p>` : ""}
     <ul class="plain">${gear || "<li class=\"fine\">Nothing but your fists.</li>"}</ul>
     ${p.combat.maps.length ? `<h3>Maps</h3><ul class="plain">${p.combat.maps.map((m: MapId) => `<li>${esc(MAPS[m].name)}</li>`).join("")}</ul>` : ""}
   </section>`;
@@ -288,13 +302,17 @@ export function fightingSection(state: GameState): string {
 export function gearShopPanel(state: GameState): string {
   const p = state.player!;
   const gear = gearForSale(state, p.location);
+  const ammo = ammoForSale(state, p.location);
   const maps = mapsForSale(p.location).filter((m) => !p.combat.maps.includes(m));
-  if (!gear.length && !maps.length) return "";
+  if (!gear.length && !maps.length && !ammo.length) return "";
   return `<section class="panel"><h2>Gear and maps</h2>
     <table class="table">${gear.map((g: GearId) => {
       const def = GEAR[g] as GearDef;
       const price = gearPrice(state, g);
       return `<tr><td><b>${esc(def.name)}</b><div class="fine">${esc(def.description)}</div></td><td class="num">${price} b</td><td class="btns"><button data-buygear="${g}" ${p.money < price ? "disabled" : ""}>Buy</button></td></tr>`;
+    }).join("")}${ammo.map((a: AmmoId) => {
+      const price = ammoPrice(state, a);
+      return `<tr><td><b>${esc(AMMO[a].name)} ×${AMMO[a].bundle}</b><div class="fine">${esc(AMMO[a].description)} You have ${p.combat.ammo[a] ?? 0}.</div></td><td class="num">${price} b</td><td class="btns"><button data-buyammo="${a}" ${p.money < price ? "disabled" : ""}>Buy</button></td></tr>`;
     }).join("")}${maps.map((m) => `<tr><td><b>${esc(MAPS[m].name)}</b><div class="fine">${esc(MAPS[m].description)}</div></td><td class="num">${MAPS[m].price} b</td><td class="btns"><button data-buymap="${m}" ${p.money < MAPS[m].price ? "disabled" : ""}>Buy</button></td></tr>`).join("")}</table>
     ${p.combat.gear.length ? `<p class="fine">Sell gear: ${p.combat.gear.map((g) => `<button class="mini" data-sellgear="${g.uid}">${esc(gearDef(g).name)}</button>`).join(" ")}</p>` : ""}
   </section>`;
@@ -370,12 +388,15 @@ export function wireIsland(root: HTMLElement, hooks: IslandHooks): void {
   root.querySelectorAll<HTMLInputElement>("[data-load]").forEach((cb) => {
     cb.onchange = () => app.change(() => {
       const m = cb.dataset.load as MoveId;
-      const next = cb.checked ? [...p.combat.loadout, m] : p.combat.loadout.filter((x) => x !== m);
-      setLoadout(p, next);
+      const sty = cb.dataset.lstyle as StyleId;
+      const cur = p.combat.loadouts[sty] ?? defaultLoadout(p, sty);
+      const next = cb.checked ? [...cur, m] : cur.filter((x) => x !== m);
+      setLoadout(p, sty, next);
     });
   });
   // Shops.
   onClickAll(root, "[data-buygear]", (el) => app.change(() => { hooks.message([buyGear(s, p, el.dataset.buygear as GearId)]); }));
+  onClickAll(root, "[data-buyammo]", (el) => app.change(() => { hooks.message([buyAmmo(s, p, el.dataset.buyammo as AmmoId)]); }));
   onClickAll(root, "[data-sellgear]", (el) => app.change(() => { hooks.message([sellGear(s, p, Number(el.dataset.sellgear))]); }));
   onClickAll(root, "[data-buymap]", (el) => app.change(() => { hooks.message([buyMap(s, app.rng!, el.dataset.buymap as MapId)]); }));
 }

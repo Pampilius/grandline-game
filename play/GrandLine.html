@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.5.0</title>
+<title>Grand Line v0.5.1</title>
 <style>:root {
   --bg: #0f1a24;
   --panel: #172636;
@@ -317,6 +317,67 @@ button.move { border-color: #5d7a9a; }
   };
   var GOOD_IDS = Object.keys(GOODS);
 
+  // src/data/moves.ts
+  var STYLE_IDS = ["brawler", "swordsman", "sniper"];
+  var STYLES = {
+    brawler: { name: "Brawler", description: "Fists, kicks, grapples, throws, clubs. Close range and knockouts." },
+    swordsman: { name: "Swordsman", description: "Anything with an edge: knives, hatchets, sabres. Bleeding and parries." },
+    sniper: { name: "Sniper", description: "Slingshots, slings, bows, throwing knives, firearms. Far range, first shots, stuns. Bad up close." }
+  };
+  var RANGES = ["grapple", "close", "mid", "far"];
+  var RANGE_NAMES = { grapple: "Grappling", close: "Close", mid: "Mid", far: "Far" };
+  var MOVE_TIERS = ["", "Basic", "Trained", "Advanced", "Expert", "Master", "Secret", "Legendary"];
+  function maxMoveTier(styleLevel) {
+    return styleLevel >= 90 ? 7 : styleLevel >= 70 ? 6 : styleLevel >= 50 ? 5 : styleLevel >= 35 ? 4 : styleLevel >= 20 ? 3 : styleLevel >= 10 ? 2 : 1;
+  }
+  var MOVES = {
+    // ---------- Brawler ----------
+    jab: { name: "Jab", style: "brawler", tier: 1, ranges: ["close"], stamina: 4, momentum: 1, power: 3, acc: 12, dmg: "blunt", weapon: "unarmed", description: "Quick and accurate. Builds momentum.", learn: "start" },
+    haymaker: { name: "Haymaker", style: "brawler", tier: 1, ranges: ["close"], stamina: 10, momentum: -2, power: 8, acc: -8, dmg: "blunt", weapon: "unarmed", effects: { stagger: 0.3 }, description: "Everything you've got. Spends 2 momentum.", learn: "start" },
+    lowKick: { name: "Low Kick", style: "brawler", tier: 1, ranges: ["close"], stamina: 6, momentum: 1, power: 4, acc: 4, dmg: "blunt", weapon: "any", effects: { slow: true }, description: "Kick the legs. They can't run away as easily.", learn: "start" },
+    shoulderCharge: { name: "Shoulder Charge", style: "brawler", tier: 1, ranges: ["mid"], stamina: 9, momentum: 1, power: 4, acc: 0, dmg: "blunt", weapon: "any", effects: { toRange: "close", knockdown: 0.15 }, description: "Close the distance and slam into them.", learn: "start" },
+    clinch: { name: "Clinch", style: "brawler", tier: 1, ranges: ["close"], stamina: 7, momentum: 1, power: 1, acc: 5, dmg: "blunt", weapon: "unarmed", effects: { grab: true, toRange: "grapple" }, description: "Grab hold. From a grapple you can throw or choke.", learn: "start" },
+    headbutt: { name: "Headbutt", style: "brawler", tier: 1, ranges: ["grapple", "close"], stamina: 8, momentum: 1, power: 6, acc: 0, dmg: "blunt", weapon: "any", effects: { stagger: 0.4 }, description: "Hurts you a little too.", learn: "Land 25 hits while grappling", discover: { counter: "grappleHits", need: 25 } },
+    hipThrow: { name: "Hip Throw", style: "brawler", tier: 2, ranges: ["grapple"], stamina: 12, momentum: 2, power: 7, acc: 0, dmg: "blunt", weapon: "unarmed", effects: { knockdown: 0.7, toRange: "close" }, description: "Throw them to the ground.", learn: "Start 30 grapples", discover: { counter: "grabs", need: 30 } },
+    rearChoke: { name: "Rear Choke", style: "brawler", tier: 2, ranges: ["grapple"], stamina: 14, momentum: -1, power: 2, acc: -5, dmg: "blunt", weapon: "unarmed", effects: { choke: true }, description: "Choke them out. Knocks out instead of killing.", learn: "Win 5 fights with your bare hands", discover: { counter: "unarmedWins", need: 5 } },
+    crossCounter: { name: "Cross Counter", style: "brawler", tier: 2, ranges: ["close"], stamina: 8, momentum: 2, power: 7, acc: 10, dmg: "blunt", weapon: "unarmed", effects: { counter: true, stagger: 0.4 }, description: "Only right after you dodge. Punishes their attack.", learn: "Dodge 40 attacks in fights", discover: { counter: "dodges", need: 40 } },
+    bodyBlow: { name: "Body Blow", style: "brawler", tier: 2, ranges: ["close", "grapple"], stamina: 8, momentum: 1, power: 6, acc: 4, dmg: "blunt", weapon: "unarmed", effects: { stagger: 0.25 }, description: "Dig into the ribs. Wears them down.", learn: "From a book, a teacher, or watching someone use it", sources: ["book", "mentor", "insight"] },
+    suplex: { name: "Suplex", style: "brawler", tier: 3, ranges: ["grapple"], stamina: 16, momentum: -2, power: 11, acc: 0, dmg: "blunt", weapon: "unarmed", effects: { knockdown: 1, stagger: 0.5, toRange: "close" }, description: "Lift them and drive them into the ground. Spends 2 momentum.", learn: "From a teacher", sources: ["mentor"] },
+    ironBody: { name: "Iron Body", style: "brawler", tier: 2, ranges: ["grapple", "close", "mid", "far"], stamina: 3, momentum: 0, power: 0, acc: 0, dmg: "blunt", weapon: "any", stance: true, effects: { blockBlunt: 0.3, defence: -5 }, description: "Stance: take less blunt damage, but you're easier to hit.", learn: "Take 60 blunt hits and stay standing", discover: { counter: "bluntTaken", need: 60 } },
+    // ---------- Swordsman ----------
+    quickCut: { name: "Quick Cut", style: "swordsman", tier: 1, ranges: ["close"], stamina: 5, momentum: 1, power: 4, acc: 10, dmg: "cut", weapon: "edged", effects: { bleed: 0.5 }, description: "A fast slash. Builds momentum.", learn: "start" },
+    thrust: { name: "Thrust", style: "swordsman", tier: 1, ranges: ["mid", "close"], stamina: 6, momentum: 1, power: 5, acc: 4, dmg: "cut", weapon: "edged", effects: { bleed: 1 }, description: "Reach in from mid range.", learn: "start" },
+    overheadCleave: { name: "Overhead Cleave", style: "swordsman", tier: 1, ranges: ["close"], stamina: 12, momentum: -2, power: 10, acc: -10, dmg: "cut", weapon: "edged", effects: { bleed: 1.5, stagger: 0.2 }, description: "A heavy chop. Spends 2 momentum.", learn: "start" },
+    guardStance: { name: "Guard Stance", style: "swordsman", tier: 1, ranges: ["grapple", "close", "mid", "far"], stamina: 2, momentum: 0, power: 0, acc: 0, dmg: "cut", weapon: "edged", stance: true, effects: { defence: 12 }, description: "Stance: blade up. Much harder to hit.", learn: "start" },
+    riposte: { name: "Riposte", style: "swordsman", tier: 2, ranges: ["close", "mid"], stamina: 7, momentum: 2, power: 7, acc: 12, dmg: "cut", weapon: "edged", effects: { counter: true, bleed: 1 }, description: "Only right after you parry or dodge.", learn: "Parry or dodge 40 attacks with a blade in hand", discover: { counter: "bladeDefends", need: 40 } },
+    hamstring: { name: "Hamstring Cut", style: "swordsman", tier: 2, ranges: ["close"], stamina: 8, momentum: 1, power: 4, acc: 0, dmg: "cut", weapon: "edged", effects: { slow: true, bleed: 1 }, description: "Cut the legs. They can't run.", learn: "Land 80 cuts", discover: { counter: "cuts", need: 80 } },
+    disarm: { name: "Disarm", style: "swordsman", tier: 2, ranges: ["close"], stamina: 9, momentum: 1, power: 1, acc: -5, dmg: "cut", weapon: "edged", effects: { disarm: 0.5 }, description: "Knock the weapon out of their hand.", learn: "Win 5 fights against armed people", discover: { counter: "armedWins", need: 5 } },
+    drawSlash: { name: "Draw Slash", style: "swordsman", tier: 2, ranges: ["close", "mid"], stamina: 8, momentum: 2, power: 7, acc: 5, dmg: "cut", weapon: "edged", effects: { firstTurn: 25, bleed: 1 }, description: "Strike as the fight begins. Deadly on the first turn.", learn: "Strike first in 15 fights", discover: { counter: "firstStrikes", need: 15 } },
+    lowSweep: { name: "Low Sweep", style: "swordsman", tier: 2, ranges: ["close"], stamina: 9, momentum: 1, power: 3, acc: 2, dmg: "cut", weapon: "edged", effects: { knockdown: 0.4, slow: true }, description: "Cut low and take their footing.", learn: "From a book, a teacher, or watching someone use it", sources: ["book", "mentor", "insight"] },
+    flurryCut: { name: "Flurry Cut", style: "swordsman", tier: 3, ranges: ["close"], stamina: 14, momentum: -2, power: 4, acc: 4, dmg: "cut", weapon: "edged", effects: { hits: 3, bleed: 0.5 }, description: "Three quick cuts in one breath. Spends 2 momentum.", learn: "From a book or a teacher", sources: ["book", "mentor"] },
+    crescentCut: { name: "Crescent Cut", style: "swordsman", tier: 3, ranges: ["mid", "close"], stamina: 13, momentum: -2, power: 9, acc: 6, dmg: "cut", weapon: "edged", effects: { bleed: 2, stagger: 0.3 }, description: "A long, sweeping arc that reaches further than it should. Spends 2 momentum.", learn: "From a teacher", sources: ["mentor"] },
+    whirlwind: { name: "Whirlwind", style: "swordsman", tier: 3, ranges: ["close"], stamina: 18, momentum: -3, power: 6, acc: -5, dmg: "cut", weapon: "edged", effects: { hitsAll: true, bleed: 1 }, description: "Spin and cut everyone around you. Spends 3 momentum.", learn: "Win 10 fights against groups", discover: { counter: "groupWins", need: 10 } },
+    // ---------- Sniper ----------
+    aimedShot: { name: "Aimed Shot", style: "sniper", tier: 1, ranges: ["far", "mid"], stamina: 6, momentum: 1, power: 6, acc: 12, dmg: "cut", weapon: "ranged", description: "Take your time and make it count.", learn: "start" },
+    snapShot: { name: "Snap Shot", style: "sniper", tier: 1, ranges: ["mid", "close"], stamina: 4, momentum: 1, power: 4, acc: 2, dmg: "cut", weapon: "ranged", description: "No time to aim. Works closer in.", learn: "start" },
+    legShot: { name: "Leg Shot", style: "sniper", tier: 1, ranges: ["far", "mid"], stamina: 6, momentum: 1, power: 3, acc: 0, dmg: "cut", weapon: "ranged", effects: { slow: true }, description: "Aim for the legs. They can't run or close in as fast.", learn: "start" },
+    steadyBreath: { name: "Steady Breath", style: "sniper", tier: 1, ranges: ["grapple", "close", "mid", "far"], stamina: 2, momentum: 0, power: 0, acc: 0, dmg: "cut", weapon: "ranged", stance: true, effects: { accuracy: 10, defence: -5 }, description: "Stance: slow your breathing. More accurate, easier to hit.", learn: "start" },
+    stunStone: { name: "Stun Stone", style: "sniper", tier: 2, ranges: ["far", "mid", "close"], stamina: 7, momentum: 1, power: 4, acc: 4, dmg: "blunt", weapon: "ranged", profs: ["sling"], effects: { stagger: 0.6 }, description: "A stone to the temple. They reel.", learn: "Hit 60 times with stones", discover: { counter: "stoneHits", need: 60 }, sources: ["book", "mentor", "insight"] },
+    retreatingShot: { name: "Retreating Shot", style: "sniper", tier: 2, ranges: ["close", "mid"], stamina: 9, momentum: 1, power: 4, acc: 0, dmg: "cut", weapon: "ranged", effects: { backOff: true }, description: "Shoot and step back in one motion.", learn: "Back off 40 times in fights", discover: { counter: "backoffs", need: 40 }, sources: ["book", "mentor", "insight"] },
+    pinningArrow: { name: "Pinning Arrow", style: "sniper", tier: 2, ranges: ["far", "mid"], stamina: 8, momentum: 1, power: 5, acc: 2, dmg: "cut", weapon: "ranged", profs: ["bow"], effects: { slow: true, knockdown: 0.25, bleed: 1 }, description: "Pin a foot or a sleeve. They stumble and can't run.", learn: "Land 80 arrows", discover: { counter: "arrowHits", need: 80 }, sources: ["book", "mentor"] },
+    pointBlank: { name: "Point-Blank Shot", style: "sniper", tier: 2, ranges: ["close", "grapple"], stamina: 6, momentum: -2, power: 12, acc: 10, dmg: "cut", weapon: "ranged", profs: ["firearms"], effects: { stagger: 0.5, bleed: 2 }, description: "The muzzle against them. Spends 2 momentum.", learn: "From a teacher", sources: ["mentor"] },
+    doubleNock: { name: "Double Nock", style: "sniper", tier: 3, ranges: ["far", "mid"], stamina: 12, momentum: -2, power: 5, acc: -4, dmg: "cut", weapon: "ranged", profs: ["bow"], ammo: 2, effects: { hits: 2, bleed: 0.5 }, description: "Two arrows on one string. Spends 2 momentum.", learn: "From a book or a teacher", sources: ["book", "mentor"] },
+    fanOfKnives: { name: "Fan of Knives", style: "sniper", tier: 3, ranges: ["mid", "close"], stamina: 14, momentum: -2, power: 4, acc: 0, dmg: "cut", weapon: "ranged", profs: ["throwing"], ammo: 3, effects: { hitsAll: true, bleed: 1 }, description: "Three knives at once, at everyone in front of you. Spends 2 momentum.", learn: "From a book or a teacher", sources: ["book", "mentor"] }
+  };
+  var MOVE_IDS = Object.keys(MOVES);
+  var START_MOVES = MOVE_IDS.filter((m) => MOVES[m].learn === "start");
+  function loadoutSlots(styleLevel) {
+    return 4 + (styleLevel >= 10 ? 1 : 0) + (styleLevel >= 20 ? 1 : 0) + (styleLevel >= 35 ? 1 : 0);
+  }
+  function styleCost(level) {
+    return Math.round(100 * Math.max(1, level) ** 1.6);
+  }
+
   // src/data/classes.ts
   var CLASS_IDS = ["poor", "working", "middle", "wealthy"];
   var CLASS_INFO = {
@@ -400,7 +461,7 @@ button.move { border-color: #5d7a9a; }
   };
 
   // src/core/state.ts
-  var SAVE_VERSION = 6;
+  var SAVE_VERSION = 7;
   var PRICE_MIN_FACTOR = 0.3;
   var PRICE_MAX_FACTOR = 3.5;
   var LOG_LIMIT = 400;
@@ -500,6 +561,16 @@ button.move { border-color: #5d7a9a; }
     if (pl) {
       for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
       for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
+      if (!pl.combat.styles.sniper) p.push("no sniper style");
+      for (const [k, v2] of Object.entries(pl.combat.prof)) if (bad(v2) || v2 < 0 || v2 > 100) p.push(`proficiency ${k} invalid`);
+      for (const [k, v2] of Object.entries(pl.combat.ammo)) if (bad(v2) || v2 < 0) p.push(`ammo ${k} invalid`);
+      for (const [k, lo] of Object.entries(pl.combat.loadouts)) {
+        if (!lo) continue;
+        const lvl = pl.combat.styles[k]?.level ?? 1;
+        const attacks = lo.filter((m) => !MOVES[m].stance).length;
+        if (attacks > loadoutSlots(lvl) || lo.length - attacks > 1) p.push(`loadout ${k} too big`);
+        for (const m of lo) if (!pl.combat.moves[m] || MOVES[m].style !== k) p.push(`loadout ${k} has ${m}`);
+      }
       if (pl.fight && pl.fight.foes.some((f) => bad(f.hp))) p.push("fight foe hp invalid");
     }
     const b2 = state.board;
@@ -2346,6 +2417,24 @@ button.move { border-color: #5d7a9a; }
 
   // src/data/gear.ts
   var RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical"];
+  var PROFICIENCIES = {
+    knife: { name: "Knife", style: "swordsman" },
+    axe: { name: "Axe", style: "swordsman" },
+    sabre: { name: "Sabre", style: "swordsman" },
+    katana: { name: "Katana", style: "swordsman" },
+    longsword: { name: "Longsword", style: "swordsman" },
+    greatsword: { name: "Greatsword", style: "swordsman" },
+    sling: { name: "Slingshot and sling", style: "sniper" },
+    bow: { name: "Bow", style: "sniper" },
+    throwing: { name: "Throwing", style: "sniper" },
+    firearms: { name: "Firearms", style: "sniper" }
+  };
+  var AMMO = {
+    stones: { name: "Sling stones", bundle: 15, price: 1, sold: ["generalStore"], recover: 0, description: "Smooth, round, the right weight. You can also pick them up on any beach." },
+    arrows: { name: "Arrows", bundle: 10, price: 12, sold: ["generalStore", "woodcutters"], recover: 0.5, description: "Goose-feathered, iron-tipped. Some can be pulled out and used again." },
+    knives: { name: "Throwing knives", bundle: 4, price: 22, sold: ["smithy"], recover: 0.7, description: "Balanced for the throw, not the cut. You can usually get them back." },
+    shot: { name: "Powder and shot", bundle: 6, price: 45, sold: ["blackMarket", "marinePost"], recover: 0, description: "Lead balls and a horn of black powder. Loud. Expensive." }
+  };
   var GEAR = {
     handWraps: { name: "Hand wraps", slot: "weapon", style: "brawler", prof: "fists", damage: 1.1, acc: 0, weight: 0.1, price: 4, sold: ["generalStore", "dojo"], description: "Cloth strips. Save your knuckles." },
     ironKnuckles: { name: "Iron knuckles", slot: "weapon", style: "brawler", prof: "fists", damage: 1.45, acc: 0, str: 8, weight: 0.4, price: 45, sold: ["smithy", "blackMarket"], description: "Hurts. A lot." },
@@ -2356,6 +2445,15 @@ button.move { border-color: #5d7a9a; }
     hatchet: { name: "Hatchet", slot: "weapon", style: "swordsman", prof: "axe", damage: 1.9, acc: -6, parry: 3, str: 12, weight: 1.2, price: 30, sold: ["smithy", "woodcutters"], description: "A tool first. A weapon when it has to be." },
     cutlass: { name: "Cutlass", slot: "weapon", style: "swordsman", prof: "sabre", damage: 2.3, acc: 2, parry: 8, str: 15, weight: 1.6, price: 150, sold: ["smithy"], description: "A real sword. People will notice you carrying it." },
     woodenSword: { name: "Wooden sword", slot: "weapon", style: "swordsman", prof: "sabre", damage: 0.9, acc: 2, parry: 6, weight: 1, price: 10, sold: ["carpenter", "dojo"], description: "For practice. Bruises, doesn't cut." },
+    longsword: { name: "Longsword", slot: "weapon", style: "swordsman", prof: "longsword", damage: 2.5, acc: 0, parry: 9, str: 18, weight: 2, price: 230, sold: ["smithy"], description: "Long, straight and heavy. Reach and power, if you can swing it." },
+    katana: { name: "Katana", slot: "weapon", style: "swordsman", prof: "katana", damage: 2.7, acc: 4, parry: 8, str: 14, weight: 1.2, price: 650, sold: [], rarity: "Rare", description: "A curved blade from a far-off country. Folded steel, a perfect edge." },
+    greatsword: { name: "Greatsword", slot: "weapon", style: "swordsman", prof: "greatsword", damage: 3.3, acc: -8, parry: 6, str: 28, weight: 4, price: 480, sold: [], rarity: "Uncommon", description: "Taller than you. Built for giants, or people who want to be." },
+    slingshot: { name: "Slingshot", slot: "weapon", style: "sniper", prof: "sling", ammo: "stones", damage: 1.15, acc: 6, weight: 0.2, price: 6, sold: ["generalStore", "carpenter"], description: "A forked stick and a strip of leather. Every kid's first weapon." },
+    sling: { name: "Sling", slot: "weapon", style: "sniper", prof: "sling", ammo: "stones", damage: 1.6, acc: -4, str: 8, weight: 0.1, price: 5, sold: ["ropewalk", "generalStore"], description: "An old shepherd's weapon. Hard to aim, hits like a hammer." },
+    shortBow: { name: "Short bow", slot: "weapon", style: "sniper", prof: "bow", ammo: "arrows", damage: 1.6, acc: 4, str: 10, weight: 0.8, price: 70, sold: ["woodcutters", "generalStore"], description: "A hunter's bow. Light enough for a kid." },
+    huntingBow: { name: "Hunting bow", slot: "weapon", style: "sniper", prof: "bow", ammo: "arrows", damage: 2.3, acc: 4, str: 18, weight: 1.2, price: 180, sold: ["woodcutters"], description: "Yew and sinew. Drops a deer at sixty paces." },
+    throwingKnives: { name: "Knife bandolier", slot: "weapon", style: "sniper", prof: "throwing", ammo: "knives", damage: 1.4, acc: 6, weight: 0.4, price: 30, sold: ["smithy"], description: "A strap for throwing knives. Comes with four." },
+    flintlock: { name: "Flintlock pistol", slot: "weapon", style: "sniper", prof: "firearms", ammo: "shot", damage: 3.2, acc: 0, weight: 1.3, price: 900, sold: ["blackMarket"], rarity: "Uncommon", description: "One shot, then a long reload. Nobody forgets the sound." },
     paddedVest: { name: "Padded vest", slot: "armour", armour: 1.5, weight: 2, price: 45, sold: ["tailor", "generalStore"], description: "Quilted cloth. Takes the edge off." },
     leatherJerkin: { name: "Leather jerkin", slot: "armour", armour: 3, agiPenalty: 2, weight: 4, price: 110, sold: ["tannery", "tailor"], description: "Stiff leather. Turns knives and teeth." },
     bedroll: { name: "Bedroll", slot: "kit", weight: 2, price: 20, sold: ["generalStore", "tailor"], description: "Better sleep in the wilds." },
@@ -2374,63 +2472,37 @@ button.move { border-color: #5d7a9a; }
   };
   var GEAR_IDS = Object.keys(GEAR);
 
-  // src/data/moves.ts
-  var STYLE_IDS = ["brawler", "swordsman"];
-  var STYLES = {
-    brawler: { name: "Brawler", description: "Fists, kicks, grapples, throws, clubs. Close range and knockouts." },
-    swordsman: { name: "Swordsman", description: "Anything with an edge: knives, hatchets, sabres. Bleeding and parries." }
-  };
-  var RANGES = ["grapple", "close", "mid", "far"];
-  var RANGE_NAMES = { grapple: "Grappling", close: "Close", mid: "Mid", far: "Far" };
-  var MOVE_TIERS = ["", "Basic", "Trained", "Advanced", "Expert", "Master", "Secret", "Legendary"];
-  function maxMoveTier(styleLevel) {
-    return styleLevel >= 90 ? 7 : styleLevel >= 70 ? 6 : styleLevel >= 50 ? 5 : styleLevel >= 35 ? 4 : styleLevel >= 20 ? 3 : styleLevel >= 10 ? 2 : 1;
-  }
-  var MOVES = {
-    // ---------- Brawler ----------
-    jab: { name: "Jab", style: "brawler", tier: 1, ranges: ["close"], stamina: 4, momentum: 1, power: 3, acc: 12, dmg: "blunt", weapon: "unarmed", description: "Quick and accurate. Builds momentum.", learn: "start" },
-    haymaker: { name: "Haymaker", style: "brawler", tier: 1, ranges: ["close"], stamina: 10, momentum: -2, power: 8, acc: -8, dmg: "blunt", weapon: "unarmed", effects: { stagger: 0.3 }, description: "Everything you've got. Spends 2 momentum.", learn: "start" },
-    lowKick: { name: "Low Kick", style: "brawler", tier: 1, ranges: ["close"], stamina: 6, momentum: 1, power: 4, acc: 4, dmg: "blunt", weapon: "any", effects: { slow: true }, description: "Kick the legs. They can't run away as easily.", learn: "start" },
-    shoulderCharge: { name: "Shoulder Charge", style: "brawler", tier: 1, ranges: ["mid"], stamina: 9, momentum: 1, power: 4, acc: 0, dmg: "blunt", weapon: "any", effects: { toRange: "close", knockdown: 0.15 }, description: "Close the distance and slam into them.", learn: "start" },
-    clinch: { name: "Clinch", style: "brawler", tier: 1, ranges: ["close"], stamina: 7, momentum: 1, power: 1, acc: 5, dmg: "blunt", weapon: "unarmed", effects: { grab: true, toRange: "grapple" }, description: "Grab hold. From a grapple you can throw or choke.", learn: "start" },
-    headbutt: { name: "Headbutt", style: "brawler", tier: 1, ranges: ["grapple", "close"], stamina: 8, momentum: 1, power: 6, acc: 0, dmg: "blunt", weapon: "any", effects: { stagger: 0.4 }, description: "Hurts you a little too.", learn: "Land 25 hits while grappling", discover: { counter: "grappleHits", need: 25 } },
-    hipThrow: { name: "Hip Throw", style: "brawler", tier: 2, ranges: ["grapple"], stamina: 12, momentum: 2, power: 7, acc: 0, dmg: "blunt", weapon: "unarmed", effects: { knockdown: 0.7, toRange: "close" }, description: "Throw them to the ground.", learn: "Start 30 grapples", discover: { counter: "grabs", need: 30 } },
-    rearChoke: { name: "Rear Choke", style: "brawler", tier: 2, ranges: ["grapple"], stamina: 14, momentum: -1, power: 2, acc: -5, dmg: "blunt", weapon: "unarmed", effects: { choke: true }, description: "Choke them out. Knocks out instead of killing.", learn: "Win 5 fights with your bare hands", discover: { counter: "unarmedWins", need: 5 } },
-    crossCounter: { name: "Cross Counter", style: "brawler", tier: 2, ranges: ["close"], stamina: 8, momentum: 2, power: 7, acc: 10, dmg: "blunt", weapon: "unarmed", effects: { counter: true, stagger: 0.4 }, description: "Only right after you dodge. Punishes their attack.", learn: "Dodge 40 attacks in fights", discover: { counter: "dodges", need: 40 } },
-    ironBody: { name: "Iron Body", style: "brawler", tier: 2, ranges: ["grapple", "close", "mid", "far"], stamina: 3, momentum: 0, power: 0, acc: 0, dmg: "blunt", weapon: "any", stance: true, effects: { blockBlunt: 0.3, defence: -5 }, description: "Stance: take less blunt damage, but you're easier to hit.", learn: "Take 60 blunt hits and stay standing", discover: { counter: "bluntTaken", need: 60 } },
-    // ---------- Swordsman ----------
-    quickCut: { name: "Quick Cut", style: "swordsman", tier: 1, ranges: ["close"], stamina: 5, momentum: 1, power: 4, acc: 10, dmg: "cut", weapon: "edged", effects: { bleed: 0.5 }, description: "A fast slash. Builds momentum.", learn: "start" },
-    thrust: { name: "Thrust", style: "swordsman", tier: 1, ranges: ["mid", "close"], stamina: 6, momentum: 1, power: 5, acc: 4, dmg: "cut", weapon: "edged", effects: { bleed: 1 }, description: "Reach in from mid range.", learn: "start" },
-    overheadCleave: { name: "Overhead Cleave", style: "swordsman", tier: 1, ranges: ["close"], stamina: 12, momentum: -2, power: 10, acc: -10, dmg: "cut", weapon: "edged", effects: { bleed: 1.5, stagger: 0.2 }, description: "A heavy chop. Spends 2 momentum.", learn: "start" },
-    guardStance: { name: "Guard Stance", style: "swordsman", tier: 1, ranges: ["grapple", "close", "mid", "far"], stamina: 2, momentum: 0, power: 0, acc: 0, dmg: "cut", weapon: "edged", stance: true, effects: { defence: 12 }, description: "Stance: blade up. Much harder to hit.", learn: "start" },
-    riposte: { name: "Riposte", style: "swordsman", tier: 2, ranges: ["close", "mid"], stamina: 7, momentum: 2, power: 7, acc: 12, dmg: "cut", weapon: "edged", effects: { counter: true, bleed: 1 }, description: "Only right after you parry or dodge.", learn: "Parry or dodge 40 attacks with a blade in hand", discover: { counter: "bladeDefends", need: 40 } },
-    hamstring: { name: "Hamstring Cut", style: "swordsman", tier: 2, ranges: ["close"], stamina: 8, momentum: 1, power: 4, acc: 0, dmg: "cut", weapon: "edged", effects: { slow: true, bleed: 1 }, description: "Cut the legs. They can't run.", learn: "Land 80 cuts", discover: { counter: "cuts", need: 80 } },
-    disarm: { name: "Disarm", style: "swordsman", tier: 2, ranges: ["close"], stamina: 9, momentum: 1, power: 1, acc: -5, dmg: "cut", weapon: "edged", effects: { disarm: 0.5 }, description: "Knock the weapon out of their hand.", learn: "Win 5 fights against armed people", discover: { counter: "armedWins", need: 5 } },
-    drawSlash: { name: "Draw Slash", style: "swordsman", tier: 2, ranges: ["close", "mid"], stamina: 8, momentum: 2, power: 7, acc: 5, dmg: "cut", weapon: "edged", effects: { firstTurn: 25, bleed: 1 }, description: "Strike as the fight begins. Deadly on the first turn.", learn: "Strike first in 15 fights", discover: { counter: "firstStrikes", need: 15 } },
-    whirlwind: { name: "Whirlwind", style: "swordsman", tier: 3, ranges: ["close"], stamina: 18, momentum: -3, power: 6, acc: -5, dmg: "cut", weapon: "edged", effects: { hitsAll: true, bleed: 1 }, description: "Spin and cut everyone around you. Spends 3 momentum.", learn: "Win 10 fights against groups", discover: { counter: "groupWins", need: 10 } }
-  };
-  var MOVE_IDS = Object.keys(MOVES);
-  var START_MOVES = MOVE_IDS.filter((m) => MOVES[m].learn === "start");
-  function styleCost(level) {
-    return Math.round(100 * Math.max(1, level) ** 1.6);
-  }
-
   // src/systems/combat/gear.ts
   var START_GEAR = {
     fisher: ["knife"],
-    farmer: ["club"],
+    farmer: ["club", "slingshot"],
     smith: ["hatchet"],
-    orphan: ["knife"],
-    hunter: ["knife", "snares"],
+    orphan: ["knife", "slingshot"],
+    hunter: ["knife", "snares", "shortBow"],
     marine: ["woodenSword"],
     drifter: ["belayingPin", "bedroll"]
   };
-  var LOADOUT_SIZE = 4;
+  var START_AMMO = {
+    farmer: { stones: 15 },
+    orphan: { stones: 15 },
+    hunter: { arrows: 12 }
+  };
+  var START_LOADOUTS = {
+    brawler: ["jab", "haymaker", "lowKick", "clinch"],
+    swordsman: ["quickCut", "thrust", "overheadCleave", "guardStance"],
+    sniper: ["aimedShot", "snapShot", "legShot", "steadyBreath"]
+  };
   function newCombatState(bg, apt) {
     const c2 = {
-      styles: { brawler: { level: 1, xp: 0, aptitude: apt.brawler ?? "fair" }, swordsman: { level: 1, xp: 0, aptitude: apt.swordsman ?? "fair" } },
+      styles: {
+        brawler: { level: 1, xp: 0, aptitude: apt.brawler ?? "fair" },
+        swordsman: { level: 1, xp: 0, aptitude: apt.swordsman ?? "fair" },
+        sniper: { level: 1, xp: 0, aptitude: apt.sniper ?? "fair" }
+      },
       moves: {},
-      loadout: ["jab", "haymaker", "lowKick", "clinch"],
+      loadouts: { ...START_LOADOUTS },
+      prof: {},
+      ammo: { ...START_AMMO[bg] ?? {} },
       gear: [],
       nextGearId: 1,
       equipped: { weapon: null, armour: null },
@@ -2439,12 +2511,13 @@ button.move { border-color: #5d7a9a; }
       fought: []
     };
     for (const m of START_MOVES) c2.moves[m] = { mastery: 0, uses: 0 };
-    for (const g of START_GEAR[bg] ?? []) addGear(c2, g, 0.9);
-    const weapon = c2.gear.find((g) => GEAR[g.id].slot === "weapon");
-    if (weapon) {
-      c2.equipped.weapon = weapon.uid;
-      if (GEAR[weapon.id].style === "swordsman") c2.loadout = ["quickCut", "thrust", "overheadCleave", "guardStance"];
+    for (const g of START_GEAR[bg] ?? []) {
+      addGear(c2, g, 0.9);
+      const prof = GEAR[g].prof;
+      if (prof && PROFICIENCIES[prof]) c2.prof[prof] = 10;
     }
+    const weapon = c2.gear.find((g) => GEAR[g.id].slot === "weapon");
+    if (weapon) c2.equipped.weapon = weapon.uid;
     return c2;
   }
   function addGear(c2, id, quality = 1) {
@@ -2466,6 +2539,33 @@ button.move { border-color: #5d7a9a; }
   function hasKit(p, id) {
     return p.combat.gear.some((g) => g.id === id);
   }
+  function styleName(s) {
+    return STYLES[s].name;
+  }
+  function profInHand(p) {
+    const w = weaponOf(p);
+    const prof = w ? gearDef(w).prof : void 0;
+    return prof && PROFICIENCIES[prof] ? prof : null;
+  }
+  function profLevel(p, prof) {
+    return prof ? p.combat.prof[prof] ?? 0 : 0;
+  }
+  function gainProf(p, prof, amount) {
+    const style = PROFICIENCIES[prof]?.style;
+    if (!style) return;
+    const cur = p.combat.prof[prof] ?? 0;
+    const apt = APTITUDE_INFO[p.combat.styles[style].aptitude];
+    const cap5 = Math.min(100, apt.ceiling + 5);
+    if (cur >= cap5) return;
+    p.combat.prof[prof] = Math.min(cap5, cur + amount * apt.growth * (1 - cur / 110));
+  }
+  function ammoInHand(p) {
+    const w = weaponOf(p);
+    return w ? gearDef(w).ammo ?? null : null;
+  }
+  function ammoName(a) {
+    return AMMO[a].name.toLowerCase();
+  }
   function currentStyle(p) {
     const w = weaponOf(p);
     return w ? GEAR[w.id].style ?? "brawler" : "brawler";
@@ -2482,14 +2582,21 @@ button.move { border-color: #5d7a9a; }
     if (!item || gearDef(item).slot !== slot) return "You can't use that.";
     p.combat.equipped[slot] = uid;
     const style = slot === "weapon" ? gearDef(item).style ?? "brawler" : currentStyle(p);
-    if (slot === "weapon") p.combat.loadout = defaultLoadout(p, style);
+    if (!p.combat.loadouts[style]) p.combat.loadouts[style] = defaultLoadout(p, style);
     return `You ready your ${gearDef(item).name.toLowerCase()}.`;
   }
   function defaultLoadout(p, style) {
     const known = knownMoves(p).filter((m) => MOVES[m].style === style && usable(p, m));
     const stances = known.filter((m) => MOVES[m].stance);
     const attacks = known.filter((m) => !MOVES[m].stance);
-    return [...attacks.slice(0, LOADOUT_SIZE - (stances.length ? 1 : 0)), ...stances.slice(0, 1)].slice(0, LOADOUT_SIZE);
+    return [...attacks.slice(0, loadoutSlots(p.combat.styles[style].level)), ...stances.slice(0, 1)];
+  }
+  function activeLoadout(p) {
+    const style = currentStyle(p);
+    return p.combat.loadouts[style] ?? defaultLoadout(p, style);
+  }
+  function loadoutRoom(p, style) {
+    return { attacks: loadoutSlots(p.combat.styles[style].level), stances: 1 };
   }
   function knownMoves(p) {
     return MOVE_IDS.filter((m) => p.combat.moves[m]);
@@ -2498,8 +2605,20 @@ button.move { border-color: #5d7a9a; }
     const def = MOVES[m];
     return def.tier <= maxMoveTier(p.combat.styles[def.style].level);
   }
-  function setLoadout(p, moves) {
-    p.combat.loadout = moves.filter((m) => p.combat.moves[m]).slice(0, LOADOUT_SIZE);
+  function setLoadout(p, style, moves) {
+    const room = loadoutRoom(p, style);
+    const ok = moves.filter((m, i) => p.combat.moves[m] && MOVES[m].style === style && moves.indexOf(m) === i);
+    const attacks = ok.filter((m) => !MOVES[m].stance).slice(0, room.attacks);
+    const stances = ok.filter((m) => MOVES[m].stance).slice(0, room.stances);
+    p.combat.loadouts[style] = [...attacks, ...stances];
+  }
+  function learnMove(p, m) {
+    if (p.combat.moves[m]) return false;
+    p.combat.moves[m] = { mastery: 0, uses: 0 };
+    const style = MOVES[m].style;
+    const cur = p.combat.loadouts[style] ?? defaultLoadout(p, style);
+    setLoadout(p, style, [...cur, m]);
+    return true;
   }
   function gainStyleXp(p, style, amount) {
     const st = p.combat.styles[style];
@@ -2518,7 +2637,7 @@ button.move { border-color: #5d7a9a; }
     if (st.level >= APTITUDE_INFO[st.aptitude].ceiling) return "You've reached the limit of your talent for this style.";
     st.xp -= cost;
     st.level++;
-    return `${style === "brawler" ? "Brawler" : "Swordsman"} is now level ${st.level}.`;
+    return `${styleName(style)} is now level ${st.level}.${loadoutSlots(st.level) > loadoutSlots(st.level - 1) ? " You can bring one more move into fights." : ""}`;
   }
   function count(p, counter, n = 1) {
     p.combat.counters[counter] = (p.combat.counters[counter] ?? 0) + n;
@@ -2529,7 +2648,7 @@ button.move { border-color: #5d7a9a; }
       const def = MOVES[m];
       if (p.combat.moves[m] || !def.discover) continue;
       if ((p.combat.counters[def.discover.counter] ?? 0) >= def.discover.need) {
-        p.combat.moves[m] = { mastery: 0, uses: 0 };
+        learnMove(p, m);
         out.push(def.name);
       }
     }
@@ -2542,6 +2661,20 @@ button.move { border-color: #5d7a9a; }
   }
   function gearForSale(state, loc) {
     return Object.keys(GEAR).filter((g) => GEAR[g].sold.includes(loc) && state.village.locations.includes(loc));
+  }
+  function ammoForSale(state, loc) {
+    return Object.keys(AMMO).filter((a) => AMMO[a].sold.includes(loc) && state.village.locations.includes(loc));
+  }
+  function ammoPrice(state, a) {
+    return Math.max(1, Math.round(AMMO[a].price * (0.8 + 0.2 * (state.village.goods.tools.price / 60))));
+  }
+  function buyAmmo(state, p, a) {
+    const price = ammoPrice(state, a);
+    if (p.money < price) return "You can't afford it.";
+    p.money -= price;
+    state.village.coin += price;
+    p.combat.ammo[a] = (p.combat.ammo[a] ?? 0) + AMMO[a].bundle;
+    return `You bought ${AMMO[a].bundle} ${ammoName(a)} for ${price} b.`;
   }
   function mapsForSale(loc) {
     return Object.keys(MAPS).filter((m) => MAPS[m].sold.includes(loc));
@@ -2557,6 +2690,7 @@ button.move { border-color: #5d7a9a; }
     p.money -= price;
     state.village.coin += price;
     const item = addGear(p.combat, id, 0.85 + 0.15 * (p.combat.nextGearId * 37 % 10) / 10);
+    if (id === "throwingKnives") p.combat.ammo.knives = (p.combat.ammo.knives ?? 0) + 4;
     if (GEAR[id].slot === "armour" && p.combat.equipped.armour === null) p.combat.equipped.armour = item.uid;
     return `You bought a ${GEAR[id].name.toLowerCase()} for ${price} b.`;
   }
@@ -2631,6 +2765,7 @@ button.move { border-color: #5d7a9a; }
     return state;
   }
   function migrate(raw) {
+    var _a;
     if (raw.saveVersion > SAVE_VERSION) {
       throw new Error(`Save is from a newer version (v${raw.saveVersion}) of the game.`);
     }
@@ -2673,6 +2808,27 @@ button.move { border-color: #5d7a9a; }
       s.board = initBoard(s, Math.floor(s.time / 1440));
       if (s.player) s.board.done.push("opening");
       raw.saveVersion = 6;
+    }
+    if (raw.saveVersion === 6) {
+      const s = raw;
+      const p = s.player;
+      if (p) {
+        const c2 = p.combat;
+        const old = c2.loadout ?? [];
+        delete c2.loadout;
+        c2.styles.sniper = { level: 1, xp: 0, aptitude: "fair" };
+        c2.loadouts = { ...START_LOADOUTS };
+        const style = old[0] ? MOVES[old[0]].style : "brawler";
+        if (old.length) c2.loadouts[style] = old;
+        c2.prof = {};
+        c2.ammo = {};
+        for (const m of START_MOVES) (_a = c2.moves)[m] ?? (_a[m] = { mastery: 0, uses: 0 });
+        for (const g of c2.gear) {
+          const prof = GEAR[g.id].prof;
+          if (prof && PROFICIENCIES[prof]) c2.prof[prof] = Math.max(c2.prof[prof] ?? 0, 10);
+        }
+      }
+      raw.saveVersion = 7;
     }
     return raw;
   }
@@ -6993,10 +7149,12 @@ button.move { border-color: #5d7a9a; }
   function startFight(p, g, opener, hunt = false) {
     const foes = g.hp.map((_, i) => foeFromGroup(g, i));
     const max = maxFightStamina(p);
+    const ranged = currentStyle(p) === "sniper";
+    const range = opener === "them" ? "close" : ranged && (opener === "you" || hunt) ? "far" : hunt ? "close" : ranged ? "far" : "mid";
     const f = {
       groupId: g.id,
       foes,
-      range: opener === "them" || hunt ? "close" : "mid",
+      range,
       turn: 0,
       stamina: Math.round(max * (0.45 + p.needs.energy / 180)),
       maxStamina: max,
@@ -7033,12 +7191,16 @@ button.move { border-color: #5d7a9a; }
     const opts2 = [];
     const style = currentStyle(p);
     const w = weaponOf(p);
-    for (const m of p.combat.loadout) {
+    const ammo = ammoInHand(p);
+    for (const m of activeLoadout(p)) {
       const def = MOVES[m];
       let blocked = null;
-      if (!usable(p, m)) blocked = `Needs ${def.style} level ${def.tier === 2 ? 10 : 20}.`;
-      else if (def.style !== style) blocked = def.style === "swordsman" ? "Needs a blade in hand." : "Put your blade away for this.";
+      const need = def.ammo ?? 1;
+      if (!usable(p, m)) blocked = `Needs ${styleName(def.style)} level ${[0, 1, 10, 20, 35, 50, 70, 90][def.tier]}.`;
+      else if (def.style !== style) blocked = def.style === "swordsman" ? "Needs a blade in hand." : def.style === "sniper" ? "Needs a ranged weapon in hand." : "Put your weapon away for this.";
       else if (def.weapon === "unarmed" && w && gearDef(w).style !== "brawler") blocked = "Your hands aren't free.";
+      else if (def.profs && !def.profs.includes(profInHand(p) ?? "fists")) blocked = `Only with a ${def.profs.join(" or ")}.`;
+      else if (def.weapon === "ranged" && !def.stance && ammo && (p.combat.ammo[ammo] ?? 0) < need) blocked = `Out of ${ammoName(ammo)}.`;
       else if (!def.ranges.includes(f.range)) blocked = `Only from ${def.ranges.map((r) => RANGE_NAMES[r].toLowerCase()).join(" or ")} range.`;
       else if (def.effects?.choke && f.grappling === null) blocked = "You have to be grappling.";
       else if (def.effects?.counter && !f.defended) blocked = "Only right after you dodge or parry.";
@@ -7096,6 +7258,7 @@ button.move { border-color: #5d7a9a; }
       case "back":
         f.range = RANGES[Math.min(RANGES.length - 1, RANGES.indexOf(f.range) + 1)];
         f.stamina -= 3;
+        count(p, "backoffs");
         f.log.push(`You back off. (${RANGE_NAMES[f.range]} range)`);
         break;
       case "defend":
@@ -7144,7 +7307,7 @@ button.move { border-color: #5d7a9a; }
     if (!w) return { mult: 1, acc: 0, style: "brawler", cutting: false, str: 0 };
     const def = gearDef(w);
     const edge = def.style === "swordsman" ? 0.6 + 0.4 * (w.edge / 100) : 1;
-    return { mult: (def.damage ?? 1) * w.quality * edge, acc: def.acc ?? 0, style: def.style ?? "brawler", cutting: dmg === "cut" && w.id !== "woodenSword", str: def.str ?? 0 };
+    return { mult: (def.damage ?? 1) * w.quality * edge, acc: def.acc ?? 0, style: def.style ?? "brawler", cutting: dmg === "cut" && w.id !== "woodenSword" && def.style !== "brawler", str: def.str ?? 0 };
   }
   function partFor(rng) {
     const r = rng.next();
@@ -7170,40 +7333,63 @@ button.move { border-color: #5d7a9a; }
     }
     if (def.momentum < 0) f.momentum += def.momentum;
     const w = weaponDamage(p, def.dmg);
+    const ranged = def.weapon === "ranged";
+    const prof = profInHand(p);
+    const pl = profLevel(p, prof);
+    const ammo = ranged ? ammoInHand(p) : null;
+    if (ammo) {
+      const n = def.ammo ?? 1;
+      p.combat.ammo[ammo] = Math.max(0, (p.combat.ammo[ammo] ?? 0) - n);
+      f.ammoUsed = { ...f.ammoUsed ?? {}, [ammo]: (f.ammoUsed?.[ammo] ?? 0) + n };
+    }
     const strShort = w.str > p.attributes.strength.level ? (w.str - p.attributes.strength.level) * 2 : 0;
-    let att = 20 + st.level * 1.5 + p.attributes.agility.level * 0.5 + p.attributes.perception.level * 0.2 + def.acc + w.acc + f.momentum * 3 + rec.mastery * 0.1 - strShort;
+    const aim = ranged ? p.attributes.perception.level * 0.5 + p.attributes.agility.level * 0.25 : p.attributes.agility.level * 0.5 + p.attributes.perception.level * 0.2;
+    let att = 20 + st.level * 1.5 + aim + def.acc + w.acc + f.momentum * 3 + rec.mastery * 0.1 + pl * 0.15 - strShort;
     if (def.effects?.firstTurn && f.turn === 1) att += def.effects.firstTurn;
     if (def.effects?.counter && wasDefended) att += 15;
+    const stance = f.stance ? MOVES[f.stance] : null;
+    if (stance?.effects?.accuracy) att += stance.effects.accuracy;
+    if (ranged && (f.range === "close" || f.range === "grapple") && m !== "pointBlank" && m !== "snapShot" && m !== "retreatingShot") att -= 15;
+    if (ranged && f.range === "far" && m !== "aimedShot") att -= 5;
     if (f.stamina <= 0) att -= 15;
     att *= performanceMultiplier(p);
     let dfn = (foe.def ?? fdef.def) + (foe.down ? -20 : 0) + (foe.stagger > 0 ? -10 : 0);
     if (f.grappling === ti) dfn -= 10;
     const chance = clamp7(0.55 + (att - dfn) / 100, 0.05, 0.95);
-    const targets = def.effects?.hitsAll ? activeFoes(f).filter((i) => f.range === "close" || i === ti) : [ti];
+    const targets = def.effects?.hitsAll ? activeFoes(f).filter((i) => f.range === "close" || f.range === "mid" || i === ti) : [ti];
     if (def.effects?.toRange) f.range = def.effects.toRange;
     let any = false;
-    for (const i of targets) {
+    const swings = def.effects?.hits ?? 1;
+    for (const i of targets) for (let k = 0; k < swings; k++) {
       const t = f.foes[i];
+      if (t.out) continue;
       if (!rng.chance(chance)) {
         f.log.push(`Your ${def.name.toLowerCase()} misses ${i === ti ? "" : "one of them"}`.trim() + ".");
         continue;
       }
       any = true;
       const loc = partFor(rng);
-      const strF = def.dmg === "blunt" || !w.cutting ? 0.55 + p.attributes.strength.level / 40 : 0.4 + (p.attributes.strength.level + p.attributes.agility.level) / 80;
+      const strF = ranged ? prof === "firearms" ? 0.8 + p.attributes.perception.level / 100 : 0.5 + (p.attributes.strength.level + p.attributes.perception.level) / 90 : def.dmg === "blunt" || !w.cutting ? 0.55 + p.attributes.strength.level / 40 : 0.4 + (p.attributes.strength.level + p.attributes.agility.level) / 80;
       const spent = def.momentum < 0 ? -def.momentum : 0;
-      let dmg = def.power * w.mult * strF * (1 + spent * 0.25) * (1 + rec.mastery / 200) * (0.8 + rng.next() * 0.4) * loc.mult;
-      const crit = rng.chance(0.07);
+      let dmg = def.power * w.mult * strF * (1 + spent * 0.25) * (1 + rec.mastery / 200) * (1 + pl / 200) * (0.8 + rng.next() * 0.4) * loc.mult;
+      const crit = rng.chance(0.07 + (ranged && loc.part === "head" ? 0.05 : 0));
       if (crit) dmg *= 1.6;
       dmg = Math.max(0.5, dmg - fdef.armour * (def.dmg === "cut" && w.cutting ? 0.7 : 1));
       t.hp -= dmg;
       const bits = [`${dmg.toFixed(0)} damage`];
       if (w.cutting && def.dmg === "cut") {
         t.bleed += (def.effects?.bleed ?? 0) + dmg * 0.06;
-        count(p, "cuts");
-        const wi = weaponOf(p);
-        if (wi) wi.edge = Math.max(0, wi.edge - 0.4);
-      } else count(p, f.grappling !== null ? "grappleHits" : "punches");
+        if (w.style === "swordsman") {
+          count(p, "cuts");
+          const wi = weaponOf(p);
+          if (wi) wi.edge = Math.max(0, wi.edge - 0.4);
+        }
+      } else if (!ranged) count(p, f.grappling !== null ? "grappleHits" : "punches");
+      if (ranged) {
+        count(p, "rangedHits");
+        if (ammo === "stones") count(p, "stoneHits");
+        if (ammo === "arrows") count(p, "arrowHits");
+      }
       if (loc.part === "head" && rng.chance(0.35)) {
         t.stagger = Math.max(t.stagger, 1);
         bits.push("staggered");
@@ -7235,14 +7421,34 @@ button.move { border-color: #5d7a9a; }
       }
       if (def.momentum > 0) f.momentum = Math.min(5, f.momentum + def.momentum);
       if (m === "headbutt") p.health.parts.head -= 1;
-      f.log.push(`${crit ? "A perfect " : "Your "}${def.name.toLowerCase()} lands on ${i === ti ? "the" : "another"} ${t.name.toLowerCase()}'s ${loc.part}: ${bits.join(", ")}.`);
+      f.log.push(`${crit ? "A perfect " : "Your "}${def.name.toLowerCase()} ${ranged ? "hits" : "lands on"} ${i === ti ? "the" : "another"} ${t.name.toLowerCase()}'s ${loc.part}: ${bits.join(", ")}.`);
       if (t.hp <= 0 && !t.out) t.out = fdef.human && rng.chance(0.6) ? "ko" : "dead";
       if (t.out) f.log.push(`The ${t.name.toLowerCase()} ${t.out === "dead" ? fdef.human ? "falls and doesn't get up" : "is dead" : "is out cold"}.`);
     }
+    if (prof) gainProf(p, prof, any ? 0.5 * Math.max(1, fdef.tier) : 0.2);
+    if (def.effects?.backOff && f.grappling === null) {
+      f.range = RANGES[Math.min(RANGES.length - 1, RANGES.indexOf(f.range) + 1)];
+      count(p, "backoffs");
+      f.log.push(`You step back as you shoot. (${RANGE_NAMES[f.range]} range)`);
+    }
+    if (ammo && (p.combat.ammo[ammo] ?? 0) <= 0) f.log.push(`That was your last of the ${ammoName(ammo)}.`);
     if (f.turn === 1 && any) count(p, "firstStrikes");
     const xp = (any ? 2 : 1) * Math.max(1, fdef.tier) ** 1.3;
     f.xp[def.style] = (f.xp[def.style] ?? 0) + xp;
-    trainAttribute(p, def.dmg === "cut" ? "agility" : "strength", 0.3, state.time, fdef.tier * 12);
+    trainAttribute(p, ranged ? "perception" : def.dmg === "cut" ? "agility" : "strength", 0.3, state.time, fdef.tier * 12);
+  }
+  function recoverAmmo(p, f, rng) {
+    if (!f.ammoUsed || f.result === "fled" || f.result === "lost" || f.result === "surrendered") return null;
+    const got = [];
+    for (const [a, n] of Object.entries(f.ammoUsed)) {
+      let back = 0;
+      for (let i = 0; i < n; i++) if (rng.chance(AMMO[a].recover)) back++;
+      if (back) {
+        p.combat.ammo[a] = (p.combat.ammo[a] ?? 0) + back;
+        got.push(`${back} ${ammoName(a)}`);
+      }
+    }
+    return got.length ? `You gather up ${got.join(" and ")}.` : null;
   }
   function foeAttack(def, foe, range, rng) {
     const options = def.attacks.filter((a2) => a2.range ? a2.range === range : range === "close" || range === "grapple");
@@ -7299,6 +7505,10 @@ button.move { border-color: #5d7a9a; }
     }
     let atk = foeAttack(def, foe, f.range, rng);
     if (!atk) {
+      if (foe.slowed && rng.chance(0.5)) {
+        f.log.push(`The ${foe.name.toLowerCase()} limps toward you.`);
+        return;
+      }
       f.range = RANGES[Math.max(1, RANGES.indexOf(f.range) - 1)];
       f.log.push(`The ${foe.name.toLowerCase()} closes in. (${RANGE_NAMES[f.range]} range)`);
       return;
@@ -7308,7 +7518,7 @@ button.move { border-color: #5d7a9a; }
     const wdef = w ? gearDef(w) : null;
     const stance = f.stance ? MOVES[f.stance] : null;
     let dfn = 15 + p.skills.dodge.level * 0.5 + p.attributes.agility.level * 0.4 + (stance?.effects?.defence ?? 0);
-    const parry = wdef ? (wdef.parry ?? 0) + p.skills.parry.level * 0.4 + p.combat.styles[wdef.style ?? "brawler"].level : 0;
+    const parry = wdef && wdef.style !== "sniper" ? (wdef.parry ?? 0) + p.skills.parry.level * 0.4 + p.combat.styles[wdef.style ?? "brawler"].level + profLevel(p, profInHand(p)) * 0.1 : 0;
     dfn = Math.max(dfn, 15 + parry + p.attributes.agility.level * 0.3 + (stance?.effects?.defence ?? 0));
     const arm = armourOf(p);
     if (arm) dfn -= (gearDef(arm).agiPenalty ?? 0) * 2;
@@ -9726,6 +9936,21 @@ button.move { border-color: #5d7a9a; }
     if (t === "edge" || t === "deep" || t === "farmland") {
       add({ id: "hunt", label: "Look for game", detail: "Search for tracks. Snares help with small game.", minutes: 90, activity: { kind: "work", effort: 1.2 }, run: (s, r) => huntSearch(s, r) });
     }
+    if (t === "beach") {
+      add({
+        id: "stones",
+        label: "Pick up sling stones",
+        detail: `Smooth, round ones. You have ${p.combat.ammo.stones ?? 0}.`,
+        minutes: 30,
+        activity: { kind: "work", effort: 0.7 },
+        blocked: (p.combat.ammo.stones ?? 0) >= 60 ? "Your pockets are full of stones." : null,
+        run: (s, r) => {
+          const n = r.int(8, 15);
+          s.player.combat.ammo.stones = (s.player.combat.ammo.stones ?? 0) + n;
+          return [`You pick out ${n} good stones.`];
+        }
+      });
+    }
     if (t === "beach" || t === "cliffs") {
       add({ id: "fish", label: "Fish from the rocks", detail: "A line and some patience.", minutes: 120, activity: { kind: "work", effort: 0.8 }, blocked: state.weather.kind === "Storm" ? "Not in a storm." : null, run: (s, r) => fishRun(s, r) });
     }
@@ -10853,8 +11078,10 @@ ${e.stack ?? ""}` : String(e);
     const mult = f.result === "won" ? 1 : f.result === "lost" ? 0.5 : 0.3;
     for (const [s, xp] of Object.entries(f.xp)) {
       const got = gainStyleXp(p, s, xp * mult * 4);
-      if (got >= 1) lines.push(`+${got.toFixed(0)} ${s === "brawler" ? "Brawler" : "Swordsman"} XP.`);
+      if (got >= 1) lines.push(`+${got.toFixed(0)} ${styleName(s)} XP.`);
     }
+    const picked = recoverAmmo(p, f, rng);
+    if (picked) lines.push(picked);
     const g = f.groupId !== null ? groupAt(state, f.groupId) : void 0;
     if (g) {
       const left = f.foes.map((x, i) => ({ x, i })).filter(({ x }) => !x.out || x.out === "fled");
@@ -11334,7 +11561,7 @@ ${e.stack ?? ""}` : String(e);
     const other = opts2.filter((o) => o.kind !== "move");
     return `<div class="modal-back"><section class="panel fight">
     <header class="talk-head"><div><h2>Fight: ${esc(f.foes.length > 1 ? `${f.foes.length} ${CREATURES[f.foes[0].creature].plural}` : f.foes[0].name)}</h2>
-      <p class="fine">Turn ${f.turn} \xB7 Range: <b>${esc(RANGE_NAMES[f.range])}</b> \xB7 ${esc(w ? gearDef(w).name : "Bare hands")}${f.stance ? ` \xB7 ${esc(MOVES[f.stance].name)}` : ""}${f.down ? " \xB7 <b>You're down</b>" : ""}</p></div></header>
+      <p class="fine">Turn ${f.turn} \xB7 Range: <b>${esc(RANGE_NAMES[f.range])}</b> \xB7 ${esc(w ? gearDef(w).name : "Bare hands")}${w && gearDef(w).ammo ? ` (${p.combat.ammo[gearDef(w).ammo] ?? 0} ${esc(AMMO[gearDef(w).ammo].name.toLowerCase())})` : ""}${f.stance ? ` \xB7 ${esc(MOVES[f.stance].name)}` : ""}${f.down ? " \xB7 <b>You're down</b>" : ""}</p></div></header>
     <div class="ranges">${RANGES.map((r) => `<span class="${r === f.range ? "on" : ""}">${esc(RANGE_NAMES[r])}</span>`).join("")}</div>
     <div class="foes">${foes}</div>
     <div class="you-fight">
@@ -11390,30 +11617,44 @@ ${e.stack ?? ""}` : String(e);
       <td><button class="mini" data-raise="${s}" ${canRaiseStyle(p, s) ? "" : "disabled"}>Raise</button></td></tr>`;
     }).join("");
     const known = knownMoves(p);
-    const moves = MOVE_IDS.map((m) => {
-      const def = MOVES[m];
-      const have = known.includes(m);
-      const inLoadout = c2.loadout.includes(m);
-      const rec = c2.moves[m];
-      const prog = discoveryProgress(p, m);
-      return `<tr class="${have ? "" : "dim"}">
-      <td>${have ? `<input type="checkbox" data-load="${m}" ${inLoadout ? "checked" : ""} ${!inLoadout && c2.loadout.length >= LOADOUT_SIZE ? "disabled" : ""}>` : ""}</td>
-      <td><b>${esc(def.name)}</b> <span class="fine">${esc(STYLES[def.style].name)} \xB7 ${esc(MOVE_TIERS[def.tier] ?? "")}${def.stance ? " \xB7 stance" : ""}</span><div class="fine">${esc(def.description)}</div></td>
+    const inHand = currentStyle(p);
+    const moves = STYLE_IDS.map((sty) => {
+      const lo = c2.loadouts[sty] ?? defaultLoadout(p, sty);
+      const slots = loadoutSlots(c2.styles[sty].level);
+      const attacksIn = lo.filter((m) => !MOVES[m].stance).length;
+      const stancesIn = lo.filter((m) => MOVES[m].stance).length;
+      const rows = MOVE_IDS.filter((m) => MOVES[m].style === sty).map((m) => {
+        const def = MOVES[m];
+        const have = known.includes(m);
+        const inLoadout = lo.includes(m);
+        const full = def.stance ? stancesIn >= 1 : attacksIn >= slots;
+        const rec = c2.moves[m];
+        const prog = discoveryProgress(p, m);
+        return `<tr class="${have ? "" : "dim"}">
+      <td>${have ? `<input type="checkbox" data-load="${m}" data-lstyle="${sty}" ${inLoadout ? "checked" : ""} ${!inLoadout && full ? "disabled" : ""}>` : ""}</td>
+      <td><b>${esc(def.name)}</b> <span class="fine">${esc(MOVE_TIERS[def.tier] ?? "")}${def.stance ? " \xB7 stance" : ""}${def.profs ? ` \xB7 ${esc(def.profs.map((x) => PROFICIENCIES[x]?.name ?? x).join("/"))} only` : ""}</span><div class="fine">${esc(def.description)}</div></td>
       <td class="fine">${have ? usable(p, m) ? `mastery ${Math.round(rec?.mastery ?? 0)}` : "style level too low" : esc(`${def.learn}${prog ? ` (${prog})` : ""}`)}</td></tr>`;
+      }).join("");
+      return `<h3>${esc(STYLES[sty].name)} moves <span class="fine">(${attacksIn}/${slots} moves + ${stancesIn}/1 stance${sty === inHand ? " \xB7 <b>in use now</b>" : ""})</span></h3><table class="table">${rows}</table>`;
     }).join("");
+    const profs = Object.keys(PROFICIENCIES).filter((x) => (c2.prof[x] ?? 0) >= 0.5).map((x) => `<li>${esc(PROFICIENCIES[x].name)} ${bar(Math.min(1, (c2.prof[x] ?? 0) / 100), `${Math.floor(c2.prof[x] ?? 0)}`)}</li>`).join("");
+    const ammo = Object.keys(AMMO).filter((a) => (c2.ammo[a] ?? 0) > 0).map((a) => `${c2.ammo[a]} ${esc(AMMO[a].name.toLowerCase())}`).join(", ");
     const gear = c2.gear.map((g) => {
       const def = gearDef(g);
       const on = c2.equipped.weapon === g.uid || c2.equipped.armour === g.uid;
       const btn = g.id === "bottledMap" ? `<button class="mini" data-openbottle>Open it</button>` : def.slot === "kit" || def.slot === "valuable" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
-      return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? ' <span class="tag good">in use</span>' : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}, damage \xD7${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : "kit"} \xB7 quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` \xB7 edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
+      return `<li><b>${esc(g.name ?? def.name)}</b>${def.rarity ? ` <span class="tag">${esc(def.rarity)}</span>` : ""}${on ? ' <span class="tag good">in use</span>' : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}${def.prof && PROFICIENCIES[def.prof] ? ` (${esc(PROFICIENCIES[def.prof].name.toLowerCase())})` : ""}${def.ammo ? `, fires ${esc(AMMO[def.ammo].name.toLowerCase())}` : ""}, damage \xD7${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : def.slot === "valuable" ? `worth about ${def.price} b` : "kit"} \xB7 quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` \xB7 edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
     }).join("");
     return `<section class="panel">
     <h2>Fighting</h2>
     <table class="table">${styles}</table>
     <p class="fine">Fights give style XP; spend it to raise a style. Higher levels unlock stronger moves. Some moves you work out yourself through practice.</p>
-    <h3>Moves <span class="fine">(tick up to ${LOADOUT_SIZE} to bring into fights)</span></h3>
-    <table class="table">${moves}</table>
+    <p class="fine">Tick the moves to bring into fights. Each style keeps its own set; more slots at style levels 10, 20 and 35. What's in your hands decides the style.</p>
+    ${moves}
+    <h3>Weapon skill</h3>
+    ${profs ? `<ul class="plain">${profs}</ul>` : '<p class="fine">You get better with each kind of blade or ranged weapon by using it.</p>'}
     <h3>Gear</h3>
+    ${ammo ? `<p class="fine">Ammunition: ${ammo}.</p>` : ""}
     <ul class="plain">${gear || '<li class="fine">Nothing but your fists.</li>'}</ul>
     ${p.combat.maps.length ? `<h3>Maps</h3><ul class="plain">${p.combat.maps.map((m) => `<li>${esc(MAPS[m].name)}</li>`).join("")}</ul>` : ""}
   </section>`;
@@ -11421,13 +11662,17 @@ ${e.stack ?? ""}` : String(e);
   function gearShopPanel(state) {
     const p = state.player;
     const gear = gearForSale(state, p.location);
+    const ammo = ammoForSale(state, p.location);
     const maps = mapsForSale(p.location).filter((m) => !p.combat.maps.includes(m));
-    if (!gear.length && !maps.length) return "";
+    if (!gear.length && !maps.length && !ammo.length) return "";
     return `<section class="panel"><h2>Gear and maps</h2>
     <table class="table">${gear.map((g) => {
       const def = GEAR[g];
       const price = gearPrice(state, g);
       return `<tr><td><b>${esc(def.name)}</b><div class="fine">${esc(def.description)}</div></td><td class="num">${price} b</td><td class="btns"><button data-buygear="${g}" ${p.money < price ? "disabled" : ""}>Buy</button></td></tr>`;
+    }).join("")}${ammo.map((a) => {
+      const price = ammoPrice(state, a);
+      return `<tr><td><b>${esc(AMMO[a].name)} \xD7${AMMO[a].bundle}</b><div class="fine">${esc(AMMO[a].description)} You have ${p.combat.ammo[a] ?? 0}.</div></td><td class="num">${price} b</td><td class="btns"><button data-buyammo="${a}" ${p.money < price ? "disabled" : ""}>Buy</button></td></tr>`;
     }).join("")}${maps.map((m) => `<tr><td><b>${esc(MAPS[m].name)}</b><div class="fine">${esc(MAPS[m].description)}</div></td><td class="num">${MAPS[m].price} b</td><td class="btns"><button data-buymap="${m}" ${p.money < MAPS[m].price ? "disabled" : ""}>Buy</button></td></tr>`).join("")}</table>
     ${p.combat.gear.length ? `<p class="fine">Sell gear: ${p.combat.gear.map((g) => `<button class="mini" data-sellgear="${g.uid}">${esc(gearDef(g).name)}</button>`).join(" ")}</p>` : ""}
   </section>`;
@@ -11526,12 +11771,17 @@ ${e.stack ?? ""}` : String(e);
     root2.querySelectorAll("[data-load]").forEach((cb) => {
       cb.onchange = () => app.change(() => {
         const m = cb.dataset.load;
-        const next = cb.checked ? [...p.combat.loadout, m] : p.combat.loadout.filter((x) => x !== m);
-        setLoadout(p, next);
+        const sty = cb.dataset.lstyle;
+        const cur = p.combat.loadouts[sty] ?? defaultLoadout(p, sty);
+        const next = cb.checked ? [...cur, m] : cur.filter((x) => x !== m);
+        setLoadout(p, sty, next);
       });
     });
     onClickAll(root2, "[data-buygear]", (el) => app.change(() => {
       hooks.message([buyGear(s, p, el.dataset.buygear)]);
+    }));
+    onClickAll(root2, "[data-buyammo]", (el) => app.change(() => {
+      hooks.message([buyAmmo(s, p, el.dataset.buyammo)]);
     }));
     onClickAll(root2, "[data-sellgear]", (el) => app.change(() => {
       hooks.message([sellGear(s, p, Number(el.dataset.sellgear))]);
@@ -11907,7 +12157,7 @@ ${e.stack ?? ""}` : String(e);
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.5.0")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.5.1")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -12720,6 +12970,7 @@ ${e.stack ?? ""}` : String(e);
       <button id="dbg-reveal">Reveal the whole island</button>
       <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
       <button id="dbg-xp">+500 style XP each</button>
+      <button id="dbg-bow">Hunting bow, 40 arrows, 40 stones</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
       <button id="dbg-event">Next story event</button>
@@ -12806,8 +13057,13 @@ ${e.stack ?? ""}` : String(e);
         p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
       });
       byId("dbg-xp").onclick = () => app.change(() => {
-        p.combat.styles.brawler.xp += 500;
-        p.combat.styles.swordsman.xp += 500;
+        for (const st of Object.values(p.combat.styles)) st.xp += 500;
+      });
+      byId("dbg-bow").onclick = () => app.change(() => {
+        const b2 = addGear(p.combat, "huntingBow", 1);
+        equip(p, b2.uid, "weapon");
+        p.combat.ammo.arrows = (p.combat.ammo.arrows ?? 0) + 40;
+        p.combat.ammo.stones = (p.combat.ammo.stones ?? 0) + 40;
       });
       byId("dbg-contracts").onclick = () => app.change(() => {
         for (let i = 0; i < 8; i++) {

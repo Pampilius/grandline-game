@@ -17,7 +17,8 @@ import { trainSkill } from "../player/progress";
 import { advancePlayer, die } from "../player/time";
 import { terrainAt } from "../island/generate";
 import { groupAt, removeGroup } from "../island/groups";
-import { checkDiscoveries, count, currentStyle, gainStyleXp, weaponOf } from "./gear";
+import { checkDiscoveries, count, currentStyle, gainStyleXp, styleName, weaponOf } from "./gear";
+import { recoverAmmo } from "./fight";
 import { guardNightDone, onGroupBeaten } from "../board/contracts";
 import { raidResult } from "../board/events";
 import { addDeed, addKill, takeLoot } from "../board/deeds";
@@ -48,8 +49,10 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
   const mult = f.result === "won" ? 1 : f.result === "lost" ? 0.5 : 0.3;
   for (const [s, xp] of Object.entries(f.xp) as [StyleId, number][]) {
     const got = gainStyleXp(p, s, xp * mult * 4);
-    if (got >= 1) lines.push(`+${got.toFixed(0)} ${s === "brawler" ? "Brawler" : "Swordsman"} XP.`);
+    if (got >= 1) lines.push(`+${got.toFixed(0)} ${styleName(s)} XP.`);
   }
+  const picked = recoverAmmo(p, f, rng);
+  if (picked) lines.push(picked);
   // The group on the map: casualties are gone, survivors keep their wounds.
   const g = f.groupId !== null ? groupAt(state, f.groupId) : undefined;
   if (g) {

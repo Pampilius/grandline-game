@@ -330,6 +330,7 @@ function debugPanel(): string {
       <button id="dbg-reveal">Reveal the whole island</button>
       <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
       <button id="dbg-xp">+500 style XP each</button>
+      <button id="dbg-bow">Hunting bow, 40 arrows, 40 stones</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
       <button id="dbg-event">Next story event</button>
@@ -396,7 +397,13 @@ function wireDebug(): void {
       p.inventory.bandages = (p.inventory.bandages ?? 0) + 5;
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
-    byId("dbg-xp").onclick = () => app.change(() => { p.combat.styles.brawler.xp += 500; p.combat.styles.swordsman.xp += 500; });
+    byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-bow").onclick = () => app.change(() => {
+      const b = addGear(p.combat, "huntingBow", 1);
+      equip(p, b.uid, "weapon");
+      p.combat.ammo.arrows = (p.combat.ammo.arrows ?? 0) + 40;
+      p.combat.ammo.stones = (p.combat.ammo.stones ?? 0) + 40;
+    });
     byId("dbg-contracts").onclick = () => app.change(() => { for (let i = 0; i < 8; i++) { const c = makeContract(s0, app.rng!); if (c && !duplicate(s0, c) && s0.board.contracts.filter((x) => x.status === "open").length < 5) s0.board.contracts.push(c); } tab = "board"; });
     byId("dbg-event").onclick = () => app.change(() => {
       const keys = ["firstJob", "bully", "mentor", "stranger", "lostChild", "curio", "firstFestival", "raidWarning", "raid", "shipwreck", "fever", "famousVisitor", "strangeTrader", "wanderingSmith", "oldSailor"];

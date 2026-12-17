@@ -1,7 +1,7 @@
 // Turn-based combat v1 (design 05 §4): distance bands, stamina, momentum, moves, hit
 // locations, damage into the real health system, morale, odds. Brawler and Swordsman.
 import { type Attack, type CreatureDef, type CreatureId, CREATURES } from "../../data/creatures";
-import { GEAR, type GearDef, type GearId } from "../../data/gear";
+import { AMMO, GEAR, type GearDef, type GearId } from "../../data/gear";
 import { type MoveDef, type MoveId, MOVES, type Range, RANGE_NAMES, RANGES, type StyleId } from "../../data/moves";
 import type { Rng } from "../../core/rng";
 import type { GameState } from "../../core/state";
@@ -11,7 +11,7 @@ import { trainAttribute, trainSkill } from "../player/progress";
 import { BODY_PARTS, type BodyPart, type Player } from "../player/types";
 import { playerTier } from "../people/talk";
 import { cdef } from "../island/groups";
-import { armourOf, count, currentStyle, gearDef, usable, weaponOf } from "./gear";
+import { activeLoadout, ammoInHand, ammoName, armourOf, count, currentStyle, gainProf, gearDef, profInHand, profLevel, styleName, usable, weaponOf } from "./gear";
 import type { FightState, Foe } from "./types";
 import type { Group } from "../island/types";
 
@@ -44,8 +44,11 @@ export function startFightWith(p: Player, creature: CreatureId, n: number, opene
 export function startFight(p: Player, g: Group, opener: FightState["opener"], hunt = false): FightState {
   const foes = g.hp.map((_, i) => foeFromGroup(g, i));
   const max = maxFightStamina(p);
+  // A ranged weapon in hand: if you saw them first, you start shooting from far away.
+  const ranged = currentStyle(p) === "sniper";
+  const range: Range = opener === "them" ? "close" : ranged && (opener === "you" || hunt) ? "far" : hunt ? "close" : ranged ? "far" : "mid";
   const f: FightState = {
-    groupId: g.id, foes, range: opener === "them" || hunt ? "close" : "mid", turn: 0,
+    groupId: g.id, foes, range, turn: 0,
     stamina: Math.round(max * (0.45 + p.needs.energy / 180)), maxStamina: max, momentum: 0, stance: null,
     defending: false, defended: false, grappling: null, down: false, staggered: false, opener, log: [], xp: {}, result: null, hunt,
   };
@@ -82,12 +85,16 @@ export function fightOptions(state: GameState, f: FightState): FightOption[] {
   const opts: FightOption[] = [];
   const style = currentStyle(p);
   const w = weaponOf(p);
-  for (const m of p.combat.loadout) {
+  const ammo = ammoInHand(p);
+  for (const m of activeLoadout(p)) {
     const def = MOVES[m] as MoveDef;
     let blocked: string | null = null;
-    if (!usable(p, m)) blocked = `Needs ${def.style} level ${def.tier === 2 ? 10 : 20}.`;
-    else if (def.style !== style) blocked = def.style === "swordsman" ? "Needs a blade in hand." : "Put your blade away for this.";
+    const need = def.ammo ?? 1;
+    if (!usable(p, m)) blocked = `Needs ${styleName(def.style)} level ${[0, 1, 10, 20, 35, 50, 70, 90][def.tier]}.`;
+    else if (def.style !== style) blocked = def.style === "swordsman" ? "Needs a blade in hand." : def.style === "sniper" ? "Needs a ranged weapon in hand." : "Put your weapon away for this.";
     else if (def.weapon === "unarmed" && w && gearDef(w).style !== "brawler") blocked = "Your hands aren't free.";
+    else if (def.profs && !def.profs.includes(profInHand(p) ?? "fists")) blocked = `Only with a ${def.profs.join(" or ")}.`;
+    else if (def.weapon === "ranged" && !def.stance && ammo && (p.combat.ammo[ammo] ?? 0) < need) blocked = `Out of ${ammoName(ammo)}.`;
     else if (!def.ranges.includes(f.range)) blocked = `Only from ${def.ranges.map((r) => RANGE_NAMES[r].toLowerCase()).join(" or ")} range.`;
     else if (def.effects?.choke && f.grappling === null) blocked = "You have to be grappling.";
     else if (def.effects?.counter && !f.defended) blocked = "Only right after you dodge or parry.";
@@ -141,7 +148,7 @@ export function act(state: GameState, rng: Rng, f: FightState, choice: FightOpti
   switch (choice.kind) {
     case "move": useMove(state, rng, f, choice.move!, tIdx, wasDefended); break;
     case "closer": f.range = RANGES[Math.max(0, RANGES.indexOf(f.range) - 1)]!; f.stamina -= 3; f.log.push(`You close in. (${RANGE_NAMES[f.range]} range)`); break;
-    case "back": f.range = RANGES[Math.min(RANGES.length - 1, RANGES.indexOf(f.range) + 1)]!; f.stamina -= 3; f.log.push(`You back off. (${RANGE_NAMES[f.range]} range)`); break;
+    case "back": f.range = RANGES[Math.min(RANGES.length - 1, RANGES.indexOf(f.range) + 1)]!; f.stamina -= 3; count(p, "backoffs"); f.log.push(`You back off. (${RANGE_NAMES[f.range]} range)`); break;
     case "defend":
       if (f.down) { f.down = false; f.log.push("You scramble back to your feet."); }
       else {
@@ -178,7 +185,7 @@ function weaponDamage(p: Player, dmg: "blunt" | "cut"): { mult: number; acc: num
   if (!w) return { mult: 1, acc: 0, style: "brawler", cutting: false, str: 0 };
   const def = gearDef(w);
   const edge = def.style === "swordsman" ? 0.6 + 0.4 * (w.edge / 100) : 1;
-  return { mult: (def.damage ?? 1) * w.quality * edge, acc: def.acc ?? 0, style: def.style ?? "brawler", cutting: dmg === "cut" && w.id !== "woodenSword", str: def.str ?? 0 };
+  return { mult: (def.damage ?? 1) * w.quality * edge, acc: def.acc ?? 0, style: def.style ?? "brawler", cutting: dmg === "cut" && w.id !== "woodenSword" && def.style !== "brawler", str: def.str ?? 0 };
 }
 
 function partFor(rng: Rng): { part: "head" | "body" | "limb"; mult: number } {
@@ -205,37 +212,64 @@ function useMove(state: GameState, rng: Rng, f: FightState, m: MoveId, ti: numbe
   }
   if (def.momentum < 0) f.momentum += def.momentum;
   const w = weaponDamage(p, def.dmg);
+  const ranged = def.weapon === "ranged";
+  const prof = profInHand(p);
+  const pl = profLevel(p, prof);
+  // Ammunition: every shot uses some (design 05: Sniper).
+  const ammo = ranged ? ammoInHand(p) : null;
+  if (ammo) {
+    const n = def.ammo ?? 1;
+    p.combat.ammo[ammo] = Math.max(0, (p.combat.ammo[ammo] ?? 0) - n);
+    f.ammoUsed = { ...(f.ammoUsed ?? {}), [ammo]: (f.ammoUsed?.[ammo] ?? 0) + n };
+  }
   const strShort = w.str > p.attributes.strength.level ? (w.str - p.attributes.strength.level) * 2 : 0;
-  let att = 20 + st.level * 1.5 + p.attributes.agility.level * 0.5 + p.attributes.perception.level * 0.2 + def.acc + w.acc + f.momentum * 3 + rec.mastery * 0.1 - strShort;
+  const aim = ranged ? p.attributes.perception.level * 0.5 + p.attributes.agility.level * 0.25 : p.attributes.agility.level * 0.5 + p.attributes.perception.level * 0.2;
+  let att = 20 + st.level * 1.5 + aim + def.acc + w.acc + f.momentum * 3 + rec.mastery * 0.1 + pl * 0.15 - strShort;
   if (def.effects?.firstTurn && f.turn === 1) att += def.effects.firstTurn;
   if (def.effects?.counter && wasDefended) att += 15;
+  const stance = f.stance ? (MOVES[f.stance] as MoveDef) : null;
+  if (stance?.effects?.accuracy) att += stance.effects.accuracy;
+  // Bows and slings are clumsy up close; at far range everything is harder to hit.
+  if (ranged && (f.range === "close" || f.range === "grapple") && m !== "pointBlank" && m !== "snapShot" && m !== "retreatingShot") att -= 15;
+  if (ranged && f.range === "far" && m !== "aimedShot") att -= 5;
   if (f.stamina <= 0) att -= 15;
   att *= performanceMultiplier(p);
   let dfn = (foe.def ?? fdef.def) + (foe.down ? -20 : 0) + (foe.stagger > 0 ? -10 : 0);
   if (f.grappling === ti) dfn -= 10;
   const chance = clamp(0.55 + (att - dfn) / 100, 0.05, 0.95);
-  const targets = def.effects?.hitsAll ? activeFoes(f).filter((i) => f.range === "close" || i === ti) : [ti];
+  const targets = def.effects?.hitsAll ? activeFoes(f).filter((i) => f.range === "close" || f.range === "mid" || i === ti) : [ti];
   if (def.effects?.toRange) f.range = def.effects.toRange;
   let any = false;
-  for (const i of targets) {
+  const swings = def.effects?.hits ?? 1;
+  for (const i of targets) for (let k = 0; k < swings; k++) {
     const t = f.foes[i]!;
+    if (t.out) continue;
     if (!rng.chance(chance)) { f.log.push(`Your ${def.name.toLowerCase()} misses ${i === ti ? "" : "one of them"}`.trim() + "."); continue; }
     any = true;
     const loc = partFor(rng);
-    const strF = def.dmg === "blunt" || !w.cutting ? 0.55 + p.attributes.strength.level / 40 : 0.4 + (p.attributes.strength.level + p.attributes.agility.level) / 80;
+    const strF = ranged
+      ? (prof === "firearms" ? 0.8 + p.attributes.perception.level / 100 : 0.5 + (p.attributes.strength.level + p.attributes.perception.level) / 90)
+      : def.dmg === "blunt" || !w.cutting ? 0.55 + p.attributes.strength.level / 40 : 0.4 + (p.attributes.strength.level + p.attributes.agility.level) / 80;
     const spent = def.momentum < 0 ? -def.momentum : 0;
-    let dmg = def.power * w.mult * strF * (1 + spent * 0.25) * (1 + rec.mastery / 200) * (0.8 + rng.next() * 0.4) * loc.mult;
-    const crit = rng.chance(0.07);
+    let dmg = def.power * w.mult * strF * (1 + spent * 0.25) * (1 + rec.mastery / 200) * (1 + pl / 200) * (0.8 + rng.next() * 0.4) * loc.mult;
+    const crit = rng.chance(0.07 + (ranged && loc.part === "head" ? 0.05 : 0));
     if (crit) dmg *= 1.6;
     dmg = Math.max(0.5, dmg - fdef.armour * (def.dmg === "cut" && w.cutting ? 0.7 : 1));
     t.hp -= dmg;
     const bits: string[] = [`${dmg.toFixed(0)} damage`];
     if (w.cutting && def.dmg === "cut") {
       t.bleed += (def.effects?.bleed ?? 0) + dmg * 0.06;
-      count(p, "cuts");
-      const wi = weaponOf(p);
-      if (wi) wi.edge = Math.max(0, wi.edge - 0.4);
-    } else count(p, f.grappling !== null ? "grappleHits" : "punches");
+      if (w.style === "swordsman") {
+        count(p, "cuts");
+        const wi = weaponOf(p);
+        if (wi) wi.edge = Math.max(0, wi.edge - 0.4);
+      }
+    } else if (!ranged) count(p, f.grappling !== null ? "grappleHits" : "punches");
+    if (ranged) {
+      count(p, "rangedHits");
+      if (ammo === "stones") count(p, "stoneHits");
+      if (ammo === "arrows") count(p, "arrowHits");
+    }
     if (loc.part === "head" && rng.chance(0.35)) { t.stagger = Math.max(t.stagger, 1); bits.push("staggered"); }
     if (def.effects?.stagger && rng.chance(def.effects.stagger)) { t.stagger = Math.max(t.stagger, 1); if (!bits.includes("staggered")) bits.push("staggered"); }
     if (def.effects?.knockdown && rng.chance(def.effects.knockdown * (fdef.tier >= 4 ? 0.3 : 1))) { t.down = true; bits.push("knocked down"); }
@@ -245,15 +279,34 @@ function useMove(state: GameState, rng: Rng, f: FightState, m: MoveId, ti: numbe
     if (def.effects?.choke) { t.choke++; bits.push(t.choke >= 3 ? "they go limp" : "the choke tightens"); if (t.choke >= 3) t.out = "ko"; }
     if (def.momentum > 0) f.momentum = Math.min(5, f.momentum + def.momentum);
     if (m === "headbutt") p.health.parts.head -= 1;
-    f.log.push(`${crit ? "A perfect " : "Your "}${def.name.toLowerCase()} lands on ${i === ti ? "the" : "another"} ${t.name.toLowerCase()}'s ${loc.part}: ${bits.join(", ")}.`);
+    f.log.push(`${crit ? "A perfect " : "Your "}${def.name.toLowerCase()} ${ranged ? "hits" : "lands on"} ${i === ti ? "the" : "another"} ${t.name.toLowerCase()}'s ${loc.part}: ${bits.join(", ")}.`);
     if (t.hp <= 0 && !t.out) t.out = fdef.human && rng.chance(0.6) ? "ko" : "dead";
     if (t.out) f.log.push(`The ${t.name.toLowerCase()} ${t.out === "dead" ? (fdef.human ? "falls and doesn't get up" : "is dead") : "is out cold"}.`);
   }
+  if (prof) gainProf(p, prof, any ? 0.5 * Math.max(1, fdef.tier) : 0.2);
+  if (def.effects?.backOff && f.grappling === null) {
+    f.range = RANGES[Math.min(RANGES.length - 1, RANGES.indexOf(f.range) + 1)]!;
+    count(p, "backoffs");
+    f.log.push(`You step back as you shoot. (${RANGE_NAMES[f.range]} range)`);
+  }
+  if (ammo && (p.combat.ammo[ammo] ?? 0) <= 0) f.log.push(`That was your last of the ${ammoName(ammo)}.`);
   if (f.turn === 1 && any) count(p, "firstStrikes");
   // Every attack teaches the style a little; landing hits teaches more.
   const xp = (any ? 2 : 1) * Math.max(1, fdef.tier) ** 1.3;
   f.xp[def.style] = (f.xp[def.style] ?? 0) + xp;
-  trainAttribute(p, def.dmg === "cut" ? "agility" : "strength", 0.3, state.time, fdef.tier * 12);
+  trainAttribute(p, ranged ? "perception" : def.dmg === "cut" ? "agility" : "strength", 0.3, state.time, fdef.tier * 12);
+}
+
+/** After a fight: pick up the arrows and knives you can find (design 05: Sniper). */
+export function recoverAmmo(p: Player, f: FightState, rng: Rng): string | null {
+  if (!f.ammoUsed || f.result === "fled" || f.result === "lost" || f.result === "surrendered") return null;
+  const got: string[] = [];
+  for (const [a, n] of Object.entries(f.ammoUsed) as [keyof typeof AMMO, number][]) {
+    let back = 0;
+    for (let i = 0; i < n; i++) if (rng.chance(AMMO[a].recover)) back++;
+    if (back) { p.combat.ammo[a] = (p.combat.ammo[a] ?? 0) + back; got.push(`${back} ${ammoName(a)}`); }
+  }
+  return got.length ? `You gather up ${got.join(" and ")}.` : null;
 }
 
 function foeAttack(def: CreatureDef, foe: Foe, range: Range, rng: Rng): Attack | null {
@@ -297,7 +350,8 @@ function foeTurn(state: GameState, rng: Rng, f: FightState, i: number): void {
   }
   let atk = foeAttack(def, foe, f.range, rng);
   if (!atk) {
-    // Close the distance.
+    // Close the distance (a leg wound slows them down).
+    if (foe.slowed && rng.chance(0.5)) { f.log.push(`The ${foe.name.toLowerCase()} limps toward you.`); return; }
     f.range = RANGES[Math.max(1, RANGES.indexOf(f.range) - 1)]!;
     f.log.push(`The ${foe.name.toLowerCase()} closes in. (${RANGE_NAMES[f.range]} range)`);
     return;
@@ -307,7 +361,7 @@ function foeTurn(state: GameState, rng: Rng, f: FightState, i: number): void {
   const wdef = w ? gearDef(w) : null;
   const stance = f.stance ? (MOVES[f.stance] as MoveDef) : null;
   let dfn = 15 + p.skills.dodge.level * 0.5 + p.attributes.agility.level * 0.4 + (stance?.effects?.defence ?? 0);
-  const parry = wdef ? (wdef.parry ?? 0) + p.skills.parry.level * 0.4 + p.combat.styles[wdef.style ?? "brawler"].level : 0;
+  const parry = wdef && wdef.style !== "sniper" ? (wdef.parry ?? 0) + p.skills.parry.level * 0.4 + p.combat.styles[wdef.style ?? "brawler"].level + profLevel(p, profInHand(p)) * 0.1 : 0;
   dfn = Math.max(dfn, 15 + parry + p.attributes.agility.level * 0.3 + (stance?.effects?.defence ?? 0));
   const arm = armourOf(p);
   if (arm) dfn -= (gearDef(arm).agiPenalty ?? 0) * 2;
