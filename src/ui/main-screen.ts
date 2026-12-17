@@ -1,6 +1,6 @@
 import { type TalentDef, TALENT_IDS, TALENTS } from "../data/talents";
 import { checkTalents } from "../systems/growth/talents";
-import { talentsSection, wireTalents } from "./growth-ui";
+import { boosterShopPanel, talentsSection, wireTalents } from "./growth-ui";
 // Main screen: top bar (date, time, weather, tide), time controls, tabs, debug panel.
 import { validateState } from "../core/state";
 import { formatClock, formatDate, minutesToNextHigh, tideState, toDate } from "../core/time";
@@ -40,6 +40,8 @@ const captiveLog: string[] = [];
 let talk: TalkView | null = null;
 let tab: Tab = "here";
 let lastMessages: string[] = [];
+/** How many times to repeat the next action on the Here tab (a simple routine). */
+let repeatTimes = 1;
 let debugOpen = false;
 
 export function showMain(): void {
@@ -155,9 +157,10 @@ function wireTab(): void {
     const a = availableActions(s)[Number(el.dataset.act)];
     if (!a) return;
     app.setSpeed(0);
-    const out = app.doAction(a);
+    const out = repeatTimes > 1 ? app.doRepeat(a.id, repeatTimes) : app.doAction(a);
     if (out) showMessages(out.messages, out.advance.message);
   });
+  onClickAll(c, "[data-repeat]", (el) => { repeatTimes = Number(el.dataset.repeat); render(); });
   onClickAll(c, "[data-go]", (el) => {
     app.setSpeed(0);
     const out = app.goTo(el.dataset.go as LocationId);
@@ -278,7 +281,7 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s) + gearShopPanel(s))) : "";
+    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
     case "map": return s.player ? mapTab(s) : "";
     case "board": return s.player ? boardTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";

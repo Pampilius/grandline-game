@@ -240,6 +240,12 @@ with sync_playwright() as p:
     dismiss_events(page)
     page.click('[data-tab="here"]')
     check(page.locator(".action:has-text('Read:')").count() >= 3, "no reading actions")
+    page.click('[data-repeat="3"]')
+    page.locator(".action:not([disabled])", has_text="Wait an hour").first.click()
+    dismiss_events(page)
+    check("done" in page.inner_text("#tab-content").lower() or page.locator(".modal-back").count() > 0, "routine didn't run")
+    dismiss_events(page)
+    page.click('[data-repeat="1"]')
     page.click('[data-tab="you"]')
     check("talents" in page.inner_text("#tab-content").lower(), "no talents section")
     if page.locator("[data-talent-off]").count():

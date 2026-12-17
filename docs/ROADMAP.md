@@ -53,7 +53,7 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Sniper style; Swordsman and Sniper proficiencies; move tiers and loadouts
 - [x] Books, mentors, insight, self-discovery; school
 - [x] Talents (3 levels, slots)
-- [ ] Training methods with ceilings; boosters
+- [x] Training methods with ceilings; boosters
 - [ ] Mountain Highland and Desert Steppe area types
 
 ## Milestone 7 — Building, money and followers

@@ -87,6 +87,7 @@ export const GEAR = {
   flintlock: { name: "Flintlock pistol", slot: "weapon", style: "sniper", prof: "firearms", ammo: "shot", damage: 3.2, acc: 0, weight: 1.3, price: 900, sold: ["blackMarket"], rarity: "Uncommon", description: "One shot, then a long reload. Nobody forgets the sound." },
   paddedVest: { name: "Padded vest", slot: "armour", armour: 1.5, weight: 2, price: 45, sold: ["tailor", "generalStore"], description: "Quilted cloth. Takes the edge off." },
   leatherJerkin: { name: "Leather jerkin", slot: "armour", armour: 3, agiPenalty: 2, weight: 4, price: 110, sold: ["tannery", "tailor"], description: "Stiff leather. Turns knives and teeth." },
+  weightedVest: { name: "Weighted training vest", slot: "kit", weight: 8, price: 60, sold: ["smithy"], description: "Iron plates sewn into canvas. Strength training teaches 20% more, but it wears you out." },
   bedroll: { name: "Bedroll", slot: "kit", weight: 2, price: 20, sold: ["generalStore", "tailor"], description: "Better sleep in the wilds." },
   tinderbox: { name: "Tinderbox", slot: "kit", weight: 0.3, price: 6, sold: ["generalStore"], description: "Make a fire: warmth, cooking, and animals keep away. People can see it, though." },
   snares: { name: "Snares", slot: "kit", weight: 0.5, price: 12, sold: ["generalStore", "woodcutters"], description: "Wire loops. Better hunting for small game." },

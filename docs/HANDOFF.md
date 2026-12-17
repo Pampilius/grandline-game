@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-17 (v0.5.3, Milestone 6 in progress: parts 1–3 of 5 done)_
+_Last updated: 2026-12-17 (v0.5.4, Milestone 6 in progress: parts 1–4 of 5 done)_
 
 ## Where things stand
 - **Milestones 1–5 are done:** a living village; you; people; the island map with creatures,
@@ -19,6 +19,7 @@ _Last updated: 2026-12-17 (v0.5.3, Milestone 6 in progress: parts 1–3 of 5 don
 **Milestone 6 — Growth, in progress.** Done: Sniper, proficiencies, per-style loadouts (v0.5.1);
 books, mentors, spars, insight, the retired legend, classmates (v0.5.2, `src/systems/growth/`).
 talents (v0.5.3, `src/data/talents.ts`, `src/systems/growth/talents.ts`).
+training methods, soreness, protein, boosters, routines (v0.5.4).
 Next: training methods and boosters; then the two
 new area types.
 

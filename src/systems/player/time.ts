@@ -1,3 +1,4 @@
+import { boostMult, expireBuffs } from "../growth/boosters";
 import { checkTalents } from "../growth/talents";
 // Advancing time with the player in it: the village simulates, and the player's needs and
 // health tick along. Interrupts when the player collapses or dies.
@@ -35,7 +36,8 @@ export function advancePlayer(state: GameState, rng: Rng, minutes: number, activ
     const beforeDay = dayIndexOf(state.time);
     const d = advance(state, rng, step);
     done += step;
-    needsTick(p, step / 60, activity);
+    needsTick(p, step / 60, activity, { hunger: boostMult(p, state.time, "hunger"), fatigue: boostMult(p, state.time, "fatigue") });
+    if (p.buffs.length) for (const m of expireBuffs(p, state.time)) addLog(state, "you", m);
     healthTick(p, step / 60, activity.kind === "sleep", state.time);
     if (d > 0) {
       days += d;
@@ -74,8 +76,9 @@ function playerDaily(state: GameState, rng: Rng, finishedDay: number): void {
   const ate = Math.min(1, p.body.foodToday);
   p.body.nutrition = p.body.nutrition * 0.85 + ate * 0.15;
   p.body.foodToday = 0;
+  p.body.protein = (p.body.protein ?? 0.6) * 0.6 + Math.min(1, p.body.proteinToday / 0.35) * 0.4;
   p.body.proteinToday = 0;
-  for (const m of healthDaily(p, rng)) addLog(state, "you", m);
+  for (const m of healthDaily(p, rng, boostMult(p, state.time, "healing"))) addLog(state, "you", m);
   // Growth: a little each month until 20, more if well fed.
   if ((finishedDay + 1) % DAYS_PER_SEASON === 0 && ageYears(p, state.time) < 20) {
     const grow = p.body.nutrition > 0.75 ? 1.2 : p.body.nutrition > 0.5 ? 0.7 : 0.3;

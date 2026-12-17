@@ -1,3 +1,6 @@
+import { type Workout, workout } from "../growth/training";
+import { useBooster } from "../growth/boosters";
+import { type BoosterDef, type BoosterId, BOOSTERS } from "../../data/boosters";
 import { talent } from "../growth/talents";
 // Time on the island (design 11): walking, groups moving, being spotted and spotting,
 // encounters (fight / run / talk / pay / give up), and the things you can do out there.
@@ -268,6 +271,36 @@ export function mapActions(state: GameState): MapAction[] {
   }
   if (t === "edge" || t === "deep" || t === "farmland") {
     add({ id: "hunt", label: "Look for game", detail: "Search for tracks. Snares help with small game.", minutes: 90, activity: { kind: "work", effort: 1.2 }, run: (s, r) => huntSearch(s, r) });
+  }
+  // Training out in the wilds (design 05 §6): sand, cliffs, trees, the sea.
+  const train = (id: string, label: string, detail: string, minutes: number, w: Omit<Workout, "hours">, blocked: string | null = null, extra?: (s: GameState) => void) =>
+    add({ id, label, detail: `${detail} Stops helping past about ${w.ceiling}.`, minutes, activity: { kind: "train", effort: 1.8 }, blocked,
+      run: (s, r) => { extra?.(s); return [`${label}: done.`, ...workout(s, r, { ...w, hours: minutes / 60 })]; } });
+  const storm = state.weather.kind === "Storm";
+  if (t === "beach") {
+    train("sprints", "Sand sprints (1 h)", "Running in soft sand. Legs and lungs.", 60, { attrs: { endurance: 1, agility: 0.6 }, skills: { athletics: 1.5 }, ceiling: 35, strain: 1, risk: 0.01 });
+    train("shallows", "Swim in the shallows (1 h)", "Safe, and soon too easy.", 60, { attrs: { endurance: 0.6 }, skills: { swimming: 2 }, ceiling: 15, strain: 0.6, risk: 0 }, storm ? "Not in a storm." : null, (s) => count(s.player!, "seaHours"));
+    train("offshore", "Swim out to the rocks (1 h)", "Out past the breakers and back. Needs Swimming 20.", 60, { attrs: { endurance: 1.2, strength: 0.4 }, skills: { swimming: 2.5 }, ceiling: 50, strain: 1.2, risk: 0.03, injury: "crush" },
+      p.skills.swimming.level < 20 ? "You're not a strong enough swimmer yet (Swimming 20)." : storm ? "Not in a storm." : null, (s) => count(s.player!, "seaHours"));
+    if (state.weather.kind === "Windy" || storm) {
+      train("roughSea", "Swim in the rough sea (1 h)", "Waves like walls. Needs Swimming 40. People drown doing this.", 60, { attrs: { endurance: 1.5, strength: 0.8, toughness: 0.4 }, skills: { swimming: 3 }, ceiling: 65, strain: 1.5, risk: storm ? 0.2 : 0.08, injury: "crush", sevBias: 0.25 },
+        p.skills.swimming.level < 40 ? "You'd drown (Swimming 40)." : null, (s) => count(s.player!, "seaHours"));
+    }
+  }
+  if (t === "cliffs") {
+    train("cliffRun", "Run the cliff paths (1 h)", "Up and down steep paths.", 60, { attrs: { endurance: 1.1, agility: 0.6, strength: 0.3 }, skills: { athletics: 1.6 }, ceiling: 40, strain: 1.1, risk: 0.02, injury: "sprain" });
+    train("cliffClimb", "Climb the cliffs (1 h)", "Fingers in the cracks, the sea below. Needs Climbing 15. Falling can kill.", 60, { attrs: { agility: 1, strength: 0.8 }, skills: { climbing: 2.5 }, ceiling: 55, strain: 1.2, risk: 0.05, injury: "crush", sevBias: 0.2 },
+      p.skills.climbing.level < 15 ? "Too dangerous for you yet (Climbing 15)." : state.weather.kind === "Rain" || storm ? "Not on wet rock." : null);
+    train("boulders", "Lift boulders (1 h)", "Rocks from 60 to 120 kg. Needs Strength 25. Backs break this way.", 60, { attrs: { strength: 1.8, toughness: 1 }, skills: { labouring: 0.5 }, ceiling: 60, strain: 1.6, risk: 0.06, injury: "crush" },
+      p.attributes.strength.level < 25 ? "You can't even shift them yet (Strength 25)." : null);
+  }
+  if (t === "edge" || t === "deep") {
+    train("treeClimb", "Climb trees (1 h)", "Branch to branch.", 60, { attrs: { agility: 0.9, strength: 0.6 }, skills: { climbing: 2 }, ceiling: 30, strain: 0.9, risk: 0.02, injury: "sprain" });
+  }
+  // Boosters you carry.
+  for (const id of Object.keys(p.boosters) as BoosterId[]) {
+    if ((p.boosters[id] ?? 0) < 1) continue;
+    add({ id: `boost-${id}`, label: `Use: ${(BOOSTERS[id] as BoosterDef).name} (${p.boosters[id]})`, detail: (BOOSTERS[id] as BoosterDef).description, minutes: 5, activity: { kind: "rest", effort: 0.6 }, run: (s) => [useBooster(s, s.player!, id)] });
   }
   if (t === "beach") {
     add({ id: "stones", label: "Pick up sling stones", detail: `Smooth, round ones. You have ${p.combat.ammo.stones ?? 0}.`, minutes: 30, activity: { kind: "work", effort: 0.7 },

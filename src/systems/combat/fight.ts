@@ -1,3 +1,4 @@
+import { boostFlat } from "../growth/boosters";
 // Turn-based combat v1 (design 05 §4): distance bands, stamina, momentum, moves, hit
 // locations, damage into the real health system, morale, odds. Brawler and Swordsman.
 import { type Attack, type CreatureDef, type CreatureId, CREATURES } from "../../data/creatures";
@@ -53,7 +54,7 @@ export function startFight(p: Player, g: Group, opener: FightState["opener"], hu
   const range: Range = opener === "them" ? "close" : ranged && (opener === "you" || hunt) ? "far" : hunt ? "close" : ranged ? "far" : "mid";
   const f: FightState = {
     groupId: g.id, foes, range, turn: 0,
-    stamina: Math.round(max * (0.45 + p.needs.energy / 180)), maxStamina: max, momentum: 0, stance: null,
+    stamina: Math.min(max, Math.round(max * (0.45 + p.needs.energy / 180)) + boostFlat(p, 0, "stamina")), maxStamina: max, momentum: 0, stance: null,
     defending: false, defended: false, grappling: null, down: false, staggered: false, opener, log: [], xp: {}, result: null, hunt,
   };
   f.log.push(opener === "them" ? `${cap(groupLabel(f))} attack before you're ready!` : opener === "you" ? `You catch ${groupLabel(f)} by surprise.` : `You face ${groupLabel(f)}.`);
@@ -243,6 +244,7 @@ function useMove(state: GameState, rng: Rng, f: FightState, m: MoveId, ti: numbe
   if (stance?.effects?.accuracy) att += stance.effects.accuracy;
   // Talents.
   if (f.fearless) att += f.fearless.bonus;
+  att += boostFlat(p, state.time, "luck") - boostFlat(p, state.time, "courage") * 5;
   if (ranged) att += talent(p, "deadEye") * 5;
   if (f.hunt && f.turn === 1) att += [0, 15, 25, 35][talent(p, "patientHunter")]!;
   if (p.map && isNight(state)) att += [0, 0, 5, 10][talent(p, "nightOwl")]!;
@@ -508,7 +510,7 @@ function endOfTurn(state: GameState, f: FightState): void {
   if (crisis) {
     f.result = "lost";
     f.log.push(crisis.kind === "dead" ? crisis.cause : "Everything goes black.");
-  } else if (healthFraction(p, state.time) < [0.35, 0.3, 0.25, 0.2][tough]!) {
+  } else if (healthFraction(p, state.time) < [0.35, 0.3, 0.25, 0.2][tough]! - boostFlat(p, state.time, "courage") * 0.05) {
     f.result = "lost";
     f.log.push("The pain is too much. Your legs give out and everything goes black.");
   }

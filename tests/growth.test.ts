@@ -254,3 +254,80 @@ describe("talents", () => {
     expect(validateState(loaded)).toEqual([]);
   });
 });
+
+import { activeBuffs, boostMult, buyBooster, useBooster } from "../src/systems/growth/boosters";
+import { trainingMult, workout } from "../src/systems/growth/training";
+import { availableActions, performRepeat } from "../src/systems/player/actions";
+import { advancePlayer } from "../src/systems/player/time";
+import { leaveVillage } from "../src/systems/island/travel";
+import { mapActions } from "../src/systems/island/map";
+
+describe("training and boosters", () => {
+  it("boosters are bought, carried, used, and wear off (bitterroot leaves you sore)", () => {
+    const { s, rng } = game(14);
+    const p = s.player!;
+    p.money = 100;
+    expect(buyBooster(s, p, "bitterroot")).toMatch(/bought/);
+    expect(p.boosters.bitterroot).toBe(1);
+    useBooster(s, p, "bitterroot");
+    expect(boostMult(p, s.time, "training")).toBeCloseTo(1.25);
+    expect(activeBuffs(p, s.time).length).toBe(1);
+    advancePlayer(s, rng, 7 * 60, { kind: "idle", effort: 0.8 });
+    expect(boostMult(p, s.time, "training")).toBe(1);
+    expect(p.body.sore).toBeGreaterThan(20);
+    expect(validateState(s)).toEqual([]);
+  });
+  it("muscle needs protein; soreness makes training worse and riskier", () => {
+    const { s, rng } = game(15);
+    const p = s.player!;
+    p.body.protein = 1;
+    const fed = trainingMult(p, s.time, "strength");
+    p.body.protein = 0;
+    expect(trainingMult(p, s.time, "strength")).toBeLessThan(fed);
+    expect(trainingMult(p, s.time, "perception")).toBe(1);
+    p.body.sore = 0;
+    for (let i = 0; i < 6; i++) workout(s, rng, { attrs: { strength: 1 }, ceiling: 40, hours: 1, strain: 1.6, risk: 0 });
+    expect(p.body.sore).toBeGreaterThanOrEqual(60);
+    let hurt = 0;
+    for (let i = 0; i < 40; i++) { const n = p.health.injuries.length; workout(s, rng, { attrs: { strength: 1 }, ceiling: 40, hours: 1, strain: 1, risk: 0 }); if (p.health.injuries.length > n) hurt++; }
+    expect(hurt).toBeGreaterThan(0);
+  });
+  it("drills teach a style only up to their ceiling", () => {
+    const { s, rng } = game(16);
+    const p = s.player!;
+    const xp0 = p.combat.styles.brawler.xp;
+    workout(s, rng, { style: { style: "brawler", xp: 4, upTo: 8 }, ceiling: 15, hours: 1, strain: 0, risk: 0 });
+    const gain = p.combat.styles.brawler.xp - xp0;
+    p.combat.styles.brawler.level = 9;
+    const xp1 = p.combat.styles.brawler.xp;
+    workout(s, rng, { style: { style: "brawler", xp: 4, upTo: 8 }, ceiling: 15, hours: 1, strain: 0, risk: 0 });
+    expect(p.combat.styles.brawler.xp - xp1).toBeLessThan(gain * 0.1);
+  });
+  it("a routine repeats until you're hungry or tired, then stops by itself", () => {
+    const { s, rng } = game(17, "fisher");
+    const p = s.player!;
+    p.location = "lanes";
+    p.needs = { hunger: 40, energy: 95, stress: 10 };
+    const out = performRepeat(s, rng, "pushups", 6);
+    expect(out.done).toBeGreaterThanOrEqual(1);
+    expect(out.done).toBeLessThan(6);
+    expect(out.messages[0]).toMatch(/Done/);
+  });
+  it("the wilds have their own training: sand, cliffs, the sea", () => {
+    const { s } = game(18);
+    const p = s.player!;
+    p.location = "harbour";
+    leaveVillage(s);
+    const is = s.island;
+    let found = false;
+    for (let y = 0; y < is.h && !found; y++) for (let x = 0; x < is.w && !found; x++) {
+      if (is.tiles[y * is.w + x] !== "c") continue;
+      p.map!.x = x; p.map!.y = y;
+      const acts = mapActions(s);
+      const climb = acts.find((a) => a.id === "cliffClimb");
+      if (climb) { found = true; expect(climb.blocked).toMatch(/Climbing 15/); expect(acts.find((a) => a.id === "boulders")!.blocked).toMatch(/Strength 25/); }
+    }
+    expect(found).toBe(true);
+    void availableActions;
+  });
+});

@@ -1,3 +1,4 @@
+import { boostMult } from "../growth/boosters";
 import { talent } from "../growth/talents";
 // Talking to people (design 07 §4, §7): closeness with tier gaps, dialogue lines from pools,
 // asking about people, rumours, gifts, help, personal quest hooks. No DOM.
@@ -25,7 +26,7 @@ import type { Fact, Npc, QuestState, TieKind } from "./types";
 
 /** Village Darling talent: people warm to you faster. */
 function darling(p: Player): number {
-  return [1, 1.15, 1.3, 1.5][talent(p, "villageDarling")]!;
+  return [1, 1.15, 1.3, 1.5][talent(p, "villageDarling")]! * (p.buffs ? boostMult(p, 0, "social") : 1);
 }
 
 // ---------- Closeness levels ----------

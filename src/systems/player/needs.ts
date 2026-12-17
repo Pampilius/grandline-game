@@ -24,6 +24,7 @@ export function conditions(p: Player): Condition[] {
   else if (n.energy < 30) c.push({ name: "Tired", good: false, xp: 0.9, perf: 0.85 });
   if (n.stress >= 70) c.push({ name: "Stressed", good: false, xp: 0.85, perf: 0.9 });
   else if (n.stress <= 15) c.push({ name: "In High Spirits", good: true, xp: 1.05, perf: 1 });
+  if ((p.body.sore ?? 0) >= 40) c.push({ name: "Sore", good: false, xp: 0.9, perf: 0.92 });
   if (isBleeding(p)) c.push({ name: "Bleeding", good: false, xp: 0.9, perf: 0.85 });
   const bad = p.health.injuries.filter((i) => i.severity >= 2).length;
   if (bad > 0) c.push({ name: "Injured", good: false, xp: 0.9, perf: Math.max(0.5, 1 - 0.15 * bad) });
@@ -44,14 +45,16 @@ const HUNGER_PER_HOUR = 100 / 24;
 const ENERGY_PER_WAKING_HOUR = 100 / 20;
 const ENERGY_PER_SLEEP_HOUR = 100 / 7.5;
 
-export function needsTick(p: Player, hours: number, a: Activity): void {
+export function needsTick(p: Player, hours: number, a: Activity, mods: { hunger?: number; fatigue?: number } = {}): void {
   const n = p.needs;
   const sleeping = a.kind === "sleep";
-  let hunger = HUNGER_PER_HOUR * hours * (sleeping ? 0.5 : Math.max(1, a.effort));
+  let hunger = HUNGER_PER_HOUR * hours * (sleeping ? 0.5 : Math.max(1, a.effort)) * (mods.hunger ?? 1);
   if (p.traits.includes("ironStomach")) hunger *= 0.85;
   n.hunger = clamp(n.hunger - hunger);
   if (sleeping) n.energy = clamp(n.energy + ENERGY_PER_SLEEP_HOUR * (a.sleepQuality ?? 1) * hours);
-  else n.energy = clamp(n.energy - ENERGY_PER_WAKING_HOUR * a.effort * hours);
+  else n.energy = clamp(n.energy - ENERGY_PER_WAKING_HOUR * a.effort * hours * (mods.fatigue ?? 1));
+  // Soreness fades with time, faster in sleep.
+  if (p.body.sore) p.body.sore = Math.max(0, p.body.sore - (sleeping ? 8 : 3) * hours);
 
   let stress = 0;
   if (n.hunger < 10) stress += 1.2;

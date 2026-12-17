@@ -116,6 +116,12 @@ function migrate(raw: { saveVersion: number }): GameState {
     if (s.player) s.player.talents = newTalents();
     raw.saveVersion = 9;
   }
+  if (raw.saveVersion === 9) {
+    // v0.5.3: boosters, soreness, protein.
+    const s = raw as unknown as GameState;
+    if (s.player) { s.player.boosters = {}; s.player.buffs = []; s.player.body.protein = 0.6; s.player.body.sore = 0; }
+    raw.saveVersion = 10;
+  }
   return raw as GameState;
 }
 

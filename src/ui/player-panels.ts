@@ -1,3 +1,4 @@
+import { activeBuffs } from "../systems/growth/boosters";
 // Player-facing panels: the "You" sidebar, the Here tab (actions, shop, jobs), the Character
 // tab and the death screen. State in, HTML out; wiring happens in main-screen.ts.
 import { BACKGROUNDS, TRAITS, type TraitDef } from "../data/backgrounds";
@@ -48,7 +49,7 @@ export function youSidebar(s: GameState): string {
         <dt>Stress</dt><dd>${bar(1 - p.needs.stress / 100, `${Math.round(p.needs.stress)} / 100 (lower is better)`)}</dd>
         <dt>Carrying</dt><dd>${carryWeight(p).toFixed(1)} / ${carryCapacity(p).toFixed(0)} kg</dd>
       </dl>
-      <div class="conds">${conds.map((c) => `<span class="tag ${c.good ? "good" : "bad"}" title="XP ×${c.xp.toFixed(2)}, work ×${c.perf.toFixed(2)}">${esc(c.name)}</span>`).join("") || `<span class="fine">Nothing unusual.</span>`}</div>
+      <div class="conds">${conds.map((c) => `<span class="tag ${c.good ? "good" : "bad"}" title="XP ×${c.xp.toFixed(2)}, work ×${c.perf.toFixed(2)}">${esc(c.name)}</span>`).join("") || `<span class="fine">Nothing unusual.</span>`}${activeBuffs(p, s.time).map((b) => `<span class="tag good" title="${b.hoursLeft} h left">${esc(b.name)}</span>`).join("")}</div>
       ${p.health.injuries.length ? `<h3>Injuries</h3><ul class="plain">${p.health.injuries.map((i) => `<li class="${i.bleeding > 0 ? "bad-text" : ""}">${esc(injuryName(i))}${i.bleeding > 0 ? " · bleeding" : ""}${i.treated ? " · treated" : ""} <span class="fine">${i.daysLeft} d</span></li>`).join("")}</ul>` : ""}
       ${jobsSummary(s, p)}
     </aside>`;
@@ -67,7 +68,7 @@ function jobsSummary(s: GameState, p: Player): string {
 }
 
 // ---------- Here ----------
-export function hereTab(s: GameState, lastMessages: string[], peopleHtml = ""): string {
+export function hereTab(s: GameState, lastMessages: string[], peopleHtml = "", repeat = 1): string {
   const p = s.player!;
   const def = LOCATIONS[p.location] as LocationDef;
   const hour = toDate(s.time).hour;
@@ -80,6 +81,7 @@ export function hereTab(s: GameState, lastMessages: string[], peopleHtml = ""): 
         <h2>${esc(locName(s, p.location))} <span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></h2>
         <p class="fine">${esc(def.description)}</p>
         ${lastMessages.length ? `<div class="msgs">${lastMessages.map((m) => `<p>${esc(m)}</p>`).join("")}</div>` : ""}
+        <p class="fine repeat">Do it: ${[1, 3, 6].map((n) => `<button class="mini ${repeat === n ? "primary" : ""}" data-repeat="${n}">${n === 1 ? "once" : `${n} times`}</button>`).join(" ")} <span>(stops by itself if you get hurt, hungry, exhausted, or something happens)</span></p>
         <div class="actions">${acts.map((a, i) => `
           <button class="action" data-act="${i}" ${a.blocked ? "disabled" : ""} title="${esc(a.blocked ?? a.detail)}">
             <b>${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span><span class="dur">${duration(a.minutes)}</span>

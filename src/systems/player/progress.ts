@@ -1,3 +1,4 @@
+import { boostMult } from "../growth/boosters";
 import { talent } from "../growth/talents";
 // Growth by use (design 04 §3): XP, difficulty, aptitude ceilings, age caps, conditions.
 import { TRAITS } from "../../data/backgrounds";
@@ -59,7 +60,7 @@ export function trainSkill(p: Player, skill: SkillId, base: number, time: number
   const s = p.skills[skill];
   const apt = APTITUDE_INFO[s.aptitude];
   const def = SKILLS[skill];
-  let mult = apt.growth * difficultyFactor(taskLevel ?? s.level, s.level) * conditionXpMultiplier(p) * learnerMultiplier(p);
+  let mult = apt.growth * difficultyFactor(taskLevel ?? s.level, s.level) * conditionXpMultiplier(p) * learnerMultiplier(p) * (p.buffs ? boostMult(p, time, "xp") : 1);
   if (def.category === "Knowledge" || def.category === "Crafting" || def.category === "Sea")
     mult *= 0.8 + p.attributes.intelligence.level / 100;
   // Past your natural ceiling, learning slows to a crawl (masters and rare books can break it).
@@ -73,7 +74,7 @@ export function trainSkill(p: Player, skill: SkillId, base: number, time: number
 
 export function trainAttribute(p: Player, attr: AttributeId, base: number, time: number, taskLevel?: number): number {
   const a = p.attributes[attr];
-  const mult = difficultyFactor(taskLevel ?? a.level, a.level) * conditionXpMultiplier(p) * learnerMultiplier(p);
+  const mult = difficultyFactor(taskLevel ?? a.level, a.level) * conditionXpMultiplier(p) * learnerMultiplier(p) * (p.buffs ? boostMult(p, time, "xp") : 1);
   return addXp(a, base * mult, attributeCap(p, attr, time));
 }
 

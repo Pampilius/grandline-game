@@ -1,3 +1,9 @@
+import { boostMult } from "../growth/boosters";
+import { AMMO } from "../../data/gear";
+import { type BoosterDef, type BoosterId, BOOSTERS } from "../../data/boosters";
+import { useBooster } from "../growth/boosters";
+import { ammoInHand, currentStyle, gainProf, gearDef, hasKit, profInHand, weaponOf } from "../combat/gear";
+import { workout } from "../growth/training";
 import { talent } from "../growth/talents";
 import { count } from "../combat/gear";
 // Everything the player can do, by location and time. Actions take realistic time:
@@ -48,6 +54,7 @@ export interface ActionOutcome {
 
 const IDLE: Activity = { kind: "idle", effort: 0.8 };
 const REST: Activity = { kind: "rest", effort: 0.7 };
+const TRAIN: Activity = { kind: "train", effort: 1.8 };
 
 // ---------- Travel ----------
 export function travelMinutes(p: Player, from: LocationId, to: LocationId): number {
@@ -86,6 +93,39 @@ export function perform(state: GameState, rng: Rng, action: Action): ActionOutco
   const messages = action.run(state, rng, p);
   for (const m of messages) addLog(state, "you", m);
   return { messages, advance: adv };
+}
+
+/**
+ * A routine (design 05 §6, quality of life): do the same thing several times in a row.
+ * Stops on its own on injury, hunger, exhaustion, danger, a fight or an important event.
+ */
+export function performRepeat(state: GameState, rng: Rng, actionId: string, times: number): ActionOutcome & { done: number; stopped: string | null } {
+  const p = state.player!;
+  const all: string[] = [];
+  let last: ActionOutcome = { messages: [], advance: { minutes: 0, interrupted: null, message: null, days: 0 } };
+  let done = 0;
+  let stopped: string | null = null;
+  for (let i = 0; i < times; i++) {
+    const a = availableActions(state).find((x) => x.id === actionId);
+    if (!a) { stopped = "You can't do that here any more."; break; }
+    if (a.blocked) { stopped = a.blocked; break; }
+    if (i > 0) {
+      if (p.needs.hunger < 25) { stopped = "You stop: you're hungry."; break; }
+      if (p.needs.energy < 20) { stopped = "You stop: you're exhausted."; break; }
+    }
+    const injuries = p.health.injuries.length;
+    const events = state.people.events.length + state.board.events.length;
+    last = perform(state, rng, a);
+    done++;
+    all.push(...last.messages);
+    if (last.advance.interrupted || p.dead || p.fight || p.encounter) { stopped = last.advance.message ?? "Something interrupts you."; break; }
+    if (p.health.injuries.length > injuries) { stopped = "You stop: you're hurt."; break; }
+    if (state.people.events.length + state.board.events.length > events) { stopped = "You stop: something's happened."; break; }
+  }
+  // Keep it short: the last few lines plus the summary.
+  const msgs = all.length > 6 ? [...all.slice(0, 2), "…", ...all.slice(-3)] : all;
+  if (times > 1) msgs.unshift(`Done ${done} time${done === 1 ? "" : "s"}.${stopped && done < times ? ` ${stopped}` : ""}`);
+  return { messages: msgs, advance: last.advance, done, stopped };
 }
 
 // ---------- The list of actions here and now ----------
@@ -152,6 +192,8 @@ export function availableActions(state: GameState): Action[] {
       return ["Chores done."];
     } });
     add(trainingAction("pushups", "Push-ups and sit-ups", "Simple training at home.", 60, { strength: 1.2, endurance: 0.8 }, {}, 18, p));
+    add({ id: "shadowbox", label: "Shadowboxing (1 h)", detail: "Punch the air in the yard. A little Brawler XP, until about level 8.", minutes: 60, activity: TRAIN,
+      run: (s, r) => ["You fight an invisible opponent until your arms burn.", ...workout(s, r, { attrs: { agility: 0.6, endurance: 0.4 }, style: { style: "brawler", xp: 4, upTo: 8 }, ceiling: 15, hours: 1, strain: 0.6, risk: 0 })] });
   }
   if (!family || loc !== "lanes") {
     const roughSpots: LocationId[] = ["lanes", "backAlleys", "harbour", "square", "graveyard", "warehouses"];
@@ -277,7 +319,7 @@ export function availableActions(state: GameState): Action[] {
         blocked: closed ?? (!lesson ? "Lessons start between 8:00 and 11:00." : p.money < fee ? "You can't pay the fee." : null), run: (s, _r, pl) => {
           pl.money -= fee;
           s.village.coin += fee;
-          trainSkill(pl, subj, 5, s.time, 60);
+          trainSkill(pl, subj, 5 * boostMult(pl, s.time, "study"), s.time, 60);
           trainAttribute(pl, "intelligence", 0.8, s.time, 40);
           noticed(s, "studious", 0.5);
           const mates = classmates(s, _r);
@@ -307,6 +349,38 @@ export function availableActions(state: GameState): Action[] {
       } });
   }
 
+  // Drills with a wooden sword, anywhere quiet.
+  if ((loc === "lanes" || loc === "square" || loc === "militiaYard") && hasKit(p, "woodenSword")) {
+    add({ id: "swordDrills", label: "Sword drills with the wooden sword (1 h)", detail: "Cuts, guards, footwork. A little Swordsman XP, until about level 10.", minutes: 60, activity: TRAIN,
+      run: (s, r) => ["Cut, guard, step. Cut, guard, step. A thousand times.", ...workout(s, r, { attrs: { agility: 0.7, strength: 0.3 }, style: { style: "swordsman", xp: 4, upTo: 10 }, ceiling: 20, hours: 1, strain: 0.6, risk: 0 })] });
+  }
+  // The militia yard: a straw dummy, a striking post, bottles on a wall.
+  if (loc === "militiaYard") {
+    const style = currentStyle(p);
+    add({ id: "dummy", label: "Hit the straw dummy (1 h)", detail: "Drills for whatever's in your hands. Teaches a little, until about level 12. Real blades go dull.", minutes: 60, activity: TRAIN,
+      blocked: style === "sniper" ? "Not with a ranged weapon. Try target practice." : null,
+      run: (s, r, pl) => {
+        const w = weaponOf(pl);
+        if (w && gearDef(w).style === "swordsman") w.edge = Math.max(0, w.edge - 1.5);
+        return ["You beat the stuffing out of a straw man.", ...workout(s, r, { attrs: { agility: 0.6, strength: 0.4 }, style: { style, xp: 6, upTo: 12 }, ceiling: 25, hours: 1, strain: 0.8, risk: 0.01 })];
+      } });
+    add({ id: "post", label: "Strike the post (1 h)", detail: "Bare knuckles on a wrapped post. Brawler XP until level 15, and tougher hands. It hurts.", minutes: 60, activity: TRAIN,
+      run: (s, r) => ["Thud. Thud. Thud. Your knuckles split, then harden.", ...workout(s, r, { attrs: { toughness: 1, strength: 0.4 }, style: { style: "brawler", xp: 7, upTo: 15 }, ceiling: 30, hours: 1, strain: 1, risk: 0.05, injury: "bruise" })] });
+    const ammo = ammoInHand(p);
+    add({ id: "targets", label: "Target practice (1 h)", detail: "Bottles on the wall. Sniper XP until level 15, and a sharper eye. Uses about 5 shots; you'll find most of them again.", minutes: 60, activity: { kind: "train", effort: 1.1 },
+      blocked: !ammo ? "You need a ranged weapon in your hands." : (p.combat.ammo[ammo] ?? 0) < 5 ? "You need at least 5 shots." : null,
+      run: (s, r, pl) => {
+        const a = ammoInHand(pl)!;
+        let lost = 0;
+        for (let i = 0; i < 5; i++) if (r.chance(1 - Math.min(0.9, AMMO[a].recover + 0.35))) lost++;
+        pl.combat.ammo[a] = Math.max(0, (pl.combat.ammo[a] ?? 0) - lost);
+        const prof = profInHand(pl);
+        if (prof) gainProf(pl, prof, 1);
+        trainAttribute(pl, "perception", 0.8, s.time, 35);
+        return [`Clink. Miss. Clink. You lose ${lost || "none"} of your ${AMMO[a].name.toLowerCase()}.`, ...workout(s, r, { attrs: { agility: 0.3 }, style: { style: "sniper", xp: 7, upTo: 15 }, ceiling: 30, hours: 1, strain: 0.3, risk: 0 })];
+      } });
+  }
+
   // Woodcutters: log training
   if (loc === "woodcutters") {
     add(trainingAction("log-small", "Carry a small log (10 kg)", "Up and down the path.", 60, { strength: 1.2, endurance: 1 }, { labouring: 0.5 }, 22, p));
@@ -320,6 +394,12 @@ export function availableActions(state: GameState): Action[] {
   if (loc === "harbour") {
     add({ ...trainingAction("swim", "Swim in the harbour", "Laps between the boats.", 60, { endurance: 1 }, { swimming: 2 }, 25, p, 0.01),
       blocked: state.weather.kind === "Storm" ? "Not in a storm. You'd drown." : null });
+  }
+
+  // Boosters you carry (design 09 §3).
+  for (const id of Object.keys(p.boosters) as BoosterId[]) {
+    if ((p.boosters[id] ?? 0) < 1) continue;
+    add({ id: `boost-${id}`, label: `Use: ${(BOOSTERS[id] as BoosterDef).name} (${p.boosters[id]})`, detail: (BOOSTERS[id] as BoosterDef).description, minutes: 5, activity: REST, run: (s, _r, pl) => [useBooster(s, pl, id)] });
   }
 
   // Books you own (design 04 §5): an hour at a time.
@@ -396,17 +476,12 @@ function trainingAction(
       if (logs) count(pl, "logHours", minutes / 60);
       if (id === "swim") count(pl, "seaHours", minutes / 60);
       const carrier = logs ? [1, 1, 1.15, 1.3][talent(pl, "logCarrier")]! : 1;
-      for (const [a, base] of Object.entries(attrs) as [AttributeId, number][]) trainAttribute(pl, a, base * (a === "strength" ? carrier : 1), s.time, ceiling);
-      for (const [sk, base] of Object.entries(skills) as [SkillId, number][]) trainSkill(pl, sk, base, s.time, ceiling);
+      const a2 = Object.fromEntries(Object.entries(attrs).map(([a, b]) => [a, a === "strength" ? b * carrier : b]));
       const per = pl.hidden.personality;
       if (per === "lazy") pl.needs.stress = Math.min(100, pl.needs.stress + 3);
       if (per === "ambitious" || per === "brave") pl.needs.stress = Math.max(0, pl.needs.stress - 2);
-      const msgs = [`${label}: done.`];
       if (id !== "pushups") noticed(s, "tough", 0.3);
-      let danger = risk;
-      if (pl.needs.energy < 25) danger = Math.max(danger, 0.05) * 2;
-      if (danger > 0 && r.chance(danger)) msgs.push(`You pushed too hard: ${injure(pl, r, "sprain")}.`);
-      return msgs;
+      return [`${label}: done.`, ...workout(s, r, { attrs: a2, skills, ceiling, hours: minutes / 60, strain: 1, risk })];
     },
     ...(p ? {} : {}),
   };

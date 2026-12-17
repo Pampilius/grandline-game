@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.5.4 — 2026-12-17 — Milestone 6, part 4: Training, soreness, protein, boosters, routines
+- **New ways to train**, each with a ceiling: shadowboxing at home, wooden-sword drills, the
+  straw dummy, the striking post and target practice at the militia yard; out on the island, sand
+  sprints, swimming in the shallows / out to the rocks / in the rough sea, running the cliff paths,
+  climbing cliffs and trees, lifting boulders. The dangerous ones need skill or Strength first.
+- **Muscle needs protein and rest:** strength, toughness and endurance training teaches up to 30%
+  less if you haven't been eating fish, meat or eggs. Hard training makes you **sore**; sore
+  muscles learn less and tear more easily. Training exhausted is still a bad idea.
+- **Boosters:** fish stew (+5% XP), grilled meat (+25% muscle), rice balls (fight stamina), strong
+  tea (tire half as fast), ginger tonic (heal faster), hunter's jerky (hunger), spiced rum (fight
+  through pain, worse aim), focus tea (+20% study), bitterroot (+25% training, then very sore), a
+  lucky charm, festival sweets (people warm to you). Buy them, carry them, use them when it matters.
+  A weighted training vest at the smithy.
+- **Routines:** on the Here tab, choose to do something once, 3 or 6 times in a row. It stops by
+  itself if you get hurt, hungry, exhausted, or something happens.
+- Saves load (no boosters, not sore).
+
 ## v0.5.3 — 2026-12-17 — Milestone 6, part 3: Talents
 - **17 talents**, each with 3 levels earned by doing hard things: Hard to Kill, Second Wind,
   Fearless, Iron Fists, Keen Edge, Dead Eye, Patient Hunter, Night Owl, Log Carrier, Quick Study,

@@ -1,3 +1,5 @@
+import type { BoosterId } from "../../data/boosters";
+import type { Buff } from "../growth/boosters";
 import type { TalentState } from "../growth/talents";
 // Player state types (design 03). JSON-serializable.
 import type { BackgroundId, TraitId } from "../../data/backgrounds";
@@ -63,6 +65,10 @@ export interface Player {
     nutrition: number;
     foodToday: number; // food value eaten today
     proteinToday: number;
+    /** Rolling protein 0–1 (muscle needs protein). */
+    protein: number;
+    /** Muscle soreness 0–100 from hard training (design 05 §6). */
+    sore: number;
   };
   health: {
     parts: Record<BodyPart, number>;
@@ -95,6 +101,9 @@ export interface Player {
   camp: { x: number; y: number; fire: boolean } | null;
   /** Talents (Milestone 6). */
   talents: TalentState;
+  /** Boosters you carry, and the ones working now. */
+  boosters: Partial<Record<BoosterId, number>>;
+  buffs: Buff[];
 }
 
 export type ActivityKind = "idle" | "sleep" | "work" | "train" | "travel" | "social" | "study" | "rest";

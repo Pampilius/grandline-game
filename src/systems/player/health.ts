@@ -128,11 +128,11 @@ export function healthTick(p: Player, hours: number, sleeping: boolean, time: nu
 }
 
 /** Once a day: injuries heal, untreated wounds may get infected. */
-export function healthDaily(p: Player, rng: Rng): string[] {
+export function healthDaily(p: Player, rng: Rng, heal = 1): string[] {
   const msgs: string[] = [];
   const h = p.health;
   for (const i of h.injuries) {
-    i.daysLeft -= i.treated ? 1.5 : 1;
+    i.daysLeft -= (i.treated ? 1.5 : 1) * heal;
     if (!i.treated && (i.kind === "cut" || i.kind === "burn" || i.kind === "crush") && i.severity >= 2 && rng.chance(0.08)
       && !h.injuries.some((x) => x.kind === "infection")) {
       h.injuries.push({ id: h.nextInjuryId++, kind: "infection", part: "chest", severity: 2, daysLeft: 8, bleeding: 0, treated: false });

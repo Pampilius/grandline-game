@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.5.3</title>
+<title>Grand Line v0.5.4</title>
 <style>:root {
   --bg: #0f1a24;
   --panel: #172636;
@@ -837,6 +837,23 @@ button.move { border-color: #5d7a9a; }
     landowner: "farms"
   };
 
+  // src/data/boosters.ts
+  var BOOSTERS = {
+    fishStew: { name: "Hearty fish stew", boosts: { xp: 1.05 }, hours: 8, price: 9, sold: ["tavern"], food: 0.7, protein: true, description: "Well fed: everything you learn sticks a little better (+5% XP) for 8 hours." },
+    meatPlatter: { name: "Grilled meat platter", boosts: { muscle: 1.25 }, hours: 12, price: 15, sold: ["butcher", "tavern"], food: 0.8, protein: true, description: "Protein: strength and toughness training teaches 25% more for 12 hours." },
+    riceBalls: { name: "Rice balls", boosts: { stamina: 12 }, hours: 6, price: 5, sold: ["bakery", "market"], food: 0.35, description: "Start fights with 12 more stamina for 6 hours." },
+    strongTea: { name: "Strong black tea", boosts: { fatigue: 0.5 }, hours: 4, price: 6, sold: ["generalStore", "tavern"], description: "Imported. You tire half as fast for 4 hours." },
+    gingerTonic: { name: "Ginger and honey tonic", boosts: { healing: 1.5 }, hours: 24, price: 12, sold: ["herbalist", "clinic"], description: "Wounds heal 50% faster for a day." },
+    huntersJerky: { name: "Hunter's jerky", boosts: { hunger: 0.6 }, hours: 24, price: 8, sold: ["butcher", "woodcutters"], food: 0.3, protein: true, description: "Chew it on the move: you get hungry 40% slower for a day." },
+    spicedRum: { name: "Spiced rum", boosts: { courage: 1 }, hours: 2, price: 6, sold: ["tavern"], description: "Courage: you keep fighting through more pain, but your aim suffers (\u22125). 2 hours." },
+    focusTea: { name: "Focus herb tea", boosts: { study: 1.2 }, hours: 4, price: 7, sold: ["herbalist", "shrine"], description: "Reading and lessons teach 20% more for 4 hours." },
+    bitterroot: { name: "Bitterroot draught", boosts: { training: 1.25 }, hours: 6, price: 22, sold: ["herbalist"], sore: true, description: "Physical training teaches 25% more for 6 hours. You'll ache badly afterwards." },
+    luckyCharm: { name: "Lucky charm", boosts: { luck: 3 }, hours: 24 * 7, price: 25, sold: ["shrine"], description: "A little luck in fights and finds (+3) for 7 days. Probably." },
+    festivalSweets: { name: "Festival sweets", boosts: { social: 1.2 }, hours: 24, price: 3, sold: ["square"], festival: true, food: 0.2, description: "Sticky and sweet. People warm to you 20% faster for a day." },
+    datesAndWater: { name: "Dates and salted water", boosts: { thirst: 0.5 }, hours: 12, price: 4, sold: ["market", "generalStore"], desert: true, food: 0.3, description: "Desert food: you get thirsty half as fast for 12 hours." }
+  };
+  var BOOSTER_IDS = Object.keys(BOOSTERS);
+
   // src/data/moves.ts
   var STYLE_IDS = ["brawler", "swordsman", "sniper"];
   var STYLES = {
@@ -981,7 +998,7 @@ button.move { border-color: #5d7a9a; }
   };
 
   // src/core/state.ts
-  var SAVE_VERSION = 9;
+  var SAVE_VERSION = 10;
   var PRICE_MIN_FACTOR = 0.3;
   var PRICE_MAX_FACTOR = 3.5;
   var LOG_LIMIT = 400;
@@ -1083,6 +1100,10 @@ button.move { border-color: #5d7a9a; }
       for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
       for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
       if (!pl.combat.styles.sniper) p.push("no sniper style");
+      if (bad(pl.body.sore) || pl.body.sore < 0 || pl.body.sore > 100) p.push("soreness invalid");
+      if (bad(pl.body.protein) || pl.body.protein < 0 || pl.body.protein > 1) p.push("protein invalid");
+      for (const b3 of pl.buffs) if (!(b3.id in BOOSTERS) || bad(b3.until)) p.push(`buff ${b3.id} invalid`);
+      for (const [k, v2] of Object.entries(pl.boosters)) if (!(k in BOOSTERS) || bad(v2) || v2 < 0) p.push(`booster ${k} invalid`);
       if (!pl.talents) p.push("no talents");
       else {
         if (pl.talents.equipped.length > MAX_TALENT_SLOTS) p.push("too many talents equipped");
@@ -2268,485 +2289,6 @@ button.move { border-color: #5d7a9a; }
     return Math.max(lo, Math.min(hi, x));
   }
 
-  // src/data/dialogue.ts
-  var W = ["warm"];
-  var G = ["gruff"];
-  var Q = ["quiet"];
-  var S = ["sly"];
-  var B = ["bright"];
-  var T = ["steady"];
-  var LINES = [
-    // ---------- intro (first time you talk) ----------
-    { t: "intro", text: "Oh, hello! You're {player}, aren't you? I'm {name}. I work as a {job}.", voice: W },
-    { t: "intro", text: "Haven't seen you around much. Name's {name}. Make it quick, kid.", voice: G },
-    { t: "intro", text: "...{name}. I'm the {job}. Did you need something?", voice: Q },
-    { t: "intro", text: "Well, well. {player}. I'm {name}. I make it my business to know everyone.", voice: S },
-    { t: "intro", text: "Hi! I'm {name}! Are you new? No? Huh. Well, nice to meet you properly!", voice: B },
-    { t: "intro", text: "{name}, {job}. Good to put a face to the name.", voice: T },
-    { t: "intro", text: "Mm? Oh. I'm {name}. Sorry, my head's full of work.", voice: Q, if: ["morning"] },
-    // ---------- greet ----------
-    { t: "greet", text: "{player}! Good to see you.", voice: W },
-    { t: "greet", text: "There you are. Hungry? You look hungry. You always look hungry.", voice: W, if: ["friendOrMore"] },
-    { t: "greet", text: "Oh, it's you again. Hello, dear.", voice: W },
-    { t: "greet", text: "What.", voice: G },
-    { t: "greet", text: "Kid.", voice: G },
-    { t: "greet", text: "Ah, {player}. Good. I wanted to see you.", voice: G, if: ["closeOrMore"] },
-    { t: "greet", text: "Hello.", voice: Q },
-    { t: "greet", text: "...Hi, {player}.", voice: Q },
-    { t: "greet", text: "Oh, it's you. Good. I don't mind you.", voice: Q, if: ["friendOrMore"] },
-    { t: "greet", text: "{player}. What can I do for you? Or you for me?", voice: S },
-    { t: "greet", text: "Funny, I was just hearing about you.", voice: S },
-    { t: "greet", text: "{player}! Guess what I saw today!", voice: B },
-    { t: "greet", text: "Hey! Hey, {player}!", voice: B },
-    { t: "greet", text: "Morning, {player}.", voice: T, if: ["morning"] },
-    { t: "greet", text: "Evening, {player}.", voice: T, if: ["evening"] },
-    { t: "greet", text: "{player}. Keeping busy?", voice: T },
-    { t: "greet", text: "Shouldn't you be in bed at this hour?", if: ["night", "youth"] },
-    { t: "greet", text: "You're out late. Careful, the militia's strict tonight.", if: ["curfew", "night"] },
-    // ---------- chat: weather and seasons ----------
-    { t: "chat", text: "Rain again. The nets will rot at this rate.", if: ["rain"] },
-    { t: "chat", text: "Nobody sane goes out in a storm like this. What are you doing here?", if: ["storm"] },
-    { t: "chat", text: "Fog so thick you can't see your own boots. The old folks say things walk in fog like this.", if: ["fog"] },
-    { t: "chat", text: "Wind's up. Hold on to your hat.", if: ["windy"] },
-    { t: "chat", text: "Beautiful day. Days like this, you remember why you live by the sea.", voice: ["warm", "bright"], if: ["clear"] },
-    { t: "chat", text: "Clear skies. Don't get used to it.", voice: ["gruff", "sly"], if: ["clear"] },
-    { t: "chat", text: "Winter's hard here. Make sure you've got firewood put by.", if: ["winter"] },
-    { t: "chat", text: "Summer. The fish swim deeper and tempers run shorter.", if: ["summer"] },
-    { t: "chat", text: "It's market day. Everyone's selling and nobody's buying.", if: ["market"] },
-    { t: "chat", text: "Did you see the trader ship? I wonder what they brought this time.", voice: ["bright", "warm"], if: ["trader"] },
-    { t: "chat", text: "Trader's in. Prices will be strange for a few days. Watch your coin.", voice: ["sly", "steady"], if: ["trader"] },
-    { t: "chat", text: "Have you heard? There's going to be a festival!", voice: ["warm", "bright"], if: ["festival"] },
-    { t: "chat", text: "These taxes will be the end of us.", if: ["highTax"] },
-    { t: "chat", text: "Curfew. Like we're criminals in our own village.", voice: ["gruff", "bright"], if: ["curfew"] },
-    // ---------- chat: about you ----------
-    { t: "chat", text: "You look half-starved. Eat something, would you?", voice: ["warm", "steady"], if: ["hungry"] },
-    { t: "chat", text: "Is that blood? Get that seen to before it goes bad.", if: ["bleeding"] },
-    { t: "chat", text: "You're limping. What happened to you?", voice: ["warm", "bright"], if: ["injured"] },
-    { t: "chat", text: "You look dead on your feet. Go home and sleep.", if: ["tired"] },
-    { t: "chat", text: "Something's eating at you. I can see it.", voice: ["warm", "quiet"], if: ["stressed"] },
-    { t: "chat", text: "I hear you never miss a shift. Good. This village needs workers.", voice: ["steady", "gruff"], if: ["workRep"] },
-    { t: "chat", text: "People say you're at the tavern a lot. At your age? Careful.", voice: ["steady", "warm"], if: ["drunkRep"] },
-    { t: "chat", text: "Do you ever actually do anything? I see you standing around all day.", voice: ["gruff", "steady"], if: ["lazyRep"] },
-    { t: "chat", text: "I heard what you did for those people. That was kind.", voice: ["warm", "quiet"], if: ["kindRep"] },
-    { t: "chat", text: "I heard you've got a mouth on you. Not with me, you don't.", voice: G, if: ["rudeRep"] },
-    { t: "chat", text: "They say you carry logs for fun. Strange way to spend your youth.", voice: ["bright", "sly"], if: ["toughRep"] },
-    { t: "chat", text: "Word is you don't keep your promises. That true?", if: ["unreliableRep"] },
-    { t: "chat", text: "Nice coat for a kid. Business must be good.", voice: S, if: ["rich"] },
-    { t: "chat", text: "If you're ever short a coin, don't come to me. But I know who lends.", voice: S, if: ["poor"] },
-    // ---------- chat: general, by voice ----------
-    { t: "chat", text: "My grandmother used to say the island is the back of a sleeping sea king. I hope it stays asleep.", voice: W },
-    { t: "chat", text: "Come by sometime. I'll make tea. Bad tea, but tea.", voice: W, if: ["friendOrMore"] },
-    { t: "chat", text: "Everyone in {village} pretends not to gossip. Everyone in {village} gossips.", voice: W },
-    { t: "chat", text: "Did you eat today? Properly, I mean.", voice: W },
-    { t: "chat", text: "I worry about you young ones. The world out there isn't kind.", voice: W, if: ["elder"] },
-    { t: "chat", text: "Life's short. Laugh when you can.", voice: W },
-    { t: "chat", text: "I don't do small talk.", voice: G },
-    { t: "chat", text: "When I was your age I'd already worked five years. Kids today.", voice: G, if: ["elder"] },
-    { t: "chat", text: "If someone gives you trouble, you tell me. Then I'll give them trouble.", voice: G, if: ["closeOrMore"] },
-    { t: "chat", text: "Respect is earned. Remember that.", voice: G },
-    { t: "chat", text: "Hmph. You're alright. For a kid.", voice: G, if: ["friendOrMore"] },
-    { t: "chat", text: "Pirates passed by the north cape last year. Nobody talks about it. Ask yourself why.", voice: G },
-    { t: "chat", text: "...", voice: Q },
-    { t: "chat", text: "I like it here when it's quiet. It's rarely quiet.", voice: Q },
-    { t: "chat", text: "Do you ever watch the lighthouse at night? I do. It helps.", voice: Q, if: ["friendOrMore"] },
-    { t: "chat", text: "People talk too much. I listen. You'd be surprised what you hear.", voice: Q },
-    { t: "chat", text: "I'm fine. Really.", voice: Q, if: ["badMood"] },
-    { t: "chat", text: "Everything has a price. Even friendship. Especially friendship.", voice: S },
-    { t: "chat", text: "Want to know a secret? Then you'll owe me one.", voice: S },
-    { t: "chat", text: "Smart kids keep their eyes open and their mouths shut.", voice: S },
-    { t: "chat", text: "I'll tell you something for free, since I like you: never trust a man who smiles at the harbour fees.", voice: S, if: ["friendOrMore"] },
-    { t: "chat", text: "Do you think there are islands made of clouds? Someone said there are!", voice: B },
-    { t: "chat", text: "I want to see everything. Every island. Every sea. Is that stupid?", voice: B },
-    { t: "chat", text: "Race you to the harbour! ...No? Fine.", voice: B, if: ["youth"] },
-    { t: "chat", text: "The newspaper bird came by. Some rookie pirate's bounty went up again. Imagine!", voice: B },
-    { t: "chat", text: "Hard work never killed anyone. Well. Almost never.", voice: T },
-    { t: "chat", text: "Do the job right or don't do it.", voice: T },
-    { t: "chat", text: "My father did this work, and his father. Someone has to.", voice: T },
-    { t: "chat", text: "Nothing wrong with an honest day's work and an honest night's sleep.", voice: T },
-    { t: "chat", text: "You're doing alright, {player}. Keep at it.", voice: T, if: ["friendOrMore"] },
-    { t: "chat", text: "Long day. Long week. Long year.", if: ["badMood"] },
-    { t: "chat", text: "Good day today. Can't explain it, just a good day.", if: ["goodMood"] },
-    { t: "chat", text: "Same work as me, huh? The foreman's in a mood today, keep your head down.", if: ["coworker"] },
-    { t: "chat", text: "You and me, we work the same job. Hard on the back, eh?", if: ["coworker"] },
-    // ---------- busy (they're working) ----------
-    { t: "busy", text: "Can't talk long, I'm working.", voice: ["warm", "steady"] },
-    { t: "busy", text: "Busy. Come back later.", voice: ["gruff", "quiet"] },
-    { t: "busy", text: "Make it quick, my boss is watching.", voice: ["sly", "bright"] },
-    // ---------- dismiss (they don't take you seriously, or don't like you) ----------
-    { t: "dismiss", text: "Run along, kid. Grown-ups are talking.", voice: ["gruff", "steady"] },
-    { t: "dismiss", text: "Hm? Oh. Not now, little one.", voice: ["warm", "quiet"] },
-    { t: "dismiss", text: "Come back when you're someone.", voice: ["sly", "gruff"] },
-    { t: "dismiss", text: "I don't have time for children.", voice: ["bright", "steady", "quiet"] },
-    { t: "cold", text: "I've got nothing to say to you.", voice: ["gruff", "steady", "quiet"] },
-    { t: "cold", text: "Oh, it's you. Wonderful.", voice: ["sly", "bright"] },
-    { t: "cold", text: "Please just... leave me be.", voice: ["warm"] },
-    // ---------- sick / night ----------
-    { t: "sick", text: "*cough* Don't come too close. I'm not well." },
-    { t: "night", text: "It's the middle of the night. Go home, {player}." },
-    // ---------- self ----------
-    { t: "self", text: "Me? I'm a {job}. Have been for years. It pays, mostly.", voice: ["warm", "steady"] },
-    { t: "self", text: "{job}. Hard work, bad pay, good people. Mostly good people.", voice: ["steady", "gruff"] },
-    { t: "self", text: "Work as a {job}. What's it to you?", voice: ["gruff", "sly"] },
-    { t: "self", text: "I'm a {job}. It's... fine. It's quiet.", voice: Q },
-    { t: "self", text: "I'm a {job}! For now. I won't be one forever.", voice: B },
-    { t: "self", text: "Officially, I'm a {job}. Unofficially, I know things.", voice: S },
-    { t: "self", text: "I'm the {role}. Whatever happens with that, it's on me.", if: [] },
-    // ---------- ask about someone ----------
-    { t: "askOther", text: "{other}? Couldn't tell you much." },
-    // ---------- rumours ----------
-    { t: "noRumour", text: "Haven't heard anything worth repeating.", voice: ["warm", "steady", "quiet"] },
-    { t: "noRumour", text: "Nothing new. Which is new, for this village.", voice: ["sly", "bright", "gruff"] },
-    // ---------- gifts ----------
-    { t: "giftLiked", text: "For me? Oh, I love these! How did you know?", voice: ["warm", "bright"] },
-    { t: "giftLiked", text: "...Hm. That's actually... thank you. Really.", voice: ["gruff", "quiet"] },
-    { t: "giftLiked", text: "You've done your homework. I like that.", voice: ["sly", "steady"] },
-    { t: "giftOk", text: "That's kind of you. Thank you.", voice: ["warm", "steady", "quiet"] },
-    { t: "giftOk", text: "Huh. Alright. Thanks.", voice: ["gruff", "sly", "bright"] },
-    { t: "giftDisliked", text: "Oh. Er. ...Thank you? I'll find someone who likes these.", voice: ["warm", "bright", "quiet"] },
-    { t: "giftDisliked", text: "I hate these. You didn't know. Now you do.", voice: ["gruff", "steady", "sly"] },
-    { t: "giftMoney", text: "Coin? I won't say no.", voice: ["sly", "gruff"] },
-    { t: "giftMoney", text: "You shouldn't give money away like this. ...But thank you.", voice: ["warm", "steady", "quiet", "bright"] },
-    // ---------- help ----------
-    { t: "helpYes", text: "Here. Don't tell anyone I'm soft.", voice: ["gruff", "sly"] },
-    { t: "helpYes", text: "Of course. Take it. That's what friends are for.", voice: ["warm", "steady", "bright", "quiet"] },
-    { t: "helpNo", text: "I wish I could. I've barely got enough myself.", voice: ["warm", "quiet", "steady"] },
-    { t: "helpNo", text: "Do I look like a charity?", voice: ["gruff", "sly", "bright"] },
-    // ---------- bye ----------
-    { t: "bye", text: "Take care, {player}.", voice: ["warm", "steady"] },
-    { t: "bye", text: "Hm.", voice: ["gruff", "quiet"] },
-    { t: "bye", text: "See you around. I'll be watching.", voice: S },
-    { t: "bye", text: "Bye! Come find me later!", voice: B }
-  ];
-  var ABOUT_OTHER = {
-    family: ["{other}? That's my {kin}. Drives me mad, but I'd die for them.", "{other} is my {kin}. Be nice to them."],
-    friend: ["{other}'s a good sort. We go back years.", "{other}? A friend. One of the few real ones.", "If you need someone you can trust, {other} is your person."],
-    rival: ["{other}? Don't get me started.", "{other} thinks they're better than everyone. They're not.", "Ask {other} yourself. Then come tell me what lies they told."],
-    sweetheart: ["{other}? Why do you ask? ...No reason. No reason at all.", "{other} is... someone special. That's all I'll say."],
-    neutral: ["{other}? The {otherJob}? Don't know them well.", "I see {other} around. Seems alright.", "{other}? Keeps to themselves, mostly."],
-    dislike: ["{other}? I'd rather not talk about them.", "Keep your distance from {other}. Trust me."]
-  };
-
-  // src/data/jobs.ts
-  var RANKS = ["Errand kid", "Apprentice", "Journeyman", "Master"];
-  var JOBS = {
-    dockhand: {
-      name: "Dockhand",
-      location: "harbour",
-      profession: "dockhand",
-      shiftStart: 6,
-      shiftHours: 6,
-      pay: [12, 20, 30, 42],
-      mainSkill: "labouring",
-      skills: { labouring: 3 },
-      attributes: { strength: 2, endurance: 1 },
-      danger: 0.035,
-      injuries: ["crush", "bruise", "sprain"],
-      effort: 1.5,
-      flavor: { good: ["A sailor tossed you a coin for carrying his sea chest.", "The foreman nodded at you. From him, that's praise."], bad: ["A crate slipped off the hook.", "You worked the whole shift soaked by a wave."] }
-    },
-    fisherHelper: {
-      name: "Fisherman's helper",
-      location: "fishMarket",
-      profession: "fisher",
-      shiftStart: 4,
-      shiftHours: 7,
-      pay: [10, 16, 26, 38],
-      mainSkill: "fishing",
-      skills: { fishing: 3, swimming: 1, weatherSense: 1, sailing: 1 },
-      attributes: { strength: 1, endurance: 1 },
-      danger: 0.03,
-      injuries: ["cut", "bruise"],
-      effort: 1.3,
-      perks: { fish: 2 },
-      noWorkIn: ["Storm"],
-      flavor: { good: ["The nets came up heavy. The old fisherman almost smiled.", "You spotted a shoal before anyone else did."], bad: ["A hook went right through your palm.", "You slipped on the wet deck."] }
-    },
-    farmhand: {
-      name: "Farmhand",
-      location: "farms",
-      profession: "gardener",
-      shiftStart: 6,
-      shiftHours: 7,
-      pay: [10, 15, 23, 32],
-      mainSkill: "farming",
-      skills: { farming: 3, labouring: 1 },
-      attributes: { endurance: 2, strength: 1 },
-      danger: 0.012,
-      injuries: ["sprain", "cut"],
-      effort: 1.3,
-      perks: { vegetables: 0.5 },
-      flavor: { good: ["The farmer's wife sent you off with a basket of greens.", "You fixed the fence before the goats got through."], bad: ["The bull didn't like you near its field.", "A sickle slipped."] }
-    },
-    woodcutter: {
-      name: "Woodcutter",
-      location: "woodcutters",
-      profession: "woodcutter",
-      shiftStart: 7,
-      shiftHours: 7,
-      pay: [14, 21, 30, 42],
-      mainSkill: "woodcutting",
-      skills: { woodcutting: 3, labouring: 1 },
-      attributes: { strength: 2, endurance: 1 },
-      requires: { attributes: { strength: 10 } },
-      danger: 0.045,
-      injuries: ["cut", "crush", "bruise"],
-      effort: 1.6,
-      perks: { firewood: 2 },
-      noWorkIn: ["Storm"],
-      flavor: { good: ["The tree fell exactly where you meant it to.", "The woodcutters let you keep a bundle of kindling."], bad: ["A branch came down closer than you'd like.", "The axe glanced off a knot."] }
-    },
-    saltworker: {
-      name: "Saltworks hand",
-      location: "saltworks",
-      profession: "saltworker",
-      shiftStart: 7,
-      shiftHours: 6,
-      pay: [10, 14, 20, 28],
-      mainSkill: "labouring",
-      skills: { labouring: 2 },
-      attributes: { endurance: 2 },
-      danger: 0.01,
-      injuries: ["burn", "sprain"],
-      effort: 1.3,
-      noWorkIn: ["Rain", "Storm"],
-      flavor: { good: ["The pans dried white and clean today."], bad: ["Salt got into every cut on your hands.", "The sun beat down all shift."] }
-    },
-    bakerHelper: {
-      name: "Baker's helper",
-      location: "bakery",
-      profession: "baker",
-      shiftStart: 2,
-      shiftHours: 6,
-      pay: [10, 16, 24, 34],
-      mainSkill: "cooking",
-      skills: { cooking: 3 },
-      attributes: { endurance: 1 },
-      danger: 0.02,
-      injuries: ["burn"],
-      effort: 1.1,
-      perks: { bread: 2 },
-      flavor: { good: ["The baker let you keep the loaves that came out lopsided.", "The whole street smelled of your bread."], bad: ["You grabbed a hot tray without a cloth.", "Working through the night left you dazed."] }
-    },
-    kitchenHand: {
-      name: "Tavern kitchen hand",
-      location: "tavern",
-      profession: "innkeeper",
-      shiftStart: 16,
-      shiftHours: 6,
-      pay: [10, 15, 22, 30],
-      mainSkill: "cooking",
-      skills: { cooking: 3 },
-      attributes: { agility: 1 },
-      danger: 0.02,
-      injuries: ["burn", "cut"],
-      effort: 1.1,
-      perks: { bread: 1, fish: 0.5 },
-      flavor: { good: ["The cook let you season the stew yourself.", "You ate the leftovers, which were better than most meals."], bad: ["The knife slipped while you were gutting fish.", "Hot fat spat from the pan."] }
-    },
-    server: {
-      name: "Tavern server",
-      location: "tavern",
-      profession: "innkeeper",
-      shiftStart: 17,
-      shiftHours: 6,
-      pay: [8, 12, 18, 26],
-      mainSkill: "persuasion",
-      skills: { persuasion: 2, haggling: 1 },
-      attributes: { charisma: 2, perception: 1 },
-      danger: 0.02,
-      injuries: ["bruise"],
-      effort: 1.1,
-      flavor: { good: ["A table of sailors tipped well and told stories of the Grand Line.", "You caught a regular cheating at dice before the barkeep did."], bad: ["A drunk shoved you into a table.", "Someone left without paying, and the barkeep blamed you."] }
-    },
-    smithApprentice: {
-      name: "Smithy apprentice",
-      location: "smithy",
-      profession: "smith",
-      shiftStart: 6,
-      shiftHours: 7,
-      pay: [10, 15, 26, 45],
-      mainSkill: "blacksmithing",
-      skills: { blacksmithing: 3 },
-      attributes: { strength: 2, toughness: 1 },
-      requires: { attributes: { strength: 10 } },
-      danger: 0.04,
-      injuries: ["burn", "bruise"],
-      effort: 1.5,
-      flavor: { good: ["The smith let you finish a nail head on your own.", "You worked the bellows so steadily the smith didn't need to look."], bad: ["A spark landed on your arm.", "The hammer bounced off the anvil."] }
-    },
-    doctorAssistant: {
-      name: "Doctor's assistant",
-      location: "clinic",
-      profession: "doctor",
-      shiftStart: 8,
-      shiftHours: 6,
-      pay: [12, 18, 26, 38],
-      mainSkill: "firstAid",
-      skills: { firstAid: 2, medicine: 2, herbalism: 1, literacy: 1 },
-      attributes: { intelligence: 1, perception: 1 },
-      requires: { anySkill: { literacy: 10, herbalism: 10, firstAid: 10 } },
-      danger: 5e-3,
-      injuries: ["cut"],
-      effort: 1,
-      flavor: { good: ["You stitched a fisherman's hand while the doctor watched.", "The doctor let you read from the medical book."], bad: ["A feverish patient lashed out.", "You saw something you'd rather forget."] }
-    },
-    herbalistHelper: {
-      name: "Herbalist's helper",
-      location: "herbalist",
-      profession: "herbalist",
-      shiftStart: 8,
-      shiftHours: 6,
-      pay: [8, 13, 20, 30],
-      mainSkill: "herbalism",
-      skills: { herbalism: 3, foraging: 1 },
-      attributes: { perception: 1, intelligence: 1 },
-      danger: 8e-3,
-      injuries: ["cut"],
-      effort: 0.9,
-      flavor: { good: ["You learned which leaf heals and which one kills.", "The herbalist told you about a plant that only blooms at night."], bad: ["A thorny bramble got the better of you.", "You mixed up two jars and had to start over."] }
-    },
-    clerk: {
-      name: "Merchant's clerk",
-      location: "generalStore",
-      profession: "shopkeeper",
-      shiftStart: 9,
-      shiftHours: 6,
-      pay: [14, 21, 32, 48],
-      mainSkill: "commerce",
-      skills: { commerce: 3, numeracy: 2, haggling: 1, literacy: 1 },
-      attributes: { intelligence: 1, charisma: 1 },
-      requires: { skills: { literacy: 20, numeracy: 10 } },
-      danger: 0,
-      injuries: [],
-      effort: 0.8,
-      flavor: { good: ["You found an error in the ledger and saved the merchant money.", "You watched the merchant haggle a trader down by a third."], bad: ["The numbers didn't add up, and you were blamed.", "A customer shouted at you over a price."] }
-    },
-    messenger: {
-      name: "Messenger",
-      location: "mayorsHall",
-      profession: "official",
-      shiftStart: 8,
-      shiftHours: 6,
-      pay: [8, 12, 18, 25],
-      mainSkill: "athletics",
-      skills: { athletics: 3 },
-      attributes: { endurance: 2, agility: 1 },
-      danger: 0.01,
-      injuries: ["sprain"],
-      effort: 1.3,
-      flavor: { good: ["You delivered everything before noon.", "Someone gave you a tip for a letter that clearly mattered."], bad: ["You tripped on the cobbles.", "A dog chased you down the lane."] }
-    },
-    labourer: {
-      name: "Warehouse labourer",
-      location: "warehouses",
-      profession: "labourer",
-      shiftStart: 6,
-      shiftHours: 8,
-      pay: [14, 20, 28, 36],
-      mainSkill: "labouring",
-      skills: { labouring: 3 },
-      attributes: { strength: 2, endurance: 1 },
-      danger: 0.03,
-      injuries: ["crush", "sprain", "bruise"],
-      effort: 1.6,
-      flavor: { good: ["You stacked the sacks so neatly the merchant noticed.", "You found a coin wedged between the floorboards."], bad: ["A sack of salt slipped off the top of the pile.", "Your back is complaining."] }
-    },
-    carpenterApprentice: {
-      name: "Carpenter's apprentice",
-      location: "carpenter",
-      profession: "carpenter",
-      shiftStart: 7,
-      shiftHours: 7,
-      pay: [10, 16, 26, 40],
-      mainSkill: "carpentry",
-      skills: { carpentry: 3, construction: 1 },
-      attributes: { agility: 1, strength: 1 },
-      requires: { attributes: { strength: 8 } },
-      danger: 0.03,
-      injuries: ["cut", "bruise"],
-      effort: 1.3,
-      flavor: { good: ["Your joint fit so well the carpenter tapped it twice.", "You planed a board smooth as glass."], bad: ["The saw jumped.", "You hit your thumb more than the nail."] }
-    },
-    tailorApprentice: {
-      name: "Tailor's apprentice",
-      location: "tailor",
-      profession: "tailor",
-      shiftStart: 8,
-      shiftHours: 7,
-      pay: [8, 14, 24, 36],
-      mainSkill: "tailoring",
-      skills: { tailoring: 3 },
-      attributes: { agility: 1, perception: 1 },
-      danger: 8e-3,
-      injuries: ["cut"],
-      effort: 0.9,
-      flavor: { good: ["Your stitches were straight enough to sell.", "The tailor let you cut cloth for a real order."], bad: ["The needle found your finger again.", "You cut a bolt of cloth wrong."] }
-    },
-    boatwrightApprentice: {
-      name: "Boatwright's apprentice",
-      location: "boatShed",
-      profession: "boatwright",
-      shiftStart: 7,
-      shiftHours: 7,
-      pay: [12, 18, 28, 42],
-      mainSkill: "shipwright",
-      skills: { shipwright: 2, carpentry: 2 },
-      attributes: { strength: 1, intelligence: 1 },
-      requires: { attributes: { strength: 10 } },
-      danger: 0.03,
-      injuries: ["cut", "crush"],
-      effort: 1.4,
-      flavor: { good: ["You caulked a seam that didn't leak a drop.", "The boatwright explained how a keel holds a boat steady."], bad: ["A plank sprang loose and caught you.", "Tar burned your fingers."] }
-    },
-    ropewalkHand: {
-      name: "Ropewalk hand",
-      location: "ropewalk",
-      profession: "ropemaker",
-      shiftStart: 7,
-      shiftHours: 7,
-      pay: [10, 14, 20, 28],
-      mainSkill: "labouring",
-      skills: { labouring: 2, tailoring: 1 },
-      attributes: { strength: 1, endurance: 1 },
-      danger: 0.015,
-      injuries: ["burn", "cut"],
-      effort: 1.2,
-      flavor: { good: ["The rope you twisted held a ship's anchor."], bad: ["Rope burn, all down your palms."] }
-    },
-    tanneryHand: {
-      name: "Tannery hand",
-      location: "tannery",
-      profession: "tanner",
-      shiftStart: 7,
-      shiftHours: 7,
-      pay: [12, 16, 24, 32],
-      mainSkill: "leatherworking",
-      skills: { leatherworking: 3 },
-      attributes: { toughness: 1, endurance: 1 },
-      danger: 0.015,
-      injuries: ["burn", "cut"],
-      effort: 1.2,
-      flavor: { good: ["The hides came out supple and even."], bad: ["The smell will take days to wash out.", "Lye splashed onto your arm."] }
-    },
-    militiaRecruit: {
-      name: "Militia recruit",
-      location: "militiaYard",
-      profession: "guard",
-      shiftStart: 6,
-      shiftHours: 8,
-      pay: [20, 25, 32, 40],
-      mainSkill: "athletics",
-      skills: { athletics: 2, dodge: 1, parry: 1 },
-      attributes: { strength: 1, endurance: 1, toughness: 1 },
-      requires: { age: 16, attributes: { strength: 15 } },
-      danger: 0.03,
-      injuries: ["bruise", "sprain", "cut"],
-      effort: 1.5,
-      flavor: { good: ["The captain had you lead the drill.", "You held your spear steady while everyone else wobbled."], bad: ["Sparring got rough.", "A double patrol in the rain."] }
-    }
-  };
-  var JOB_IDS = Object.keys(JOBS);
-
   // src/systems/economy.ts
   var PRODUCTION_ORDER = [
     "fisher",
@@ -3076,318 +2618,6 @@ button.move { border-color: #5d7a9a; }
     return Math.round(x * 100) / 100;
   }
 
-  // src/systems/people/leaders.ts
-  var clamp3 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
-  var pct = (x) => `${Math.round(x * 100)}%`;
-  var GUILD_PROFS = {
-    fishersHead: ["fisher", "fish_salter"],
-    craftsHead: ["smith", "carpenter", "boatwright", "tailor", "ropemaker", "tanner"],
-    merchantsHead: ["shopkeeper", "merchant"]
-  };
-  function guildChoices(role) {
-    const profs = GUILD_PROFS[role] ?? [];
-    const who = role === "fishersHead" ? "fishers" : role === "craftsHead" ? "craftsmen" : "merchants";
-    return [
-      {
-        id: "raisePay",
-        base: (s) => profs.some((p) => s.people.policy.guildPay[p]) ? 0 : s.people.policy.tax > 0.1 ? 1.2 : 0.4,
-        likes: { ambitious: 2, greedy: 2, commanding: 1.5, idealist: 1 },
-        run: (s, _r, n) => {
-          for (const p of profs) s.people.policy.guildPay[p] = 1.15;
-          return { title: `The ${who} want more`, text: `${fullName(n)} got the ${who} a better deal. Their pay is up, and so will be their prices.`, minor: true };
-        }
-      },
-      {
-        id: "strike",
-        base: (s) => s.people.policy.tax > 0.12 ? 2 : 0.15,
-        likes: { hotheaded: 3, proud: 2, vengeful: 2, idealist: 1.5, reckless: 1 },
-        run: (s, rng, n, day) => {
-          const until = day + rng.int(2, 4);
-          for (const p of profs) s.people.policy.strikes[p] = until;
-          return { title: `The ${who} are on strike`, text: `${fullName(n)} has called the ${who} out on strike for ${until - day} days. Nobody in those trades will work. Expect shortages.` };
-        }
-      },
-      {
-        id: "settle",
-        base: (s) => profs.some((p) => (s.people.policy.guildPay[p] ?? 1) > 1) ? 0.8 : 0,
-        likes: { calm: 2, humble: 1.5, cautious: 1, forgiving: 1 },
-        run: (s, _r, n) => {
-          for (const p of profs) delete s.people.policy.guildPay[p];
-          return { title: "Guild pay back to normal", text: `${fullName(n)} agreed to drop the ${possessive(who)} extra pay. Prices should ease.`, minor: true };
-        }
-      },
-      { id: "nothing", base: () => 2, likes: { calm: 1, lazy: 1, traditional: 1, humble: 1 }, run: () => null }
-    ];
-  }
-  function possessive(w) {
-    return w.endsWith("s") ? `${w}'` : `${w}'s`;
-  }
-  var CHOICES = {
-    mayor: [
-      {
-        id: "raiseTax",
-        base: (s) => (s.village.coin / Math.max(1, s.village.population) < 80 ? 1.5 : 0.5) * (s.people.policy.tax < 0.18 ? 1 : 0),
-        likes: { greedy: 3, ambitious: 1.5, proud: 1, ruthless: 1.5 },
-        run: (s, _r, n) => {
-          s.people.policy.tax = clamp3(s.people.policy.tax + 0.03, 0.04, 0.2);
-          return { title: "Taxes go up", text: `Mayor ${fullName(n)} has raised taxes to ${pct(s.people.policy.tax)} of everyone's wages, yours included. People are grumbling.` };
-        }
-      },
-      {
-        id: "lowerTax",
-        base: (s) => s.people.policy.tax > 0.06 ? s.village.prosperity < 55 ? 1.8 : 0.6 : 0,
-        likes: { generous: 3, compassionate: 2, idealist: 1.5, cheerful: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.tax = clamp3(s.people.policy.tax - 0.03, 0.04, 0.2);
-          return { title: "Taxes come down", text: `Mayor ${fullName(n)} has cut taxes to ${pct(s.people.policy.tax)}. The tavern is cheerful tonight.` };
-        }
-      },
-      {
-        id: "festival",
-        base: (s) => festivalAllowed(s) ? s.village.prosperity > 60 ? 0.9 : 0.4 : 0,
-        likes: { cheerful: 3, gregarious: 2, traditional: 1.5, generous: 1 },
-        run: (s, rng, n, day) => {
-          s.people.policy.festivalDay = day + rng.int(5, 12);
-          s.village.coin = Math.max(0, s.village.coin * 0.985);
-          return { title: "A festival is coming", text: `Mayor ${fullName(n)} has announced a festival in the square in ${s.people.policy.festivalDay - day} days. Food, music, and nobody working.` };
-        }
-      },
-      {
-        id: "stockpile",
-        base: (s) => seasonOfDay(Math.floor(s.time / 1440)) === "Autumn" ? 2 : 0.3,
-        likes: { cautious: 3, traditional: 1.5, diligent: 1 },
-        run: (s, _r, n) => {
-          const g = s.village.goods.grain;
-          const qty = Math.round(s.village.population * 0.15);
-          const cost = qty * GOODS.grain.base;
-          if (s.village.coin < cost * 3) return null;
-          s.village.coin -= cost;
-          g.stock += qty;
-          return { title: "Grain for winter", text: `Mayor ${fullName(n)} bought ${qty} sacks of grain from abroad for the granary, "in case of a hard winter".` };
-        }
-      },
-      {
-        id: "monument",
-        base: (s) => s.village.coin / Math.max(1, s.village.population) > 120 ? 1 : 0.1,
-        likes: { proud: 3, ambitious: 2 },
-        run: (s, _r, n) => {
-          s.village.coin *= 0.95;
-          return { title: "A statue", text: `Mayor ${fullName(n)} is spending village money on a statue in the square. Of the mayor.` };
-        }
-      },
-      {
-        id: "nothing",
-        base: () => 1.2,
-        likes: { lazy: 2, calm: 1, cautious: 0.5 },
-        run: () => null
-      }
-    ],
-    harbourmaster: [
-      {
-        id: "raiseFees",
-        base: (s) => s.people.policy.harbourFee < 1.8 ? 0.6 : 0,
-        likes: { greedy: 3, proud: 1, suspicious: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.harbourFee = clamp3(s.people.policy.harbourFee + 0.3, 0.5, 2);
-          return { title: "Harbour fees up", text: `Harbourmaster ${fullName(n)} raised the harbour fees. Traders may come less often.` };
-        }
-      },
-      {
-        id: "lowerFees",
-        base: (s) => s.people.policy.harbourFee > 0.7 ? s.village.prosperity < 55 ? 1.5 : 0.5 : 0,
-        likes: { ambitious: 2, generous: 2, curious: 1, freespirit: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.harbourFee = clamp3(s.people.policy.harbourFee - 0.3, 0.5, 2);
-          return { title: "Harbour fees down", text: `Harbourmaster ${fullName(n)} lowered the harbour fees to bring more traders in.` };
-        }
-      },
-      {
-        id: "lookAway",
-        base: () => 0.4,
-        likes: { cunning: 3, greedy: 2 },
-        run: (s, _r, n) => {
-          addGossip(s, { about: n.id, text: `They say ${fullName(n)} takes coin to look the other way when certain boats come in at night.`, witnesses: [n.id, ...n.ties.slice(0, 2).map((t) => t.id)], heat: 1.2 });
-          return null;
-        }
-      },
-      { id: "nothing", base: () => 1.5, likes: { lazy: 1, calm: 1, traditional: 1 }, run: () => null }
-    ],
-    militiaCaptain: [
-      {
-        id: "curfew",
-        base: (s) => s.people.policy.curfewUntil < Math.floor(s.time / 1440) ? s.village.prosperity < 50 ? 1.5 : 0.4 : 0,
-        likes: { commanding: 2, cautious: 2, ruthless: 2, suspicious: 1.5 },
-        run: (s, rng, n, day) => {
-          s.people.policy.curfewUntil = day + rng.int(7, 14);
-          return { title: "Curfew", text: `Militia captain ${fullName(n)} has ordered a curfew: nobody out after 22:00 for the next ${s.people.policy.curfewUntil - day} days. The tavern closes early. Patrols will fine anyone they catch.` };
-        }
-      },
-      {
-        id: "patrolsUp",
-        base: (s) => s.people.policy.patrols < 1.4 ? 0.8 : 0,
-        likes: { diligent: 2, brave: 2, commanding: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.patrols = clamp3(s.people.policy.patrols + 0.2, 0.5, 1.5);
-          return { title: "More patrols", text: `Captain ${fullName(n)} has the militia walking the lanes day and night. Thieves beware.` };
-        }
-      },
-      {
-        id: "patrolsDown",
-        base: (s) => s.people.policy.patrols > 0.7 ? 0.5 : 0,
-        likes: { lazy: 3, greedy: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.patrols = clamp3(s.people.policy.patrols - 0.2, 0.5, 1.5);
-          addGossip(s, { about: n.id, text: `The militia's been sleeping on duty. ${fullName(n)} doesn't seem to care.`, witnesses: [n.id], heat: 0.8 });
-          return null;
-        }
-      },
-      { id: "nothing", base: () => 1.3, likes: { calm: 1 }, run: () => null }
-    ],
-    doctor: [
-      {
-        id: "freeCare",
-        base: (s) => living(s).filter((x) => x.sick > 0).length > 3 ? 2 : 0.3,
-        likes: { compassionate: 4, generous: 2, idealist: 1.5, humble: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.clinicPrice = 0.5;
-          return { title: "Cheap care at the clinic", text: `Doctor ${fullName(n)} is treating people at half price this month.` };
-        }
-      },
-      {
-        id: "gouge",
-        base: () => 0.5,
-        likes: { greedy: 4, ruthless: 1.5, cunning: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.clinicPrice = 1.6;
-          return { title: "The clinic's prices", text: `Doctor ${fullName(n)} has raised the clinic's prices. "Medicine isn't free," apparently.` };
-        }
-      },
-      {
-        id: "normal",
-        base: (s) => s.people.policy.clinicPrice !== 1 ? 1.2 : 0.8,
-        likes: { honest: 1, calm: 1, traditional: 1 },
-        run: (s) => {
-          s.people.policy.clinicPrice = 1;
-          return null;
-        }
-      }
-    ],
-    teacher: [
-      {
-        id: "freeLessons",
-        base: (s) => s.people.policy.schoolFee > 0 ? 0.8 : 0,
-        likes: { compassionate: 3, idealist: 3, generous: 2, humble: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.schoolFee = 0;
-          return { title: "Free lessons", text: `${fullName(n)}, the schoolteacher, says any child can come to lessons for free now. Even you.` };
-        }
-      },
-      {
-        id: "richOnly",
-        base: () => 0.4,
-        likes: { greedy: 3, proud: 2, ambitious: 1 },
-        run: (s, _r, n) => {
-          s.people.policy.schoolFee = 6;
-          return { title: "School fees", text: `${fullName(n)} has doubled the school fees. Lessons are for those who can pay.` };
-        }
-      },
-      { id: "normal", base: () => 1, likes: { traditional: 1, calm: 1 }, run: (s) => {
-        s.people.policy.schoolFee = 3;
-        return null;
-      } }
-    ],
-    shrineKeeper: [
-      {
-        id: "festival",
-        base: (s) => festivalAllowed(s) ? 0.7 : 0,
-        likes: { traditional: 3, cheerful: 2, generous: 1 },
-        run: (s, rng, n, day) => {
-          s.people.policy.festivalDay = day + rng.int(4, 10);
-          return { title: "A sea festival", text: `${fullName(n)} of the shrine announced the sea festival in ${s.people.policy.festivalDay - day} days. Offerings, music and food in the square.` };
-        }
-      },
-      { id: "nothing", base: () => 1.5, likes: { calm: 1, humble: 1 }, run: () => null }
-    ],
-    marineOfficer: [
-      {
-        id: "inspections",
-        base: () => 0.6,
-        likes: { suspicious: 3, commanding: 2, ruthless: 2 },
-        run: (_s, _r, n) => ({ title: "Marine inspections", text: `Marine officer ${fullName(n)} has started searching boats and warehouses. "Pirate sympathisers" are being questioned.` })
-      },
-      {
-        id: "recruit",
-        base: () => 0.4,
-        likes: { ambitious: 2, idealist: 2, proud: 1 },
-        run: (_s, _r, n) => ({ title: "Marine recruitment", text: `Officer ${fullName(n)} is recruiting young people for the Marines. Several village boys and girls signed up.` })
-      },
-      { id: "nothing", base: () => 1.5, likes: { calm: 1, lazy: 1 }, run: () => null }
-    ],
-    fishersHead: guildChoices("fishersHead"),
-    craftsHead: guildChoices("craftsHead"),
-    merchantsHead: guildChoices("merchantsHead")
-  };
-  function festivalAllowed(s) {
-    const day = Math.floor(s.time / 1440);
-    const f = s.people.policy.festivalDay;
-    return f < 0 || f < day && day - f > 50;
-  }
-  function leadersMonthly(state, rng, day, quiet = false) {
-    const pp = state.people;
-    for (const p of Object.keys(pp.policy.guildPay)) if (rng.chance(0.3)) delete pp.policy.guildPay[p];
-    if (pp.policy.clinicPrice !== 1 && rng.chance(0.4)) pp.policy.clinicPrice = 1;
-    for (const role of Object.keys(pp.roles)) {
-      const n = npcById(state, pp.roles[role]);
-      const choices = CHOICES[role];
-      if (!n || !choices || !rng.chance(0.45)) continue;
-      const scored = choices.map((c2) => {
-        const like = (c2.likes[n.personality] ?? 0) + n.minor.reduce((s, m) => s + (c2.likes[m] ?? 0) * 0.4, 0);
-        return { c: c2, u: c2.base(state) * (1 + like) * (0.7 + rng.next() * 0.6) };
-      });
-      scored.sort((a, b2) => b2.u - a.u);
-      const pick = scored[0];
-      if (!pick || pick.u <= 0) continue;
-      const out = pick.c.run(state, rng, n, day);
-      if (out && !quiet) {
-        addLog(state, "people", out.text);
-        if (!out.minor) pp.events.push({ title: out.title, text: out.text, t: state.time });
-        addGossip(state, { about: n.id, text: out.text, witnesses: [n.id, ...n.ties.map((t) => t.id).slice(0, 4)], heat: 1.5 });
-      }
-    }
-  }
-  var OPEN_ROLES = /* @__PURE__ */ new Set(["mayor", "harbourmaster", "militiaCaptain", "moneylender", "auctionMaster", "innkeeper"]);
-  function pickSuccessor(state, role) {
-    const def = ROLES[role];
-    const day = Math.floor(state.time / 1440);
-    const candidates = living(state).filter((n) => !n.role && n.household !== 0 && ageOf(n, day) >= 22 && ageOf(n, day) <= 72);
-    const best = (c2) => c2.sort((a, b2) => (b2.skills.leadership ?? 0) + b2.attributes.charisma - (a.skills.leadership ?? 0) - a.attributes.charisma)[0];
-    for (const prof of def.from) {
-      const c2 = candidates.filter((n) => n.profession === prof);
-      if (c2.length) return best(c2);
-    }
-    if (OPEN_ROLES.has(role)) {
-      const c2 = candidates.filter((n) => n.profession && (n.cls === "middle" || n.cls === "wealthy" || role === "militiaCaptain"));
-      if (c2.length) return best(c2);
-      if (candidates.length) return best(candidates.filter((n) => n.profession).length ? candidates.filter((n) => n.profession) : candidates);
-    }
-    return null;
-  }
-  function payFactor(state, prof) {
-    const p = state.people.policy;
-    return (1 - p.tax) / (1 - 0.08) * (p.guildPay[prof] ?? 1);
-  }
-  function onStrike(state, prof) {
-    return (state.people.policy.strikes[prof] ?? -1) > Math.floor(state.time / 1440);
-  }
-  function curfewNow(state) {
-    const day = Math.floor(state.time / 1440);
-    const hour = Math.floor(state.time % 1440 / 60);
-    return state.people.policy.curfewUntil > day && (hour >= 22 || hour < 5);
-  }
-  function isFestival(state) {
-    return state.people.policy.festivalDay === Math.floor(state.time / 1440);
-  }
-
   // src/data/locations.ts
   var DISTRICTS = ["Village Center", "Harbour", "Residential", "Farmland", "Outskirts"];
   var LOCATIONS = {
@@ -3545,7 +2775,7 @@ button.move { border-color: #5d7a9a; }
   }
 
   // src/systems/people/daily.ts
-  var clamp4 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  var clamp3 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   function peopleDay(state, rng, day, quiet = false) {
     const pp = state.people;
     if (!pp || pp.npcs.length === 0) return;
@@ -3581,7 +2811,7 @@ button.move { border-color: #5d7a9a; }
       target2 += Math.min(10, friends * 3);
       if (n.personality === "cheerful") target2 += 10;
       if (n.personality === "brooding") target2 -= 8;
-      n.mood = clamp4(n.mood + (target2 - n.mood) * 0.25, 0, 100);
+      n.mood = clamp3(n.mood + (target2 - n.mood) * 0.25, 0, 100);
       if (n.sick > 0) n.sick--;
       else {
         let chance = 25e-4 * (season === "Winter" ? 2 : 1) * (fed < 0.6 ? 2 : 1) * (age > 60 ? 2 : 1);
@@ -3605,8 +2835,8 @@ button.move { border-color: #5d7a9a; }
         continue;
       }
       for (const t of n.ties) {
-        if (t.kind === "rival") t.score = clamp4(t.score + (n.personality === "forgiving" ? 0.15 : n.personality === "vengeful" ? -0.05 : 0.03), -100, 100);
-        else if (t.kind === "friend") t.score = clamp4(t.score + (rng.next() - 0.52) * 0.6, -100, 100);
+        if (t.kind === "rival") t.score = clamp3(t.score + (n.personality === "forgiving" ? 0.15 : n.personality === "vengeful" ? -0.05 : 0.03), -100, 100);
+        else if (t.kind === "friend") t.score = clamp3(t.score + (rng.next() - 0.52) * 0.6, -100, 100);
       }
       for (const t of n.ties) {
         if (t.kind === "friend" && t.score < -10) t.kind = "rival";
@@ -4208,6 +3438,7 @@ button.move { border-color: #5d7a9a; }
     flintlock: { name: "Flintlock pistol", slot: "weapon", style: "sniper", prof: "firearms", ammo: "shot", damage: 3.2, acc: 0, weight: 1.3, price: 900, sold: ["blackMarket"], rarity: "Uncommon", description: "One shot, then a long reload. Nobody forgets the sound." },
     paddedVest: { name: "Padded vest", slot: "armour", armour: 1.5, weight: 2, price: 45, sold: ["tailor", "generalStore"], description: "Quilted cloth. Takes the edge off." },
     leatherJerkin: { name: "Leather jerkin", slot: "armour", armour: 3, agiPenalty: 2, weight: 4, price: 110, sold: ["tannery", "tailor"], description: "Stiff leather. Turns knives and teeth." },
+    weightedVest: { name: "Weighted training vest", slot: "kit", weight: 8, price: 60, sold: ["smithy"], description: "Iron plates sewn into canvas. Strength training teaches 20% more, but it wears you out." },
     bedroll: { name: "Bedroll", slot: "kit", weight: 2, price: 20, sold: ["generalStore", "tailor"], description: "Better sleep in the wilds." },
     tinderbox: { name: "Tinderbox", slot: "kit", weight: 0.3, price: 6, sold: ["generalStore"], description: "Make a fire: warmth, cooking, and animals keep away. People can see it, though." },
     snares: { name: "Snares", slot: "kit", weight: 0.5, price: 12, sold: ["generalStore", "woodcutters"], description: "Wire loops. Better hunting for small game." },
@@ -4515,11 +3746,11 @@ button.move { border-color: #5d7a9a; }
     if (h.injuries.some((i) => i.kind === "infection" && !i.treated)) h.parts.chest -= 0.08 * hours;
     for (const v of h.injuries) if (v.kind === "venom" && !v.treated) h.parts.chest -= (VENOM_PER_HOUR[v.severity - 1] ?? 0.5) * hours;
   }
-  function healthDaily(p, rng) {
+  function healthDaily(p, rng, heal = 1) {
     const msgs = [];
     const h = p.health;
     for (const i of h.injuries) {
-      i.daysLeft -= i.treated ? 1.5 : 1;
+      i.daysLeft -= (i.treated ? 1.5 : 1) * heal;
       if (!i.treated && (i.kind === "cut" || i.kind === "burn" || i.kind === "crush") && i.severity >= 2 && rng.chance(0.08) && !h.injuries.some((x) => x.kind === "infection")) {
         h.injuries.push({ id: h.nextInjuryId++, kind: "infection", part: "chest", severity: 2, daysLeft: 8, bleeding: 0, treated: false });
         msgs.push(`Your ${injuryName(i).toLowerCase()} has become infected. You feel feverish.`);
@@ -4570,6 +3801,7 @@ button.move { border-color: #5d7a9a; }
     else if (n.energy < 30) c2.push({ name: "Tired", good: false, xp: 0.9, perf: 0.85 });
     if (n.stress >= 70) c2.push({ name: "Stressed", good: false, xp: 0.85, perf: 0.9 });
     else if (n.stress <= 15) c2.push({ name: "In High Spirits", good: true, xp: 1.05, perf: 1 });
+    if ((p.body.sore ?? 0) >= 40) c2.push({ name: "Sore", good: false, xp: 0.9, perf: 0.92 });
     if (isBleeding(p)) c2.push({ name: "Bleeding", good: false, xp: 0.9, perf: 0.85 });
     const bad = p.health.injuries.filter((i) => i.severity >= 2).length;
     if (bad > 0) c2.push({ name: "Injured", good: false, xp: 0.9, perf: Math.max(0.5, 1 - 0.15 * bad) });
@@ -4586,14 +3818,15 @@ button.move { border-color: #5d7a9a; }
   var HUNGER_PER_HOUR = 100 / 24;
   var ENERGY_PER_WAKING_HOUR = 100 / 20;
   var ENERGY_PER_SLEEP_HOUR = 100 / 7.5;
-  function needsTick(p, hours, a) {
+  function needsTick(p, hours, a, mods = {}) {
     const n = p.needs;
     const sleeping = a.kind === "sleep";
-    let hunger = HUNGER_PER_HOUR * hours * (sleeping ? 0.5 : Math.max(1, a.effort));
+    let hunger = HUNGER_PER_HOUR * hours * (sleeping ? 0.5 : Math.max(1, a.effort)) * (mods.hunger ?? 1);
     if (p.traits.includes("ironStomach")) hunger *= 0.85;
-    n.hunger = clamp5(n.hunger - hunger);
-    if (sleeping) n.energy = clamp5(n.energy + ENERGY_PER_SLEEP_HOUR * (a.sleepQuality ?? 1) * hours);
-    else n.energy = clamp5(n.energy - ENERGY_PER_WAKING_HOUR * a.effort * hours);
+    n.hunger = clamp4(n.hunger - hunger);
+    if (sleeping) n.energy = clamp4(n.energy + ENERGY_PER_SLEEP_HOUR * (a.sleepQuality ?? 1) * hours);
+    else n.energy = clamp4(n.energy - ENERGY_PER_WAKING_HOUR * a.effort * hours * (mods.fatigue ?? 1));
+    if (p.body.sore) p.body.sore = Math.max(0, p.body.sore - (sleeping ? 8 : 3) * hours);
     let stress = 0;
     if (n.hunger < 10) stress += 1.2;
     else if (n.hunger < 30) stress += 0.6;
@@ -4602,21 +3835,21 @@ button.move { border-color: #5d7a9a; }
     if (sleeping) stress -= 1 * (a.sleepQuality ?? 1);
     if (a.kind === "rest") stress -= 0.5;
     if (stress > 0 && p.traits.includes("hotBlooded")) stress *= 1.3;
-    n.stress = clamp5(n.stress + stress * hours);
+    n.stress = clamp4(n.stress + stress * hours);
   }
   function foodValue(g) {
     return NEEDS.food.goods.find((x) => x.good === g)?.value ?? 0;
   }
   var PROTEIN_FOODS = ["fish", "salted_fish", "meat", "eggs"];
   function eat(p, value, protein) {
-    p.needs.hunger = clamp5(p.needs.hunger + value * 100);
+    p.needs.hunger = clamp4(p.needs.hunger + value * 100);
     p.body.foodToday += value;
     if (protein) p.body.proteinToday += value;
   }
   function edibleInInventory(p) {
     return Object.keys(p.inventory).filter((g) => (p.inventory[g] ?? 0) > 1e-3 && foodValue(g) > 0).sort((a, b2) => GOODS[b2].spoil - GOODS[a].spoil);
   }
-  function clamp5(x, lo = 0, hi = 100) {
+  function clamp4(x, lo = 0, hi = 100) {
     return x < lo ? lo : x > hi ? hi : x;
   }
 
@@ -4662,7 +3895,7 @@ button.move { border-color: #5d7a9a; }
     const s = p.skills[skill];
     const apt = APTITUDE_INFO[s.aptitude];
     const def = SKILLS[skill];
-    let mult = apt.growth * difficultyFactor(taskLevel ?? s.level, s.level) * conditionXpMultiplier(p) * learnerMultiplier(p);
+    let mult = apt.growth * difficultyFactor(taskLevel ?? s.level, s.level) * conditionXpMultiplier(p) * learnerMultiplier(p) * (p.buffs ? boostMult(p, time, "xp") : 1);
     if (def.category === "Knowledge" || def.category === "Crafting" || def.category === "Sea")
       mult *= 0.8 + p.attributes.intelligence.level / 100;
     if ((skill === "swimming" || skill === "fishing") && p.talents) mult *= 1 + talent(p, "bornOnTheSea") * 0.2;
@@ -4673,7 +3906,7 @@ button.move { border-color: #5d7a9a; }
   }
   function trainAttribute(p, attr, base2, time, taskLevel) {
     const a = p.attributes[attr];
-    const mult = difficultyFactor(taskLevel ?? a.level, a.level) * conditionXpMultiplier(p) * learnerMultiplier(p);
+    const mult = difficultyFactor(taskLevel ?? a.level, a.level) * conditionXpMultiplier(p) * learnerMultiplier(p) * (p.buffs ? boostMult(p, time, "xp") : 1);
     return addXp(a, base2 * mult, attributeCap(p, attr, time));
   }
   function traitAttributeBonus(traits) {
@@ -5598,13 +4831,13 @@ button.move { border-color: #5d7a9a; }
     for (const g of is.groups) {
       const def = cdef(g);
       const d = Math.hypot(g.x - yx, g.y - yy);
-      const active = isActive(state, def);
+      const active2 = isActive(state, def);
       let gs = def.sight * (night ? def.active === "night" ? 1.2 : 0.6 : 1) * stealthy;
       if (fire2 && night && def.human) gs *= 2.2;
       if (night) gs *= 1 - talent(p, "nightOwl") * 0.15;
-      if (!g.aware && d <= gs && (active || d < 1.5)) {
+      if (!g.aware && d <= gs && (active2 || d < 1.5)) {
         g.aware = true;
-        g.state = reaction(g, def, d, myTier, active, fire2 && night);
+        g.state = reaction(g, def, d, myTier, active2, fire2 && night);
       }
       if (g.aware && d > gs * 2.5 && g.state !== "home") {
         g.aware = false;
@@ -5628,7 +4861,7 @@ button.move { border-color: #5d7a9a; }
           g.state = "wander";
           g.aware = false;
         }
-      } else if (g.state === "wander" && (active || rng.chance(0.2))) {
+      } else if (g.state === "wander" && (active2 || rng.chance(0.2))) {
         if (Math.hypot(g.tx - g.x, g.ty - g.y) < 0.3) pickTarget(state, rng, g, def);
         step(g, g.tx, g.ty, tph * 0.35);
       }
@@ -5649,7 +4882,7 @@ button.move { border-color: #5d7a9a; }
     is.groups = is.groups.filter((g) => g.contract !== void 0 || (g.loot?.length ?? 0) > 0 || g.seen || g.state === "hunt" || Math.hypot(g.x - yx, g.y - yy) < 12 || !rng.chance(0.02 * (minutes / 15)));
     return out;
   }
-  function reaction(g, def, d, myTier, active, fire2) {
+  function reaction(g, def, d, myTier, active2, fire2) {
     switch (def.behaviour) {
       case "flee":
         return "flee";
@@ -5658,7 +4891,7 @@ button.move { border-color: #5d7a9a; }
       case "territorial":
         return d < 1.6 ? "hunt" : "wander";
       case "predator": {
-        if (!active) return d < 1 ? "hunt" : "rest";
+        if (!active2) return d < 1 ? "hunt" : "rest";
         if (fire2) return "wander";
         return myTier <= def.tier + (g.hp.length >= 3 ? 1 : 0) ? "hunt" : "flee";
       }
@@ -6025,7 +5258,7 @@ button.move { border-color: #5d7a9a; }
   function today(state) {
     return toDate(state.time).dayIndex;
   }
-  function clamp6(x, lo, hi) {
+  function clamp5(x, lo, hi) {
     return Math.max(lo, Math.min(hi, x));
   }
   function held(state) {
@@ -6238,15 +5471,15 @@ button.move { border-color: #5d7a9a; }
         }
       }
       if (!camp.known) {
-        camp.believedX = clamp6(camp.x + rng.int(-2, 2), 0, is.w - 1);
-        camp.believedY = clamp6(camp.y + rng.int(-2, 2), 0, is.h - 1);
+        camp.believedX = clamp5(camp.x + rng.int(-2, 2), 0, is.w - 1);
+        camp.believedY = clamp5(camp.y + rng.int(-2, 2), 0, is.h - 1);
       }
     }
     if (c2.kind === "investigate" && c2.site !== void 0) {
       const cove = is.sites.find((s) => s.id === c2.site);
       if (!cove.known) {
-        cove.believedX = clamp6(cove.x + rng.int(-3, 3), 0, is.w - 1);
-        cove.believedY = clamp6(cove.y + rng.int(-3, 3), 0, is.h - 1);
+        cove.believedX = clamp5(cove.x + rng.int(-3, 3), 0, is.w - 1);
+        cove.believedY = clamp5(cove.y + rng.int(-3, 3), 0, is.h - 1);
       }
     }
     addLog(state, "you", `You took a contract: ${c2.title} (${c2.pay} b).`);
@@ -6278,7 +5511,7 @@ button.move { border-color: #5d7a9a; }
     if (c2.deadline !== null && c2.deadline - today(state) < 5) chance += 0.15;
     if (poster) chance += poster.player.closeness / 200;
     trainSkill(p, "haggling", 1.5, state.time, 30);
-    if (rng.chance(clamp6(chance, 0.05, 0.85))) {
+    if (rng.chance(clamp5(chance, 0.05, 0.85))) {
       const before = c2.pay;
       c2.pay = Math.round(c2.pay * (1.1 + rng.next() * 0.2));
       return `You talk ${c2.posterName} up from ${before} b to ${c2.pay} b.`;
@@ -6394,8 +5627,329 @@ button.move { border-color: #5d7a9a; }
     return s ? SITES[s.kind].name : "somewhere";
   }
 
+  // src/data/jobs.ts
+  var RANKS = ["Errand kid", "Apprentice", "Journeyman", "Master"];
+  var JOBS = {
+    dockhand: {
+      name: "Dockhand",
+      location: "harbour",
+      profession: "dockhand",
+      shiftStart: 6,
+      shiftHours: 6,
+      pay: [12, 20, 30, 42],
+      mainSkill: "labouring",
+      skills: { labouring: 3 },
+      attributes: { strength: 2, endurance: 1 },
+      danger: 0.035,
+      injuries: ["crush", "bruise", "sprain"],
+      effort: 1.5,
+      flavor: { good: ["A sailor tossed you a coin for carrying his sea chest.", "The foreman nodded at you. From him, that's praise."], bad: ["A crate slipped off the hook.", "You worked the whole shift soaked by a wave."] }
+    },
+    fisherHelper: {
+      name: "Fisherman's helper",
+      location: "fishMarket",
+      profession: "fisher",
+      shiftStart: 4,
+      shiftHours: 7,
+      pay: [10, 16, 26, 38],
+      mainSkill: "fishing",
+      skills: { fishing: 3, swimming: 1, weatherSense: 1, sailing: 1 },
+      attributes: { strength: 1, endurance: 1 },
+      danger: 0.03,
+      injuries: ["cut", "bruise"],
+      effort: 1.3,
+      perks: { fish: 2 },
+      noWorkIn: ["Storm"],
+      flavor: { good: ["The nets came up heavy. The old fisherman almost smiled.", "You spotted a shoal before anyone else did."], bad: ["A hook went right through your palm.", "You slipped on the wet deck."] }
+    },
+    farmhand: {
+      name: "Farmhand",
+      location: "farms",
+      profession: "gardener",
+      shiftStart: 6,
+      shiftHours: 7,
+      pay: [10, 15, 23, 32],
+      mainSkill: "farming",
+      skills: { farming: 3, labouring: 1 },
+      attributes: { endurance: 2, strength: 1 },
+      danger: 0.012,
+      injuries: ["sprain", "cut"],
+      effort: 1.3,
+      perks: { vegetables: 0.5 },
+      flavor: { good: ["The farmer's wife sent you off with a basket of greens.", "You fixed the fence before the goats got through."], bad: ["The bull didn't like you near its field.", "A sickle slipped."] }
+    },
+    woodcutter: {
+      name: "Woodcutter",
+      location: "woodcutters",
+      profession: "woodcutter",
+      shiftStart: 7,
+      shiftHours: 7,
+      pay: [14, 21, 30, 42],
+      mainSkill: "woodcutting",
+      skills: { woodcutting: 3, labouring: 1 },
+      attributes: { strength: 2, endurance: 1 },
+      requires: { attributes: { strength: 10 } },
+      danger: 0.045,
+      injuries: ["cut", "crush", "bruise"],
+      effort: 1.6,
+      perks: { firewood: 2 },
+      noWorkIn: ["Storm"],
+      flavor: { good: ["The tree fell exactly where you meant it to.", "The woodcutters let you keep a bundle of kindling."], bad: ["A branch came down closer than you'd like.", "The axe glanced off a knot."] }
+    },
+    saltworker: {
+      name: "Saltworks hand",
+      location: "saltworks",
+      profession: "saltworker",
+      shiftStart: 7,
+      shiftHours: 6,
+      pay: [10, 14, 20, 28],
+      mainSkill: "labouring",
+      skills: { labouring: 2 },
+      attributes: { endurance: 2 },
+      danger: 0.01,
+      injuries: ["burn", "sprain"],
+      effort: 1.3,
+      noWorkIn: ["Rain", "Storm"],
+      flavor: { good: ["The pans dried white and clean today."], bad: ["Salt got into every cut on your hands.", "The sun beat down all shift."] }
+    },
+    bakerHelper: {
+      name: "Baker's helper",
+      location: "bakery",
+      profession: "baker",
+      shiftStart: 2,
+      shiftHours: 6,
+      pay: [10, 16, 24, 34],
+      mainSkill: "cooking",
+      skills: { cooking: 3 },
+      attributes: { endurance: 1 },
+      danger: 0.02,
+      injuries: ["burn"],
+      effort: 1.1,
+      perks: { bread: 2 },
+      flavor: { good: ["The baker let you keep the loaves that came out lopsided.", "The whole street smelled of your bread."], bad: ["You grabbed a hot tray without a cloth.", "Working through the night left you dazed."] }
+    },
+    kitchenHand: {
+      name: "Tavern kitchen hand",
+      location: "tavern",
+      profession: "innkeeper",
+      shiftStart: 16,
+      shiftHours: 6,
+      pay: [10, 15, 22, 30],
+      mainSkill: "cooking",
+      skills: { cooking: 3 },
+      attributes: { agility: 1 },
+      danger: 0.02,
+      injuries: ["burn", "cut"],
+      effort: 1.1,
+      perks: { bread: 1, fish: 0.5 },
+      flavor: { good: ["The cook let you season the stew yourself.", "You ate the leftovers, which were better than most meals."], bad: ["The knife slipped while you were gutting fish.", "Hot fat spat from the pan."] }
+    },
+    server: {
+      name: "Tavern server",
+      location: "tavern",
+      profession: "innkeeper",
+      shiftStart: 17,
+      shiftHours: 6,
+      pay: [8, 12, 18, 26],
+      mainSkill: "persuasion",
+      skills: { persuasion: 2, haggling: 1 },
+      attributes: { charisma: 2, perception: 1 },
+      danger: 0.02,
+      injuries: ["bruise"],
+      effort: 1.1,
+      flavor: { good: ["A table of sailors tipped well and told stories of the Grand Line.", "You caught a regular cheating at dice before the barkeep did."], bad: ["A drunk shoved you into a table.", "Someone left without paying, and the barkeep blamed you."] }
+    },
+    smithApprentice: {
+      name: "Smithy apprentice",
+      location: "smithy",
+      profession: "smith",
+      shiftStart: 6,
+      shiftHours: 7,
+      pay: [10, 15, 26, 45],
+      mainSkill: "blacksmithing",
+      skills: { blacksmithing: 3 },
+      attributes: { strength: 2, toughness: 1 },
+      requires: { attributes: { strength: 10 } },
+      danger: 0.04,
+      injuries: ["burn", "bruise"],
+      effort: 1.5,
+      flavor: { good: ["The smith let you finish a nail head on your own.", "You worked the bellows so steadily the smith didn't need to look."], bad: ["A spark landed on your arm.", "The hammer bounced off the anvil."] }
+    },
+    doctorAssistant: {
+      name: "Doctor's assistant",
+      location: "clinic",
+      profession: "doctor",
+      shiftStart: 8,
+      shiftHours: 6,
+      pay: [12, 18, 26, 38],
+      mainSkill: "firstAid",
+      skills: { firstAid: 2, medicine: 2, herbalism: 1, literacy: 1 },
+      attributes: { intelligence: 1, perception: 1 },
+      requires: { anySkill: { literacy: 10, herbalism: 10, firstAid: 10 } },
+      danger: 5e-3,
+      injuries: ["cut"],
+      effort: 1,
+      flavor: { good: ["You stitched a fisherman's hand while the doctor watched.", "The doctor let you read from the medical book."], bad: ["A feverish patient lashed out.", "You saw something you'd rather forget."] }
+    },
+    herbalistHelper: {
+      name: "Herbalist's helper",
+      location: "herbalist",
+      profession: "herbalist",
+      shiftStart: 8,
+      shiftHours: 6,
+      pay: [8, 13, 20, 30],
+      mainSkill: "herbalism",
+      skills: { herbalism: 3, foraging: 1 },
+      attributes: { perception: 1, intelligence: 1 },
+      danger: 8e-3,
+      injuries: ["cut"],
+      effort: 0.9,
+      flavor: { good: ["You learned which leaf heals and which one kills.", "The herbalist told you about a plant that only blooms at night."], bad: ["A thorny bramble got the better of you.", "You mixed up two jars and had to start over."] }
+    },
+    clerk: {
+      name: "Merchant's clerk",
+      location: "generalStore",
+      profession: "shopkeeper",
+      shiftStart: 9,
+      shiftHours: 6,
+      pay: [14, 21, 32, 48],
+      mainSkill: "commerce",
+      skills: { commerce: 3, numeracy: 2, haggling: 1, literacy: 1 },
+      attributes: { intelligence: 1, charisma: 1 },
+      requires: { skills: { literacy: 20, numeracy: 10 } },
+      danger: 0,
+      injuries: [],
+      effort: 0.8,
+      flavor: { good: ["You found an error in the ledger and saved the merchant money.", "You watched the merchant haggle a trader down by a third."], bad: ["The numbers didn't add up, and you were blamed.", "A customer shouted at you over a price."] }
+    },
+    messenger: {
+      name: "Messenger",
+      location: "mayorsHall",
+      profession: "official",
+      shiftStart: 8,
+      shiftHours: 6,
+      pay: [8, 12, 18, 25],
+      mainSkill: "athletics",
+      skills: { athletics: 3 },
+      attributes: { endurance: 2, agility: 1 },
+      danger: 0.01,
+      injuries: ["sprain"],
+      effort: 1.3,
+      flavor: { good: ["You delivered everything before noon.", "Someone gave you a tip for a letter that clearly mattered."], bad: ["You tripped on the cobbles.", "A dog chased you down the lane."] }
+    },
+    labourer: {
+      name: "Warehouse labourer",
+      location: "warehouses",
+      profession: "labourer",
+      shiftStart: 6,
+      shiftHours: 8,
+      pay: [14, 20, 28, 36],
+      mainSkill: "labouring",
+      skills: { labouring: 3 },
+      attributes: { strength: 2, endurance: 1 },
+      danger: 0.03,
+      injuries: ["crush", "sprain", "bruise"],
+      effort: 1.6,
+      flavor: { good: ["You stacked the sacks so neatly the merchant noticed.", "You found a coin wedged between the floorboards."], bad: ["A sack of salt slipped off the top of the pile.", "Your back is complaining."] }
+    },
+    carpenterApprentice: {
+      name: "Carpenter's apprentice",
+      location: "carpenter",
+      profession: "carpenter",
+      shiftStart: 7,
+      shiftHours: 7,
+      pay: [10, 16, 26, 40],
+      mainSkill: "carpentry",
+      skills: { carpentry: 3, construction: 1 },
+      attributes: { agility: 1, strength: 1 },
+      requires: { attributes: { strength: 8 } },
+      danger: 0.03,
+      injuries: ["cut", "bruise"],
+      effort: 1.3,
+      flavor: { good: ["Your joint fit so well the carpenter tapped it twice.", "You planed a board smooth as glass."], bad: ["The saw jumped.", "You hit your thumb more than the nail."] }
+    },
+    tailorApprentice: {
+      name: "Tailor's apprentice",
+      location: "tailor",
+      profession: "tailor",
+      shiftStart: 8,
+      shiftHours: 7,
+      pay: [8, 14, 24, 36],
+      mainSkill: "tailoring",
+      skills: { tailoring: 3 },
+      attributes: { agility: 1, perception: 1 },
+      danger: 8e-3,
+      injuries: ["cut"],
+      effort: 0.9,
+      flavor: { good: ["Your stitches were straight enough to sell.", "The tailor let you cut cloth for a real order."], bad: ["The needle found your finger again.", "You cut a bolt of cloth wrong."] }
+    },
+    boatwrightApprentice: {
+      name: "Boatwright's apprentice",
+      location: "boatShed",
+      profession: "boatwright",
+      shiftStart: 7,
+      shiftHours: 7,
+      pay: [12, 18, 28, 42],
+      mainSkill: "shipwright",
+      skills: { shipwright: 2, carpentry: 2 },
+      attributes: { strength: 1, intelligence: 1 },
+      requires: { attributes: { strength: 10 } },
+      danger: 0.03,
+      injuries: ["cut", "crush"],
+      effort: 1.4,
+      flavor: { good: ["You caulked a seam that didn't leak a drop.", "The boatwright explained how a keel holds a boat steady."], bad: ["A plank sprang loose and caught you.", "Tar burned your fingers."] }
+    },
+    ropewalkHand: {
+      name: "Ropewalk hand",
+      location: "ropewalk",
+      profession: "ropemaker",
+      shiftStart: 7,
+      shiftHours: 7,
+      pay: [10, 14, 20, 28],
+      mainSkill: "labouring",
+      skills: { labouring: 2, tailoring: 1 },
+      attributes: { strength: 1, endurance: 1 },
+      danger: 0.015,
+      injuries: ["burn", "cut"],
+      effort: 1.2,
+      flavor: { good: ["The rope you twisted held a ship's anchor."], bad: ["Rope burn, all down your palms."] }
+    },
+    tanneryHand: {
+      name: "Tannery hand",
+      location: "tannery",
+      profession: "tanner",
+      shiftStart: 7,
+      shiftHours: 7,
+      pay: [12, 16, 24, 32],
+      mainSkill: "leatherworking",
+      skills: { leatherworking: 3 },
+      attributes: { toughness: 1, endurance: 1 },
+      danger: 0.015,
+      injuries: ["burn", "cut"],
+      effort: 1.2,
+      flavor: { good: ["The hides came out supple and even."], bad: ["The smell will take days to wash out.", "Lye splashed onto your arm."] }
+    },
+    militiaRecruit: {
+      name: "Militia recruit",
+      location: "militiaYard",
+      profession: "guard",
+      shiftStart: 6,
+      shiftHours: 8,
+      pay: [20, 25, 32, 40],
+      mainSkill: "athletics",
+      skills: { athletics: 2, dodge: 1, parry: 1 },
+      attributes: { strength: 1, endurance: 1, toughness: 1 },
+      requires: { age: 16, attributes: { strength: 15 } },
+      danger: 0.03,
+      injuries: ["bruise", "sprain", "cut"],
+      effort: 1.5,
+      flavor: { good: ["The captain had you lead the drill.", "You held your spear steady while everyone else wobbled."], bad: ["Sparring got rough.", "A double patrol in the rain."] }
+    }
+  };
+  var JOB_IDS = Object.keys(JOBS);
+
   // src/systems/combat/fight.ts
-  var clamp7 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  var clamp6 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   function maxFightStamina(p) {
     return Math.round(40 + p.attributes.endurance.level * 1.2 + p.skills.athletics.level * 0.4);
   }
@@ -6438,7 +5992,7 @@ button.move { border-color: #5d7a9a; }
       foes,
       range,
       turn: 0,
-      stamina: Math.round(max * (0.45 + p.needs.energy / 180)),
+      stamina: Math.min(max, Math.round(max * (0.45 + p.needs.energy / 180)) + boostFlat(p, 0, "stamina")),
       maxStamina: max,
       momentum: 0,
       stance: null,
@@ -6642,6 +6196,7 @@ button.move { border-color: #5d7a9a; }
     const stance = f.stance ? MOVES[f.stance] : null;
     if (stance?.effects?.accuracy) att += stance.effects.accuracy;
     if (f.fearless) att += f.fearless.bonus;
+    att += boostFlat(p, state.time, "luck") - boostFlat(p, state.time, "courage") * 5;
     if (ranged) att += talent(p, "deadEye") * 5;
     if (f.hunt && f.turn === 1) att += [0, 15, 25, 35][talent(p, "patientHunter")];
     if (p.map && isNight(state)) att += [0, 0, 5, 10][talent(p, "nightOwl")];
@@ -6651,7 +6206,7 @@ button.move { border-color: #5d7a9a; }
     att *= performanceMultiplier(p);
     let dfn = (foe.def ?? fdef.def) + (foe.down ? -20 : 0) + (foe.stagger > 0 ? -10 : 0);
     if (f.grappling === ti) dfn -= 10;
-    const chance = clamp7(0.55 + (att - dfn) / 100, 0.05, 0.95);
+    const chance = clamp6(0.55 + (att - dfn) / 100, 0.05, 0.95);
     const targets = def.effects?.hitsAll ? activeFoes(f).filter((i) => f.range === "close" || f.range === "mid" || i === ti) : [ti];
     if (def.effects?.toRange) f.range = def.effects.toRange;
     let any = false;
@@ -6854,7 +6409,7 @@ button.move { border-color: #5d7a9a; }
     dfn -= Math.max(0, activeFoes(f).length - 1) * 5;
     if (f.stamina <= 0) dfn -= 10;
     dfn *= performanceMultiplier(p);
-    const chance = clamp7(0.5 + ((foe.att ?? def.att) + atk.acc - dfn) / 100, 0.05, 0.95);
+    const chance = clamp6(0.5 + ((foe.att ?? def.att) + atk.acc - dfn) / 100, 0.05, 0.95);
     if (!rng.chance(chance)) {
       f.defended = true;
       const parried = parry > 0 && parry >= p.skills.dodge.level * 0.5;
@@ -6899,7 +6454,7 @@ button.move { border-color: #5d7a9a; }
     const def = CREATURES[f.foes[0].creature];
     const hurt = f.foes.reduce((s, x) => s + (x.out ? 1 : 0), 0) / f.foes.length;
     const tierGap = playerTier(p) - def.tier;
-    const chance = clamp7(0.05 + p.skills.intimidation.level / 150 + p.skills.persuasion.level / 200 + p.attributes.charisma.level / 200 + hurt * 0.5 + tierGap * 0.15, 0.02, 0.8);
+    const chance = clamp6(0.05 + p.skills.intimidation.level / 150 + p.skills.persuasion.level / 200 + p.attributes.charisma.level / 200 + hurt * 0.5 + tierGap * 0.15, 0.02, 0.8);
     trainSkill(p, "intimidation", 0.5, state.time, 20);
     if (rng.chance(chance)) {
       for (const x of f.foes) if (!x.out) x.out = "fled";
@@ -6913,7 +6468,7 @@ button.move { border-color: #5d7a9a; }
     const mySpeed = 4 * (0.85 + p.skills.athletics.level / 250 + p.attributes.endurance.level / 250) * (p.health.injuries.some((i) => (i.part === "leftLeg" || i.part === "rightLeg") && i.severity >= 2) ? 0.6 : 1);
     const theirs = Math.max(...activeFoes(f).map((i) => f.foes[i].slowed ? def.speed * 0.4 : def.speed), 0.1);
     const rangeBonus = f.range === "far" ? 0.3 : f.range === "mid" ? 0.12 : 0;
-    const chance = clamp7(0.35 + (mySpeed - theirs) / theirs + rangeBonus + p.skills.stealth.level / 300 - (f.down ? 0.3 : 0), 0.03, 0.95);
+    const chance = clamp6(0.35 + (mySpeed - theirs) / theirs + rangeBonus + p.skills.stealth.level / 300 - (f.down ? 0.3 : 0), 0.03, 0.95);
     f.stamina -= 8;
     trainSkill(p, "athletics", 0.6, state.time, 20);
     if (rng.chance(chance)) {
@@ -6962,7 +6517,7 @@ button.move { border-color: #5d7a9a; }
     if (crisis) {
       f.result = "lost";
       f.log.push(crisis.kind === "dead" ? crisis.cause : "Everything goes black.");
-    } else if (healthFraction(p, state.time) < [0.35, 0.3, 0.25, 0.2][tough]) {
+    } else if (healthFraction(p, state.time) < [0.35, 0.3, 0.25, 0.2][tough] - boostFlat(p, state.time, "courage") * 0.05) {
       f.result = "lost";
       f.log.push("The pain is too much. Your legs give out and everything goes black.");
     }
@@ -7069,7 +6624,7 @@ button.move { border-color: #5d7a9a; }
     const quality = (1.5 + Math.min(0.3, n.attributes.intelligence / 150) + (strict ? 0.2 : 0)) * (n.mood < 30 ? 0.8 : 1);
     if (l.kind === "skill") {
       const breaks = l.level >= 60 ? l.level : void 0;
-      const up = trainSkill(p, l.skill, 4 * quality, state.time, l.level, breaks);
+      const up = trainSkill(p, l.skill, 4 * quality * boostMult(p, state.time, "study"), state.time, l.level, breaks);
       out.push(`${n.first} shows you how they do it. ${strict ? "Again. And again. No praise." : gentle ? "Patiently, step by step." : "Sharp, practical advice."}`);
       if (up) out.push(`${SKILLS[l.skill].name} is now ${p.skills[l.skill].level}.`);
     } else {
@@ -7797,7 +7352,8 @@ button.move { border-color: #5d7a9a; }
       const beforeDay = dayIndexOf(state.time);
       const d = advance(state, rng, step2);
       done += step2;
-      needsTick(p, step2 / 60, activity);
+      needsTick(p, step2 / 60, activity, { hunger: boostMult(p, state.time, "hunger"), fatigue: boostMult(p, state.time, "fatigue") });
+      if (p.buffs.length) for (const m of expireBuffs(p, state.time)) addLog(state, "you", m);
       healthTick(p, step2 / 60, activity.kind === "sleep", state.time);
       if (d > 0) {
         days2 += d;
@@ -7831,8 +7387,9 @@ button.move { border-color: #5d7a9a; }
     const ate = Math.min(1, p.body.foodToday);
     p.body.nutrition = p.body.nutrition * 0.85 + ate * 0.15;
     p.body.foodToday = 0;
+    p.body.protein = (p.body.protein ?? 0.6) * 0.6 + Math.min(1, p.body.proteinToday / 0.35) * 0.4;
     p.body.proteinToday = 0;
-    for (const m of healthDaily(p, rng)) addLog(state, "you", m);
+    for (const m of healthDaily(p, rng, boostMult(p, state.time, "healing"))) addLog(state, "you", m);
     if ((finishedDay + 1) % DAYS_PER_SEASON === 0 && ageYears(p, state.time) < 20) {
       const grow = p.body.nutrition > 0.75 ? 1.2 : p.body.nutrition > 0.5 ? 0.7 : 0.3;
       p.body.stature = Math.round((p.body.stature + grow) * 10) / 10;
@@ -8546,6 +8103,537 @@ button.move { border-color: #5d7a9a; }
     return parts.join(" ");
   }
 
+  // src/systems/people/leaders.ts
+  var clamp7 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  var pct = (x) => `${Math.round(x * 100)}%`;
+  var GUILD_PROFS = {
+    fishersHead: ["fisher", "fish_salter"],
+    craftsHead: ["smith", "carpenter", "boatwright", "tailor", "ropemaker", "tanner"],
+    merchantsHead: ["shopkeeper", "merchant"]
+  };
+  function guildChoices(role) {
+    const profs = GUILD_PROFS[role] ?? [];
+    const who = role === "fishersHead" ? "fishers" : role === "craftsHead" ? "craftsmen" : "merchants";
+    return [
+      {
+        id: "raisePay",
+        base: (s) => profs.some((p) => s.people.policy.guildPay[p]) ? 0 : s.people.policy.tax > 0.1 ? 1.2 : 0.4,
+        likes: { ambitious: 2, greedy: 2, commanding: 1.5, idealist: 1 },
+        run: (s, _r, n) => {
+          for (const p of profs) s.people.policy.guildPay[p] = 1.15;
+          return { title: `The ${who} want more`, text: `${fullName(n)} got the ${who} a better deal. Their pay is up, and so will be their prices.`, minor: true };
+        }
+      },
+      {
+        id: "strike",
+        base: (s) => s.people.policy.tax > 0.12 ? 2 : 0.15,
+        likes: { hotheaded: 3, proud: 2, vengeful: 2, idealist: 1.5, reckless: 1 },
+        run: (s, rng, n, day) => {
+          const until = day + rng.int(2, 4);
+          for (const p of profs) s.people.policy.strikes[p] = until;
+          return { title: `The ${who} are on strike`, text: `${fullName(n)} has called the ${who} out on strike for ${until - day} days. Nobody in those trades will work. Expect shortages.` };
+        }
+      },
+      {
+        id: "settle",
+        base: (s) => profs.some((p) => (s.people.policy.guildPay[p] ?? 1) > 1) ? 0.8 : 0,
+        likes: { calm: 2, humble: 1.5, cautious: 1, forgiving: 1 },
+        run: (s, _r, n) => {
+          for (const p of profs) delete s.people.policy.guildPay[p];
+          return { title: "Guild pay back to normal", text: `${fullName(n)} agreed to drop the ${possessive(who)} extra pay. Prices should ease.`, minor: true };
+        }
+      },
+      { id: "nothing", base: () => 2, likes: { calm: 1, lazy: 1, traditional: 1, humble: 1 }, run: () => null }
+    ];
+  }
+  function possessive(w) {
+    return w.endsWith("s") ? `${w}'` : `${w}'s`;
+  }
+  var CHOICES = {
+    mayor: [
+      {
+        id: "raiseTax",
+        base: (s) => (s.village.coin / Math.max(1, s.village.population) < 80 ? 1.5 : 0.5) * (s.people.policy.tax < 0.18 ? 1 : 0),
+        likes: { greedy: 3, ambitious: 1.5, proud: 1, ruthless: 1.5 },
+        run: (s, _r, n) => {
+          s.people.policy.tax = clamp7(s.people.policy.tax + 0.03, 0.04, 0.2);
+          return { title: "Taxes go up", text: `Mayor ${fullName(n)} has raised taxes to ${pct(s.people.policy.tax)} of everyone's wages, yours included. People are grumbling.` };
+        }
+      },
+      {
+        id: "lowerTax",
+        base: (s) => s.people.policy.tax > 0.06 ? s.village.prosperity < 55 ? 1.8 : 0.6 : 0,
+        likes: { generous: 3, compassionate: 2, idealist: 1.5, cheerful: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.tax = clamp7(s.people.policy.tax - 0.03, 0.04, 0.2);
+          return { title: "Taxes come down", text: `Mayor ${fullName(n)} has cut taxes to ${pct(s.people.policy.tax)}. The tavern is cheerful tonight.` };
+        }
+      },
+      {
+        id: "festival",
+        base: (s) => festivalAllowed(s) ? s.village.prosperity > 60 ? 0.9 : 0.4 : 0,
+        likes: { cheerful: 3, gregarious: 2, traditional: 1.5, generous: 1 },
+        run: (s, rng, n, day) => {
+          s.people.policy.festivalDay = day + rng.int(5, 12);
+          s.village.coin = Math.max(0, s.village.coin * 0.985);
+          return { title: "A festival is coming", text: `Mayor ${fullName(n)} has announced a festival in the square in ${s.people.policy.festivalDay - day} days. Food, music, and nobody working.` };
+        }
+      },
+      {
+        id: "stockpile",
+        base: (s) => seasonOfDay(Math.floor(s.time / 1440)) === "Autumn" ? 2 : 0.3,
+        likes: { cautious: 3, traditional: 1.5, diligent: 1 },
+        run: (s, _r, n) => {
+          const g = s.village.goods.grain;
+          const qty = Math.round(s.village.population * 0.15);
+          const cost = qty * GOODS.grain.base;
+          if (s.village.coin < cost * 3) return null;
+          s.village.coin -= cost;
+          g.stock += qty;
+          return { title: "Grain for winter", text: `Mayor ${fullName(n)} bought ${qty} sacks of grain from abroad for the granary, "in case of a hard winter".` };
+        }
+      },
+      {
+        id: "monument",
+        base: (s) => s.village.coin / Math.max(1, s.village.population) > 120 ? 1 : 0.1,
+        likes: { proud: 3, ambitious: 2 },
+        run: (s, _r, n) => {
+          s.village.coin *= 0.95;
+          return { title: "A statue", text: `Mayor ${fullName(n)} is spending village money on a statue in the square. Of the mayor.` };
+        }
+      },
+      {
+        id: "nothing",
+        base: () => 1.2,
+        likes: { lazy: 2, calm: 1, cautious: 0.5 },
+        run: () => null
+      }
+    ],
+    harbourmaster: [
+      {
+        id: "raiseFees",
+        base: (s) => s.people.policy.harbourFee < 1.8 ? 0.6 : 0,
+        likes: { greedy: 3, proud: 1, suspicious: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.harbourFee = clamp7(s.people.policy.harbourFee + 0.3, 0.5, 2);
+          return { title: "Harbour fees up", text: `Harbourmaster ${fullName(n)} raised the harbour fees. Traders may come less often.` };
+        }
+      },
+      {
+        id: "lowerFees",
+        base: (s) => s.people.policy.harbourFee > 0.7 ? s.village.prosperity < 55 ? 1.5 : 0.5 : 0,
+        likes: { ambitious: 2, generous: 2, curious: 1, freespirit: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.harbourFee = clamp7(s.people.policy.harbourFee - 0.3, 0.5, 2);
+          return { title: "Harbour fees down", text: `Harbourmaster ${fullName(n)} lowered the harbour fees to bring more traders in.` };
+        }
+      },
+      {
+        id: "lookAway",
+        base: () => 0.4,
+        likes: { cunning: 3, greedy: 2 },
+        run: (s, _r, n) => {
+          addGossip(s, { about: n.id, text: `They say ${fullName(n)} takes coin to look the other way when certain boats come in at night.`, witnesses: [n.id, ...n.ties.slice(0, 2).map((t) => t.id)], heat: 1.2 });
+          return null;
+        }
+      },
+      { id: "nothing", base: () => 1.5, likes: { lazy: 1, calm: 1, traditional: 1 }, run: () => null }
+    ],
+    militiaCaptain: [
+      {
+        id: "curfew",
+        base: (s) => s.people.policy.curfewUntil < Math.floor(s.time / 1440) ? s.village.prosperity < 50 ? 1.5 : 0.4 : 0,
+        likes: { commanding: 2, cautious: 2, ruthless: 2, suspicious: 1.5 },
+        run: (s, rng, n, day) => {
+          s.people.policy.curfewUntil = day + rng.int(7, 14);
+          return { title: "Curfew", text: `Militia captain ${fullName(n)} has ordered a curfew: nobody out after 22:00 for the next ${s.people.policy.curfewUntil - day} days. The tavern closes early. Patrols will fine anyone they catch.` };
+        }
+      },
+      {
+        id: "patrolsUp",
+        base: (s) => s.people.policy.patrols < 1.4 ? 0.8 : 0,
+        likes: { diligent: 2, brave: 2, commanding: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.patrols = clamp7(s.people.policy.patrols + 0.2, 0.5, 1.5);
+          return { title: "More patrols", text: `Captain ${fullName(n)} has the militia walking the lanes day and night. Thieves beware.` };
+        }
+      },
+      {
+        id: "patrolsDown",
+        base: (s) => s.people.policy.patrols > 0.7 ? 0.5 : 0,
+        likes: { lazy: 3, greedy: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.patrols = clamp7(s.people.policy.patrols - 0.2, 0.5, 1.5);
+          addGossip(s, { about: n.id, text: `The militia's been sleeping on duty. ${fullName(n)} doesn't seem to care.`, witnesses: [n.id], heat: 0.8 });
+          return null;
+        }
+      },
+      { id: "nothing", base: () => 1.3, likes: { calm: 1 }, run: () => null }
+    ],
+    doctor: [
+      {
+        id: "freeCare",
+        base: (s) => living(s).filter((x) => x.sick > 0).length > 3 ? 2 : 0.3,
+        likes: { compassionate: 4, generous: 2, idealist: 1.5, humble: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.clinicPrice = 0.5;
+          return { title: "Cheap care at the clinic", text: `Doctor ${fullName(n)} is treating people at half price this month.` };
+        }
+      },
+      {
+        id: "gouge",
+        base: () => 0.5,
+        likes: { greedy: 4, ruthless: 1.5, cunning: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.clinicPrice = 1.6;
+          return { title: "The clinic's prices", text: `Doctor ${fullName(n)} has raised the clinic's prices. "Medicine isn't free," apparently.` };
+        }
+      },
+      {
+        id: "normal",
+        base: (s) => s.people.policy.clinicPrice !== 1 ? 1.2 : 0.8,
+        likes: { honest: 1, calm: 1, traditional: 1 },
+        run: (s) => {
+          s.people.policy.clinicPrice = 1;
+          return null;
+        }
+      }
+    ],
+    teacher: [
+      {
+        id: "freeLessons",
+        base: (s) => s.people.policy.schoolFee > 0 ? 0.8 : 0,
+        likes: { compassionate: 3, idealist: 3, generous: 2, humble: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.schoolFee = 0;
+          return { title: "Free lessons", text: `${fullName(n)}, the schoolteacher, says any child can come to lessons for free now. Even you.` };
+        }
+      },
+      {
+        id: "richOnly",
+        base: () => 0.4,
+        likes: { greedy: 3, proud: 2, ambitious: 1 },
+        run: (s, _r, n) => {
+          s.people.policy.schoolFee = 6;
+          return { title: "School fees", text: `${fullName(n)} has doubled the school fees. Lessons are for those who can pay.` };
+        }
+      },
+      { id: "normal", base: () => 1, likes: { traditional: 1, calm: 1 }, run: (s) => {
+        s.people.policy.schoolFee = 3;
+        return null;
+      } }
+    ],
+    shrineKeeper: [
+      {
+        id: "festival",
+        base: (s) => festivalAllowed(s) ? 0.7 : 0,
+        likes: { traditional: 3, cheerful: 2, generous: 1 },
+        run: (s, rng, n, day) => {
+          s.people.policy.festivalDay = day + rng.int(4, 10);
+          return { title: "A sea festival", text: `${fullName(n)} of the shrine announced the sea festival in ${s.people.policy.festivalDay - day} days. Offerings, music and food in the square.` };
+        }
+      },
+      { id: "nothing", base: () => 1.5, likes: { calm: 1, humble: 1 }, run: () => null }
+    ],
+    marineOfficer: [
+      {
+        id: "inspections",
+        base: () => 0.6,
+        likes: { suspicious: 3, commanding: 2, ruthless: 2 },
+        run: (_s, _r, n) => ({ title: "Marine inspections", text: `Marine officer ${fullName(n)} has started searching boats and warehouses. "Pirate sympathisers" are being questioned.` })
+      },
+      {
+        id: "recruit",
+        base: () => 0.4,
+        likes: { ambitious: 2, idealist: 2, proud: 1 },
+        run: (_s, _r, n) => ({ title: "Marine recruitment", text: `Officer ${fullName(n)} is recruiting young people for the Marines. Several village boys and girls signed up.` })
+      },
+      { id: "nothing", base: () => 1.5, likes: { calm: 1, lazy: 1 }, run: () => null }
+    ],
+    fishersHead: guildChoices("fishersHead"),
+    craftsHead: guildChoices("craftsHead"),
+    merchantsHead: guildChoices("merchantsHead")
+  };
+  function festivalAllowed(s) {
+    const day = Math.floor(s.time / 1440);
+    const f = s.people.policy.festivalDay;
+    return f < 0 || f < day && day - f > 50;
+  }
+  function leadersMonthly(state, rng, day, quiet = false) {
+    const pp = state.people;
+    for (const p of Object.keys(pp.policy.guildPay)) if (rng.chance(0.3)) delete pp.policy.guildPay[p];
+    if (pp.policy.clinicPrice !== 1 && rng.chance(0.4)) pp.policy.clinicPrice = 1;
+    for (const role of Object.keys(pp.roles)) {
+      const n = npcById(state, pp.roles[role]);
+      const choices = CHOICES[role];
+      if (!n || !choices || !rng.chance(0.45)) continue;
+      const scored = choices.map((c2) => {
+        const like = (c2.likes[n.personality] ?? 0) + n.minor.reduce((s, m) => s + (c2.likes[m] ?? 0) * 0.4, 0);
+        return { c: c2, u: c2.base(state) * (1 + like) * (0.7 + rng.next() * 0.6) };
+      });
+      scored.sort((a, b2) => b2.u - a.u);
+      const pick = scored[0];
+      if (!pick || pick.u <= 0) continue;
+      const out = pick.c.run(state, rng, n, day);
+      if (out && !quiet) {
+        addLog(state, "people", out.text);
+        if (!out.minor) pp.events.push({ title: out.title, text: out.text, t: state.time });
+        addGossip(state, { about: n.id, text: out.text, witnesses: [n.id, ...n.ties.map((t) => t.id).slice(0, 4)], heat: 1.5 });
+      }
+    }
+  }
+  var OPEN_ROLES = /* @__PURE__ */ new Set(["mayor", "harbourmaster", "militiaCaptain", "moneylender", "auctionMaster", "innkeeper"]);
+  function pickSuccessor(state, role) {
+    const def = ROLES[role];
+    const day = Math.floor(state.time / 1440);
+    const candidates = living(state).filter((n) => !n.role && n.household !== 0 && ageOf(n, day) >= 22 && ageOf(n, day) <= 72);
+    const best = (c2) => c2.sort((a, b2) => (b2.skills.leadership ?? 0) + b2.attributes.charisma - (a.skills.leadership ?? 0) - a.attributes.charisma)[0];
+    for (const prof of def.from) {
+      const c2 = candidates.filter((n) => n.profession === prof);
+      if (c2.length) return best(c2);
+    }
+    if (OPEN_ROLES.has(role)) {
+      const c2 = candidates.filter((n) => n.profession && (n.cls === "middle" || n.cls === "wealthy" || role === "militiaCaptain"));
+      if (c2.length) return best(c2);
+      if (candidates.length) return best(candidates.filter((n) => n.profession).length ? candidates.filter((n) => n.profession) : candidates);
+    }
+    return null;
+  }
+  function payFactor(state, prof) {
+    const p = state.people.policy;
+    return (1 - p.tax) / (1 - 0.08) * (p.guildPay[prof] ?? 1);
+  }
+  function onStrike(state, prof) {
+    return (state.people.policy.strikes[prof] ?? -1) > Math.floor(state.time / 1440);
+  }
+  function curfewNow(state) {
+    const day = Math.floor(state.time / 1440);
+    const hour = Math.floor(state.time % 1440 / 60);
+    return state.people.policy.curfewUntil > day && (hour >= 22 || hour < 5);
+  }
+  function isFestival(state) {
+    return state.people.policy.festivalDay === Math.floor(state.time / 1440);
+  }
+
+  // src/systems/growth/boosters.ts
+  function active(p, time) {
+    return (p.buffs ?? []).filter((b2) => b2.until > time);
+  }
+  function boostMult(p, time, kind) {
+    let m = 1;
+    for (const b2 of active(p, time)) m *= BOOSTERS[b2.id].boosts[kind] ?? 1;
+    return m;
+  }
+  function boostFlat(p, time, kind) {
+    let n = 0;
+    for (const b2 of active(p, time)) n += BOOSTERS[b2.id].boosts[kind] ?? 0;
+    return n;
+  }
+  function activeBuffs(p, time) {
+    return active(p, time).map((b2) => ({ name: BOOSTERS[b2.id].name, hoursLeft: Math.ceil((b2.until - time) / 60) }));
+  }
+  function boostersForSale(state, loc) {
+    return BOOSTER_IDS.filter((id) => {
+      const d = BOOSTERS[id];
+      if (!d.sold.includes(loc) || !state.village.locations.includes(loc)) return false;
+      if (d.festival && !isFestival(state)) return false;
+      if (d.desert && state.village.area !== "desertSteppe") return false;
+      return true;
+    });
+  }
+  function boosterPrice(state, id) {
+    return Math.max(1, Math.round(BOOSTERS[id].price * Math.sqrt(state.village.goods.bread.price / 3)));
+  }
+  function buyBooster(state, p, id) {
+    const price = boosterPrice(state, id);
+    if (p.money < price) return "You can't afford it.";
+    p.money -= price;
+    state.village.coin += price;
+    p.boosters[id] = (p.boosters[id] ?? 0) + 1;
+    return `You bought ${BOOSTERS[id].name.toLowerCase()} for ${price} b. Use it when you need it.`;
+  }
+  function useBooster(state, p, id) {
+    if ((p.boosters[id] ?? 0) < 1) return "You don't have any.";
+    const d = BOOSTERS[id];
+    p.boosters[id] = (p.boosters[id] ?? 0) - 1;
+    if ((p.boosters[id] ?? 0) <= 0) delete p.boosters[id];
+    p.buffs = active(p, state.time).filter((b2) => b2.id !== id);
+    p.buffs.push({ id, until: state.time + d.hours * 60 });
+    if (d.food) eat(p, d.food, d.protein ?? false);
+    return `${d.name}: ${d.description}`;
+  }
+  function expireBuffs(p, time) {
+    const out = [];
+    for (const b2 of p.buffs ?? []) {
+      if (b2.until > time) continue;
+      const d = BOOSTERS[b2.id];
+      if (d.sore) {
+        p.body.sore = Math.min(100, (p.body.sore ?? 0) + 45);
+        out.push(`The ${d.name.toLowerCase()} wears off. Every muscle aches.`);
+      }
+    }
+    p.buffs = active(p, time);
+    return out;
+  }
+
+  // src/data/dialogue.ts
+  var W = ["warm"];
+  var G = ["gruff"];
+  var Q = ["quiet"];
+  var S = ["sly"];
+  var B = ["bright"];
+  var T = ["steady"];
+  var LINES = [
+    // ---------- intro (first time you talk) ----------
+    { t: "intro", text: "Oh, hello! You're {player}, aren't you? I'm {name}. I work as a {job}.", voice: W },
+    { t: "intro", text: "Haven't seen you around much. Name's {name}. Make it quick, kid.", voice: G },
+    { t: "intro", text: "...{name}. I'm the {job}. Did you need something?", voice: Q },
+    { t: "intro", text: "Well, well. {player}. I'm {name}. I make it my business to know everyone.", voice: S },
+    { t: "intro", text: "Hi! I'm {name}! Are you new? No? Huh. Well, nice to meet you properly!", voice: B },
+    { t: "intro", text: "{name}, {job}. Good to put a face to the name.", voice: T },
+    { t: "intro", text: "Mm? Oh. I'm {name}. Sorry, my head's full of work.", voice: Q, if: ["morning"] },
+    // ---------- greet ----------
+    { t: "greet", text: "{player}! Good to see you.", voice: W },
+    { t: "greet", text: "There you are. Hungry? You look hungry. You always look hungry.", voice: W, if: ["friendOrMore"] },
+    { t: "greet", text: "Oh, it's you again. Hello, dear.", voice: W },
+    { t: "greet", text: "What.", voice: G },
+    { t: "greet", text: "Kid.", voice: G },
+    { t: "greet", text: "Ah, {player}. Good. I wanted to see you.", voice: G, if: ["closeOrMore"] },
+    { t: "greet", text: "Hello.", voice: Q },
+    { t: "greet", text: "...Hi, {player}.", voice: Q },
+    { t: "greet", text: "Oh, it's you. Good. I don't mind you.", voice: Q, if: ["friendOrMore"] },
+    { t: "greet", text: "{player}. What can I do for you? Or you for me?", voice: S },
+    { t: "greet", text: "Funny, I was just hearing about you.", voice: S },
+    { t: "greet", text: "{player}! Guess what I saw today!", voice: B },
+    { t: "greet", text: "Hey! Hey, {player}!", voice: B },
+    { t: "greet", text: "Morning, {player}.", voice: T, if: ["morning"] },
+    { t: "greet", text: "Evening, {player}.", voice: T, if: ["evening"] },
+    { t: "greet", text: "{player}. Keeping busy?", voice: T },
+    { t: "greet", text: "Shouldn't you be in bed at this hour?", if: ["night", "youth"] },
+    { t: "greet", text: "You're out late. Careful, the militia's strict tonight.", if: ["curfew", "night"] },
+    // ---------- chat: weather and seasons ----------
+    { t: "chat", text: "Rain again. The nets will rot at this rate.", if: ["rain"] },
+    { t: "chat", text: "Nobody sane goes out in a storm like this. What are you doing here?", if: ["storm"] },
+    { t: "chat", text: "Fog so thick you can't see your own boots. The old folks say things walk in fog like this.", if: ["fog"] },
+    { t: "chat", text: "Wind's up. Hold on to your hat.", if: ["windy"] },
+    { t: "chat", text: "Beautiful day. Days like this, you remember why you live by the sea.", voice: ["warm", "bright"], if: ["clear"] },
+    { t: "chat", text: "Clear skies. Don't get used to it.", voice: ["gruff", "sly"], if: ["clear"] },
+    { t: "chat", text: "Winter's hard here. Make sure you've got firewood put by.", if: ["winter"] },
+    { t: "chat", text: "Summer. The fish swim deeper and tempers run shorter.", if: ["summer"] },
+    { t: "chat", text: "It's market day. Everyone's selling and nobody's buying.", if: ["market"] },
+    { t: "chat", text: "Did you see the trader ship? I wonder what they brought this time.", voice: ["bright", "warm"], if: ["trader"] },
+    { t: "chat", text: "Trader's in. Prices will be strange for a few days. Watch your coin.", voice: ["sly", "steady"], if: ["trader"] },
+    { t: "chat", text: "Have you heard? There's going to be a festival!", voice: ["warm", "bright"], if: ["festival"] },
+    { t: "chat", text: "These taxes will be the end of us.", if: ["highTax"] },
+    { t: "chat", text: "Curfew. Like we're criminals in our own village.", voice: ["gruff", "bright"], if: ["curfew"] },
+    // ---------- chat: about you ----------
+    { t: "chat", text: "You look half-starved. Eat something, would you?", voice: ["warm", "steady"], if: ["hungry"] },
+    { t: "chat", text: "Is that blood? Get that seen to before it goes bad.", if: ["bleeding"] },
+    { t: "chat", text: "You're limping. What happened to you?", voice: ["warm", "bright"], if: ["injured"] },
+    { t: "chat", text: "You look dead on your feet. Go home and sleep.", if: ["tired"] },
+    { t: "chat", text: "Something's eating at you. I can see it.", voice: ["warm", "quiet"], if: ["stressed"] },
+    { t: "chat", text: "I hear you never miss a shift. Good. This village needs workers.", voice: ["steady", "gruff"], if: ["workRep"] },
+    { t: "chat", text: "People say you're at the tavern a lot. At your age? Careful.", voice: ["steady", "warm"], if: ["drunkRep"] },
+    { t: "chat", text: "Do you ever actually do anything? I see you standing around all day.", voice: ["gruff", "steady"], if: ["lazyRep"] },
+    { t: "chat", text: "I heard what you did for those people. That was kind.", voice: ["warm", "quiet"], if: ["kindRep"] },
+    { t: "chat", text: "I heard you've got a mouth on you. Not with me, you don't.", voice: G, if: ["rudeRep"] },
+    { t: "chat", text: "They say you carry logs for fun. Strange way to spend your youth.", voice: ["bright", "sly"], if: ["toughRep"] },
+    { t: "chat", text: "Word is you don't keep your promises. That true?", if: ["unreliableRep"] },
+    { t: "chat", text: "Nice coat for a kid. Business must be good.", voice: S, if: ["rich"] },
+    { t: "chat", text: "If you're ever short a coin, don't come to me. But I know who lends.", voice: S, if: ["poor"] },
+    // ---------- chat: general, by voice ----------
+    { t: "chat", text: "My grandmother used to say the island is the back of a sleeping sea king. I hope it stays asleep.", voice: W },
+    { t: "chat", text: "Come by sometime. I'll make tea. Bad tea, but tea.", voice: W, if: ["friendOrMore"] },
+    { t: "chat", text: "Everyone in {village} pretends not to gossip. Everyone in {village} gossips.", voice: W },
+    { t: "chat", text: "Did you eat today? Properly, I mean.", voice: W },
+    { t: "chat", text: "I worry about you young ones. The world out there isn't kind.", voice: W, if: ["elder"] },
+    { t: "chat", text: "Life's short. Laugh when you can.", voice: W },
+    { t: "chat", text: "I don't do small talk.", voice: G },
+    { t: "chat", text: "When I was your age I'd already worked five years. Kids today.", voice: G, if: ["elder"] },
+    { t: "chat", text: "If someone gives you trouble, you tell me. Then I'll give them trouble.", voice: G, if: ["closeOrMore"] },
+    { t: "chat", text: "Respect is earned. Remember that.", voice: G },
+    { t: "chat", text: "Hmph. You're alright. For a kid.", voice: G, if: ["friendOrMore"] },
+    { t: "chat", text: "Pirates passed by the north cape last year. Nobody talks about it. Ask yourself why.", voice: G },
+    { t: "chat", text: "...", voice: Q },
+    { t: "chat", text: "I like it here when it's quiet. It's rarely quiet.", voice: Q },
+    { t: "chat", text: "Do you ever watch the lighthouse at night? I do. It helps.", voice: Q, if: ["friendOrMore"] },
+    { t: "chat", text: "People talk too much. I listen. You'd be surprised what you hear.", voice: Q },
+    { t: "chat", text: "I'm fine. Really.", voice: Q, if: ["badMood"] },
+    { t: "chat", text: "Everything has a price. Even friendship. Especially friendship.", voice: S },
+    { t: "chat", text: "Want to know a secret? Then you'll owe me one.", voice: S },
+    { t: "chat", text: "Smart kids keep their eyes open and their mouths shut.", voice: S },
+    { t: "chat", text: "I'll tell you something for free, since I like you: never trust a man who smiles at the harbour fees.", voice: S, if: ["friendOrMore"] },
+    { t: "chat", text: "Do you think there are islands made of clouds? Someone said there are!", voice: B },
+    { t: "chat", text: "I want to see everything. Every island. Every sea. Is that stupid?", voice: B },
+    { t: "chat", text: "Race you to the harbour! ...No? Fine.", voice: B, if: ["youth"] },
+    { t: "chat", text: "The newspaper bird came by. Some rookie pirate's bounty went up again. Imagine!", voice: B },
+    { t: "chat", text: "Hard work never killed anyone. Well. Almost never.", voice: T },
+    { t: "chat", text: "Do the job right or don't do it.", voice: T },
+    { t: "chat", text: "My father did this work, and his father. Someone has to.", voice: T },
+    { t: "chat", text: "Nothing wrong with an honest day's work and an honest night's sleep.", voice: T },
+    { t: "chat", text: "You're doing alright, {player}. Keep at it.", voice: T, if: ["friendOrMore"] },
+    { t: "chat", text: "Long day. Long week. Long year.", if: ["badMood"] },
+    { t: "chat", text: "Good day today. Can't explain it, just a good day.", if: ["goodMood"] },
+    { t: "chat", text: "Same work as me, huh? The foreman's in a mood today, keep your head down.", if: ["coworker"] },
+    { t: "chat", text: "You and me, we work the same job. Hard on the back, eh?", if: ["coworker"] },
+    // ---------- busy (they're working) ----------
+    { t: "busy", text: "Can't talk long, I'm working.", voice: ["warm", "steady"] },
+    { t: "busy", text: "Busy. Come back later.", voice: ["gruff", "quiet"] },
+    { t: "busy", text: "Make it quick, my boss is watching.", voice: ["sly", "bright"] },
+    // ---------- dismiss (they don't take you seriously, or don't like you) ----------
+    { t: "dismiss", text: "Run along, kid. Grown-ups are talking.", voice: ["gruff", "steady"] },
+    { t: "dismiss", text: "Hm? Oh. Not now, little one.", voice: ["warm", "quiet"] },
+    { t: "dismiss", text: "Come back when you're someone.", voice: ["sly", "gruff"] },
+    { t: "dismiss", text: "I don't have time for children.", voice: ["bright", "steady", "quiet"] },
+    { t: "cold", text: "I've got nothing to say to you.", voice: ["gruff", "steady", "quiet"] },
+    { t: "cold", text: "Oh, it's you. Wonderful.", voice: ["sly", "bright"] },
+    { t: "cold", text: "Please just... leave me be.", voice: ["warm"] },
+    // ---------- sick / night ----------
+    { t: "sick", text: "*cough* Don't come too close. I'm not well." },
+    { t: "night", text: "It's the middle of the night. Go home, {player}." },
+    // ---------- self ----------
+    { t: "self", text: "Me? I'm a {job}. Have been for years. It pays, mostly.", voice: ["warm", "steady"] },
+    { t: "self", text: "{job}. Hard work, bad pay, good people. Mostly good people.", voice: ["steady", "gruff"] },
+    { t: "self", text: "Work as a {job}. What's it to you?", voice: ["gruff", "sly"] },
+    { t: "self", text: "I'm a {job}. It's... fine. It's quiet.", voice: Q },
+    { t: "self", text: "I'm a {job}! For now. I won't be one forever.", voice: B },
+    { t: "self", text: "Officially, I'm a {job}. Unofficially, I know things.", voice: S },
+    { t: "self", text: "I'm the {role}. Whatever happens with that, it's on me.", if: [] },
+    // ---------- ask about someone ----------
+    { t: "askOther", text: "{other}? Couldn't tell you much." },
+    // ---------- rumours ----------
+    { t: "noRumour", text: "Haven't heard anything worth repeating.", voice: ["warm", "steady", "quiet"] },
+    { t: "noRumour", text: "Nothing new. Which is new, for this village.", voice: ["sly", "bright", "gruff"] },
+    // ---------- gifts ----------
+    { t: "giftLiked", text: "For me? Oh, I love these! How did you know?", voice: ["warm", "bright"] },
+    { t: "giftLiked", text: "...Hm. That's actually... thank you. Really.", voice: ["gruff", "quiet"] },
+    { t: "giftLiked", text: "You've done your homework. I like that.", voice: ["sly", "steady"] },
+    { t: "giftOk", text: "That's kind of you. Thank you.", voice: ["warm", "steady", "quiet"] },
+    { t: "giftOk", text: "Huh. Alright. Thanks.", voice: ["gruff", "sly", "bright"] },
+    { t: "giftDisliked", text: "Oh. Er. ...Thank you? I'll find someone who likes these.", voice: ["warm", "bright", "quiet"] },
+    { t: "giftDisliked", text: "I hate these. You didn't know. Now you do.", voice: ["gruff", "steady", "sly"] },
+    { t: "giftMoney", text: "Coin? I won't say no.", voice: ["sly", "gruff"] },
+    { t: "giftMoney", text: "You shouldn't give money away like this. ...But thank you.", voice: ["warm", "steady", "quiet", "bright"] },
+    // ---------- help ----------
+    { t: "helpYes", text: "Here. Don't tell anyone I'm soft.", voice: ["gruff", "sly"] },
+    { t: "helpYes", text: "Of course. Take it. That's what friends are for.", voice: ["warm", "steady", "bright", "quiet"] },
+    { t: "helpNo", text: "I wish I could. I've barely got enough myself.", voice: ["warm", "quiet", "steady"] },
+    { t: "helpNo", text: "Do I look like a charity?", voice: ["gruff", "sly", "bright"] },
+    // ---------- bye ----------
+    { t: "bye", text: "Take care, {player}.", voice: ["warm", "steady"] },
+    { t: "bye", text: "Hm.", voice: ["gruff", "quiet"] },
+    { t: "bye", text: "See you around. I'll be watching.", voice: S },
+    { t: "bye", text: "Bye! Come find me later!", voice: B }
+  ];
+  var ABOUT_OTHER = {
+    family: ["{other}? That's my {kin}. Drives me mad, but I'd die for them.", "{other} is my {kin}. Be nice to them."],
+    friend: ["{other}'s a good sort. We go back years.", "{other}? A friend. One of the few real ones.", "If you need someone you can trust, {other} is your person."],
+    rival: ["{other}? Don't get me started.", "{other} thinks they're better than everyone. They're not.", "Ask {other} yourself. Then come tell me what lies they told."],
+    sweetheart: ["{other}? Why do you ask? ...No reason. No reason at all.", "{other} is... someone special. That's all I'll say."],
+    neutral: ["{other}? The {otherJob}? Don't know them well.", "I see {other} around. Seems alright.", "{other}? Keeps to themselves, mostly."],
+    dislike: ["{other}? I'd rather not talk about them.", "Keep your distance from {other}. Trust me."]
+  };
+
   // src/systems/people/family.ts
   var PARENT_JOB = {
     fisher: "fisher",
@@ -8631,7 +8719,7 @@ button.move { border-color: #5d7a9a; }
 
   // src/systems/people/talk.ts
   function darling(p) {
-    return [1, 1.15, 1.3, 1.5][talent(p, "villageDarling")];
+    return [1, 1.15, 1.3, 1.5][talent(p, "villageDarling")] * (p.buffs ? boostMult(p, 0, "social") : 1);
   }
   var LEVELS = [
     { name: "Hostile", min: -100 },
@@ -9394,6 +9482,16 @@ button.move { border-color: #5d7a9a; }
       if (s.player) s.player.talents = newTalents();
       raw.saveVersion = 9;
     }
+    if (raw.saveVersion === 9) {
+      const s = raw;
+      if (s.player) {
+        s.player.boosters = {};
+        s.player.buffs = [];
+        s.player.body.protein = 0.6;
+        s.player.body.sore = 0;
+      }
+      raw.saveVersion = 10;
+    }
     return raw;
   }
   function saveToBrowser(state) {
@@ -9421,9 +9519,39 @@ button.move { border-color: #5d7a9a; }
     }
   }
 
-  // src/systems/growth/boosters.ts
-  function boostMult(_p, _time, _kind) {
-    return 1;
+  // src/systems/growth/training.ts
+  var MUSCLE = ["strength", "toughness", "endurance"];
+  function trainingMult(p, time, attr) {
+    let m = boostMult(p, time, "training");
+    if (MUSCLE.includes(attr)) m *= (0.7 + 0.3 * (p.body.protein ?? 0.6)) * boostMult(p, time, "muscle");
+    if ((p.body.sore ?? 0) >= 50) m *= 0.7;
+    if (attr === "strength" && hasKit(p, "weightedVest")) m *= 1.2;
+    return m;
+  }
+  function workout(state, rng, w) {
+    const p = state.player;
+    const out = [];
+    for (const [a, base2] of Object.entries(w.attrs ?? {})) {
+      trainAttribute(p, a, base2 * w.hours * trainingMult(p, state.time, a), state.time, w.ceiling);
+    }
+    for (const [sk, base2] of Object.entries(w.skills ?? {})) trainSkill(p, sk, base2 * w.hours * boostMult(p, state.time, "training"), state.time, w.ceiling);
+    if (w.style) {
+      const st = p.combat.styles[w.style.style];
+      const got = gainStyleXp(p, w.style.style, w.style.xp * w.hours * (st.level < w.style.upTo ? 1 : 0.05));
+      if (got >= 1) out.push(`+${Math.round(got)} ${styleName(w.style.style)} XP.`);
+      else out.push(`It doesn't teach you much ${styleName(w.style.style)} any more. You need a real opponent.`);
+    }
+    if (hasKit(p, "weightedVest") && w.strain > 0) p.needs.energy = Math.max(0, p.needs.energy - 4 * w.hours);
+    p.body.sore = Math.min(100, (p.body.sore ?? 0) + 12 * w.strain * w.hours);
+    let danger = w.risk;
+    if (p.needs.energy < 25) danger = Math.max(danger, 0.05) * 2;
+    if ((p.body.sore ?? 0) >= 60) danger += 0.06;
+    if (danger > 0 && rng.chance(danger)) {
+      const kind = (p.body.sore ?? 0) >= 60 && w.injury === void 0 ? "sprain" : w.injury ?? "sprain";
+      out.push(`${(p.body.sore ?? 0) >= 60 ? "Your aching body gives way" : "You pushed too hard"}: ${injure(p, rng, kind, w.sevBias ?? 0)}.`);
+    }
+    if ((p.body.sore ?? 0) >= 60 && !out.some((l) => l.includes("aching"))) out.push("You're very sore. Rest, or you'll tear something.");
+    return out;
   }
 
   // src/systems/growth/books.ts
@@ -9633,7 +9761,9 @@ button.move { border-color: #5d7a9a; }
         weight: 42 + rng.int(0, 10),
         nutrition: 0.8,
         foodToday: 0,
-        proteinToday: 0
+        proteinToday: 0,
+        protein: 0.6,
+        sore: 0
       },
       health: { parts: {}, blood: 100, injuries: [], nextInjuryId: 1 },
       needs: { hunger: 75, energy: 90, stress: 20 },
@@ -9647,6 +9777,8 @@ button.move { border-color: #5d7a9a; }
       recent: [],
       combat: newCombatState(c2.background, c2.styleAptitudes ?? {}),
       talents: newTalents(),
+      boosters: {},
+      buffs: [],
       map: null,
       fight: null,
       encounter: null,
@@ -9664,6 +9796,7 @@ button.move { border-color: #5d7a9a; }
   // src/systems/player/actions.ts
   var IDLE = { kind: "idle", effort: 0.8 };
   var REST = { kind: "rest", effort: 0.7 };
+  var TRAIN = { kind: "train", effort: 1.8 };
   function travelMinutes(p, from, to) {
     if (from === to) return 0;
     const a = LOCATIONS[from].district;
@@ -9700,6 +9833,54 @@ button.move { border-color: #5d7a9a; }
     const messages = action.run(state, rng, p);
     for (const m of messages) addLog(state, "you", m);
     return { messages, advance: adv };
+  }
+  function performRepeat(state, rng, actionId, times) {
+    const p = state.player;
+    const all2 = [];
+    let last = { messages: [], advance: { minutes: 0, interrupted: null, message: null, days: 0 } };
+    let done = 0;
+    let stopped = null;
+    for (let i = 0; i < times; i++) {
+      const a = availableActions(state).find((x) => x.id === actionId);
+      if (!a) {
+        stopped = "You can't do that here any more.";
+        break;
+      }
+      if (a.blocked) {
+        stopped = a.blocked;
+        break;
+      }
+      if (i > 0) {
+        if (p.needs.hunger < 25) {
+          stopped = "You stop: you're hungry.";
+          break;
+        }
+        if (p.needs.energy < 20) {
+          stopped = "You stop: you're exhausted.";
+          break;
+        }
+      }
+      const injuries = p.health.injuries.length;
+      const events = state.people.events.length + state.board.events.length;
+      last = perform(state, rng, a);
+      done++;
+      all2.push(...last.messages);
+      if (last.advance.interrupted || p.dead || p.fight || p.encounter) {
+        stopped = last.advance.message ?? "Something interrupts you.";
+        break;
+      }
+      if (p.health.injuries.length > injuries) {
+        stopped = "You stop: you're hurt.";
+        break;
+      }
+      if (state.people.events.length + state.board.events.length > events) {
+        stopped = "You stop: something's happened.";
+        break;
+      }
+    }
+    const msgs = all2.length > 6 ? [...all2.slice(0, 2), "\u2026", ...all2.slice(-3)] : all2;
+    if (times > 1) msgs.unshift(`Done ${done} time${done === 1 ? "" : "s"}.${stopped && done < times ? ` ${stopped}` : ""}`);
+    return { messages: msgs, advance: last.advance, done, stopped };
   }
   function availableActions(state) {
     const p = state.player;
@@ -9780,6 +9961,14 @@ button.move { border-color: #5d7a9a; }
         return ["Chores done."];
       } });
       add(trainingAction("pushups", "Push-ups and sit-ups", "Simple training at home.", 60, { strength: 1.2, endurance: 0.8 }, {}, 18, p));
+      add({
+        id: "shadowbox",
+        label: "Shadowboxing (1 h)",
+        detail: "Punch the air in the yard. A little Brawler XP, until about level 8.",
+        minutes: 60,
+        activity: TRAIN,
+        run: (s, r) => ["You fight an invisible opponent until your arms burn.", ...workout(s, r, { attrs: { agility: 0.6, endurance: 0.4 }, style: { style: "brawler", xp: 4, upTo: 8 }, ceiling: 15, hours: 1, strain: 0.6, risk: 0 })]
+      });
     }
     if (!family || loc !== "lanes") {
       const roughSpots = ["lanes", "backAlleys", "harbour", "square", "graveyard", "warehouses"];
@@ -9940,7 +10129,7 @@ button.move { border-color: #5d7a9a; }
           run: (s, _r, pl) => {
             pl.money -= fee;
             s.village.coin += fee;
-            trainSkill(pl, subj, 5, s.time, 60);
+            trainSkill(pl, subj, 5 * boostMult(pl, s.time, "study"), s.time, 60);
             trainAttribute(pl, "intelligence", 0.8, s.time, 40);
             noticed(s, "studious", 0.5);
             const mates = classmates(s, _r);
@@ -9975,6 +10164,59 @@ button.move { border-color: #5d7a9a; }
         }
       });
     }
+    if ((loc === "lanes" || loc === "square" || loc === "militiaYard") && hasKit(p, "woodenSword")) {
+      add({
+        id: "swordDrills",
+        label: "Sword drills with the wooden sword (1 h)",
+        detail: "Cuts, guards, footwork. A little Swordsman XP, until about level 10.",
+        minutes: 60,
+        activity: TRAIN,
+        run: (s, r) => ["Cut, guard, step. Cut, guard, step. A thousand times.", ...workout(s, r, { attrs: { agility: 0.7, strength: 0.3 }, style: { style: "swordsman", xp: 4, upTo: 10 }, ceiling: 20, hours: 1, strain: 0.6, risk: 0 })]
+      });
+    }
+    if (loc === "militiaYard") {
+      const style = currentStyle(p);
+      add({
+        id: "dummy",
+        label: "Hit the straw dummy (1 h)",
+        detail: "Drills for whatever's in your hands. Teaches a little, until about level 12. Real blades go dull.",
+        minutes: 60,
+        activity: TRAIN,
+        blocked: style === "sniper" ? "Not with a ranged weapon. Try target practice." : null,
+        run: (s, r, pl) => {
+          const w = weaponOf(pl);
+          if (w && gearDef(w).style === "swordsman") w.edge = Math.max(0, w.edge - 1.5);
+          return ["You beat the stuffing out of a straw man.", ...workout(s, r, { attrs: { agility: 0.6, strength: 0.4 }, style: { style, xp: 6, upTo: 12 }, ceiling: 25, hours: 1, strain: 0.8, risk: 0.01 })];
+        }
+      });
+      add({
+        id: "post",
+        label: "Strike the post (1 h)",
+        detail: "Bare knuckles on a wrapped post. Brawler XP until level 15, and tougher hands. It hurts.",
+        minutes: 60,
+        activity: TRAIN,
+        run: (s, r) => ["Thud. Thud. Thud. Your knuckles split, then harden.", ...workout(s, r, { attrs: { toughness: 1, strength: 0.4 }, style: { style: "brawler", xp: 7, upTo: 15 }, ceiling: 30, hours: 1, strain: 1, risk: 0.05, injury: "bruise" })]
+      });
+      const ammo = ammoInHand(p);
+      add({
+        id: "targets",
+        label: "Target practice (1 h)",
+        detail: "Bottles on the wall. Sniper XP until level 15, and a sharper eye. Uses about 5 shots; you'll find most of them again.",
+        minutes: 60,
+        activity: { kind: "train", effort: 1.1 },
+        blocked: !ammo ? "You need a ranged weapon in your hands." : (p.combat.ammo[ammo] ?? 0) < 5 ? "You need at least 5 shots." : null,
+        run: (s, r, pl) => {
+          const a = ammoInHand(pl);
+          let lost = 0;
+          for (let i = 0; i < 5; i++) if (r.chance(1 - Math.min(0.9, AMMO[a].recover + 0.35))) lost++;
+          pl.combat.ammo[a] = Math.max(0, (pl.combat.ammo[a] ?? 0) - lost);
+          const prof = profInHand(pl);
+          if (prof) gainProf(pl, prof, 1);
+          trainAttribute(pl, "perception", 0.8, s.time, 35);
+          return [`Clink. Miss. Clink. You lose ${lost || "none"} of your ${AMMO[a].name.toLowerCase()}.`, ...workout(s, r, { attrs: { agility: 0.3 }, style: { style: "sniper", xp: 7, upTo: 15 }, ceiling: 30, hours: 1, strain: 0.3, risk: 0 })];
+        }
+      });
+    }
     if (loc === "woodcutters") {
       add(trainingAction("log-small", "Carry a small log (10 kg)", "Up and down the path.", 60, { strength: 1.2, endurance: 1 }, { labouring: 0.5 }, 22, p));
       add({
@@ -9991,6 +10233,10 @@ button.move { border-color: #5d7a9a; }
         ...trainingAction("swim", "Swim in the harbour", "Laps between the boats.", 60, { endurance: 1 }, { swimming: 2 }, 25, p, 0.01),
         blocked: state.weather.kind === "Storm" ? "Not in a storm. You'd drown." : null
       });
+    }
+    for (const id of Object.keys(p.boosters)) {
+      if ((p.boosters[id] ?? 0) < 1) continue;
+      add({ id: `boost-${id}`, label: `Use: ${BOOSTERS[id].name} (${p.boosters[id]})`, detail: BOOSTERS[id].description, minutes: 5, activity: REST, run: (s, _r, pl) => [useBooster(s, pl, id)] });
     }
     for (const b2 of books(p)) {
       const name = GEAR[b2.id].name;
@@ -10094,17 +10340,12 @@ button.move { border-color: #5d7a9a; }
         if (logs) count(pl, "logHours", minutes / 60);
         if (id === "swim") count(pl, "seaHours", minutes / 60);
         const carrier = logs ? [1, 1, 1.15, 1.3][talent(pl, "logCarrier")] : 1;
-        for (const [a, base2] of Object.entries(attrs)) trainAttribute(pl, a, base2 * (a === "strength" ? carrier : 1), s.time, ceiling);
-        for (const [sk, base2] of Object.entries(skills)) trainSkill(pl, sk, base2, s.time, ceiling);
+        const a2 = Object.fromEntries(Object.entries(attrs).map(([a, b2]) => [a, a === "strength" ? b2 * carrier : b2]));
         const per = pl.hidden.personality;
         if (per === "lazy") pl.needs.stress = Math.min(100, pl.needs.stress + 3);
         if (per === "ambitious" || per === "brave") pl.needs.stress = Math.max(0, pl.needs.stress - 2);
-        const msgs = [`${label}: done.`];
         if (id !== "pushups") noticed(s, "tough", 0.3);
-        let danger = risk;
-        if (pl.needs.energy < 25) danger = Math.max(danger, 0.05) * 2;
-        if (danger > 0 && r.chance(danger)) msgs.push(`You pushed too hard: ${injure(pl, r, "sprain")}.`);
-        return msgs;
+        return [`${label}: done.`, ...workout(s, r, { attrs: a2, skills, ceiling, hours: minutes / 60, strain: 1, risk })];
       },
       ...p ? {} : {}
     };
@@ -10433,6 +10674,69 @@ button.move { border-color: #5d7a9a; }
     }
     if (t === "edge" || t === "deep" || t === "farmland") {
       add({ id: "hunt", label: "Look for game", detail: "Search for tracks. Snares help with small game.", minutes: 90, activity: { kind: "work", effort: 1.2 }, run: (s, r) => huntSearch(s, r) });
+    }
+    const train = (id, label, detail, minutes, w, blocked = null, extra) => add({
+      id,
+      label,
+      detail: `${detail} Stops helping past about ${w.ceiling}.`,
+      minutes,
+      activity: { kind: "train", effort: 1.8 },
+      blocked,
+      run: (s, r) => {
+        extra?.(s);
+        return [`${label}: done.`, ...workout(s, r, { ...w, hours: minutes / 60 })];
+      }
+    });
+    const storm = state.weather.kind === "Storm";
+    if (t === "beach") {
+      train("sprints", "Sand sprints (1 h)", "Running in soft sand. Legs and lungs.", 60, { attrs: { endurance: 1, agility: 0.6 }, skills: { athletics: 1.5 }, ceiling: 35, strain: 1, risk: 0.01 });
+      train("shallows", "Swim in the shallows (1 h)", "Safe, and soon too easy.", 60, { attrs: { endurance: 0.6 }, skills: { swimming: 2 }, ceiling: 15, strain: 0.6, risk: 0 }, storm ? "Not in a storm." : null, (s) => count(s.player, "seaHours"));
+      train(
+        "offshore",
+        "Swim out to the rocks (1 h)",
+        "Out past the breakers and back. Needs Swimming 20.",
+        60,
+        { attrs: { endurance: 1.2, strength: 0.4 }, skills: { swimming: 2.5 }, ceiling: 50, strain: 1.2, risk: 0.03, injury: "crush" },
+        p.skills.swimming.level < 20 ? "You're not a strong enough swimmer yet (Swimming 20)." : storm ? "Not in a storm." : null,
+        (s) => count(s.player, "seaHours")
+      );
+      if (state.weather.kind === "Windy" || storm) {
+        train(
+          "roughSea",
+          "Swim in the rough sea (1 h)",
+          "Waves like walls. Needs Swimming 40. People drown doing this.",
+          60,
+          { attrs: { endurance: 1.5, strength: 0.8, toughness: 0.4 }, skills: { swimming: 3 }, ceiling: 65, strain: 1.5, risk: storm ? 0.2 : 0.08, injury: "crush", sevBias: 0.25 },
+          p.skills.swimming.level < 40 ? "You'd drown (Swimming 40)." : null,
+          (s) => count(s.player, "seaHours")
+        );
+      }
+    }
+    if (t === "cliffs") {
+      train("cliffRun", "Run the cliff paths (1 h)", "Up and down steep paths.", 60, { attrs: { endurance: 1.1, agility: 0.6, strength: 0.3 }, skills: { athletics: 1.6 }, ceiling: 40, strain: 1.1, risk: 0.02, injury: "sprain" });
+      train(
+        "cliffClimb",
+        "Climb the cliffs (1 h)",
+        "Fingers in the cracks, the sea below. Needs Climbing 15. Falling can kill.",
+        60,
+        { attrs: { agility: 1, strength: 0.8 }, skills: { climbing: 2.5 }, ceiling: 55, strain: 1.2, risk: 0.05, injury: "crush", sevBias: 0.2 },
+        p.skills.climbing.level < 15 ? "Too dangerous for you yet (Climbing 15)." : state.weather.kind === "Rain" || storm ? "Not on wet rock." : null
+      );
+      train(
+        "boulders",
+        "Lift boulders (1 h)",
+        "Rocks from 60 to 120 kg. Needs Strength 25. Backs break this way.",
+        60,
+        { attrs: { strength: 1.8, toughness: 1 }, skills: { labouring: 0.5 }, ceiling: 60, strain: 1.6, risk: 0.06, injury: "crush" },
+        p.attributes.strength.level < 25 ? "You can't even shift them yet (Strength 25)." : null
+      );
+    }
+    if (t === "edge" || t === "deep") {
+      train("treeClimb", "Climb trees (1 h)", "Branch to branch.", 60, { attrs: { agility: 0.9, strength: 0.6 }, skills: { climbing: 2 }, ceiling: 30, strain: 0.9, risk: 0.02, injury: "sprain" });
+    }
+    for (const id of Object.keys(p.boosters)) {
+      if ((p.boosters[id] ?? 0) < 1) continue;
+      add({ id: `boost-${id}`, label: `Use: ${BOOSTERS[id].name} (${p.boosters[id]})`, detail: BOOSTERS[id].description, minutes: 5, activity: { kind: "rest", effort: 0.6 }, run: (s) => [useBooster(s, s.player, id)] });
     }
     if (t === "beach") {
       add({
@@ -10977,6 +11281,9 @@ ${e.stack ?? ""}` : String(e);
     doAction(action) {
       return this.run(() => perform(this.state, this.rng, action));
     }
+    doRepeat(actionId, times) {
+      return this.run(() => performRepeat(this.state, this.rng, actionId, times));
+    }
     talk(npcId, kind, arg) {
       if (!this.state || !this.rng) return null;
       try {
@@ -11132,9 +11439,22 @@ ${e.stack ?? ""}` : String(e);
     <table class="table">${rows}</table>
   </section>`;
   }
+  function boosterShopPanel(state) {
+    const p = state.player;
+    const ids = boostersForSale(state, p.location);
+    if (!ids.length) return "";
+    return `<section class="panel"><h2>Boosters</h2>
+    <p class="fine">Buy now, use when you need it (from the Here tab or out on the island).</p>
+    <table class="table">${ids.map((id) => {
+      const d = BOOSTERS[id];
+      const price = boosterPrice(state, id);
+      return `<tr><td><b>${esc(d.name)}</b><div class="fine">${esc(d.description)}${p.boosters[id] ? ` You have ${p.boosters[id]}.` : ""}</div></td><td class="num">${price} b</td><td class="btns"><button data-buyboost="${id}" ${p.money < price ? "disabled" : ""}>Buy</button></td></tr>`;
+    }).join("")}</table></section>`;
+  }
   function wireTalents(root2, message) {
     const s = app.state;
     if (!s?.player) return;
+    onClickAll(root2, "[data-buyboost]", (el) => app.change(() => message([buyBooster(s, s.player, el.dataset.buyboost)])));
     onClickAll(root2, "[data-talent-on]", (el) => app.change(() => message([equipTalent(s, el.dataset.talentOn, true)])));
     onClickAll(root2, "[data-talent-off]", (el) => app.change(() => message([equipTalent(s, el.dataset.talentOff, false)])));
   }
@@ -12442,7 +12762,7 @@ ${e.stack ?? ""}` : String(e);
         <dt>Stress</dt><dd>${bar(1 - p.needs.stress / 100, `${Math.round(p.needs.stress)} / 100 (lower is better)`)}</dd>
         <dt>Carrying</dt><dd>${carryWeight(p).toFixed(1)} / ${carryCapacity(p).toFixed(0)} kg</dd>
       </dl>
-      <div class="conds">${conds2.map((c2) => `<span class="tag ${c2.good ? "good" : "bad"}" title="XP \xD7${c2.xp.toFixed(2)}, work \xD7${c2.perf.toFixed(2)}">${esc(c2.name)}</span>`).join("") || `<span class="fine">Nothing unusual.</span>`}</div>
+      <div class="conds">${conds2.map((c2) => `<span class="tag ${c2.good ? "good" : "bad"}" title="XP \xD7${c2.xp.toFixed(2)}, work \xD7${c2.perf.toFixed(2)}">${esc(c2.name)}</span>`).join("") || `<span class="fine">Nothing unusual.</span>`}${activeBuffs(p, s.time).map((b2) => `<span class="tag good" title="${b2.hoursLeft} h left">${esc(b2.name)}</span>`).join("")}</div>
       ${p.health.injuries.length ? `<h3>Injuries</h3><ul class="plain">${p.health.injuries.map((i) => `<li class="${i.bleeding > 0 ? "bad-text" : ""}">${esc(injuryName(i))}${i.bleeding > 0 ? " \xB7 bleeding" : ""}${i.treated ? " \xB7 treated" : ""} <span class="fine">${i.daysLeft} d</span></li>`).join("")}</ul>` : ""}
       ${jobsSummary(s, p)}
     </aside>`;
@@ -12458,7 +12778,7 @@ ${e.stack ?? ""}` : String(e);
       return `<li>${esc(j.name)} <span class="fine">${rankName(jobRank(p, id))} \xB7 ${j.shiftStart}:00 at ${esc(locName(s, j.location))}${done ? " \xB7 done today" : ""}</span></li>`;
     }).join("")}</ul>`;
   }
-  function hereTab(s, lastMessages2, peopleHtml = "") {
+  function hereTab(s, lastMessages2, peopleHtml = "", repeat = 1) {
     const p = s.player;
     const def = LOCATIONS[p.location];
     const hour = toDate(s.time).hour;
@@ -12471,6 +12791,7 @@ ${e.stack ?? ""}` : String(e);
         <h2>${esc(locName(s, p.location))} <span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></h2>
         <p class="fine">${esc(def.description)}</p>
         ${lastMessages2.length ? `<div class="msgs">${lastMessages2.map((m) => `<p>${esc(m)}</p>`).join("")}</div>` : ""}
+        <p class="fine repeat">Do it: ${[1, 3, 6].map((n) => `<button class="mini ${repeat === n ? "primary" : ""}" data-repeat="${n}">${n === 1 ? "once" : `${n} times`}</button>`).join(" ")} <span>(stops by itself if you get hurt, hungry, exhausted, or something happens)</span></p>
         <div class="actions">${acts.map((a, i) => `
           <button class="action" data-act="${i}" ${a.blocked ? "disabled" : ""} title="${esc(a.blocked ?? a.detail)}">
             <b>${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span><span class="dur">${duration(a.minutes)}</span>
@@ -12735,7 +13056,7 @@ ${e.stack ?? ""}` : String(e);
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.5.3")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.5.4")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -13223,6 +13544,7 @@ ${e.stack ?? ""}` : String(e);
   var talk2 = null;
   var tab = "here";
   var lastMessages = [];
+  var repeatTimes = 1;
   var debugOpen = false;
   function showMain() {
     app.show({ render: render3, onTick });
@@ -13368,8 +13690,12 @@ ${e.stack ?? ""}` : String(e);
       const a = availableActions(s)[Number(el.dataset.act)];
       if (!a) return;
       app.setSpeed(0);
-      const out = app.doAction(a);
+      const out = repeatTimes > 1 ? app.doRepeat(a.id, repeatTimes) : app.doAction(a);
       if (out) showMessages(out.messages, out.advance.message);
+    });
+    onClickAll(c2, "[data-repeat]", (el) => {
+      repeatTimes = Number(el.dataset.repeat);
+      render3();
     });
     onClickAll(c2, "[data-go]", (el) => {
       app.setSpeed(0);
@@ -13493,7 +13819,7 @@ ${e.stack ?? ""}` : String(e);
     if (!s) return "";
     switch (tab) {
       case "here":
-        return s.player ? s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s) + gearShopPanel(s)) : "";
+        return s.player ? s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes) : "";
       case "map":
         return s.player ? mapTab(s) : "";
       case "board":

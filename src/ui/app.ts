@@ -4,7 +4,7 @@ import { clearBrowserSave, deserialize, loadFromBrowser, saveToBrowser, serializ
 import type { GameState } from "../core/state";
 import { dayIndexOf, toDate } from "../core/time";
 import { advance } from "../systems/simulation";
-import { perform, travel, type Action, type ActionOutcome } from "../systems/player/actions";
+import { perform, performRepeat, travel, type Action, type ActionOutcome } from "../systems/player/actions";
 import type { LocationId } from "../data/locations";
 import { advancePlayer } from "../systems/player/time";
 import { islandTick } from "../systems/island/map";
@@ -101,6 +101,10 @@ class App {
   /** Do a player action (blocks the clock while it runs), then redraw everything. */
   doAction(action: Action): ActionOutcome | null {
     return this.run(() => perform(this.state!, this.rng!, action));
+  }
+
+  doRepeat(actionId: string, times: number): ActionOutcome | null {
+    return this.run(() => performRepeat(this.state!, this.rng!, actionId, times));
   }
 
   talk(npcId: number, kind: TalkKind, arg?: number | GoodId | "coin"): ConverseOutcome | null {

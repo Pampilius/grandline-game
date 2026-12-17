@@ -1,3 +1,4 @@
+import { boostMult } from "./boosters";
 // Mentors, sparring and insight (design 04 §6, 05 §3). Villagers who are good at something can
 // teach it: faster than learning alone, and (if they're good enough) past your natural ceiling.
 // They have conditions (closeness, money, respect) and personalities that shape the lessons.
@@ -136,7 +137,7 @@ export function takeLesson(state: GameState, rng: Rng, n: Npc, l: Lesson): strin
   if (l.kind === "skill") {
     // Masters (Expert and up) can take you past your natural ceiling, up to their own level.
     const breaks = l.level >= 60 ? l.level : undefined;
-    const up = trainSkill(p, l.skill, 4 * quality, state.time, l.level, breaks);
+    const up = trainSkill(p, l.skill, 4 * quality * boostMult(p, state.time, "study"), state.time, l.level, breaks);
     out.push(`${n.first} shows you how they do it. ${strict ? "Again. And again. No praise." : gentle ? "Patiently, step by step." : "Sharp, practical advice."}`);
     if (up) out.push(`${SKILLS[l.skill].name} is now ${p.skills[l.skill].level}.`);
   } else {
