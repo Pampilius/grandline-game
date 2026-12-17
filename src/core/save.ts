@@ -2,6 +2,8 @@ import { GOODS } from "../data/goods";
 import { type GameState, SAVE_VERSION, validateState } from "./state";
 import { generatePeople } from "../systems/people/generate";
 import { addPlayerFamily } from "../systems/people/family";
+import { generateIsland } from "../systems/island/generate";
+import { newCombatState } from "../systems/combat/gear";
 
 const STORAGE_KEY = "grandline.save";
 
@@ -53,6 +55,21 @@ function migrate(raw: { saveVersion: number }): GameState {
     s.people = generatePeople(s);
     if (s.player && !s.player.dead) addPlayerFamily(s, s.player);
     raw.saveVersion = 4;
+  }
+  if (raw.saveVersion === 4) {
+    // v0.3.0 (Milestone 3): no island map, no fighting styles or gear yet.
+    const s = raw as unknown as GameState;
+    s.island = generateIsland(s);
+    const p = s.player;
+    if (p) {
+      p.combat = newCombatState(p.background, {});
+      p.map = null;
+      p.fight = null;
+      p.encounter = null;
+      p.captive = null;
+      p.camp = null;
+    }
+    raw.saveVersion = 5;
   }
   return raw as GameState;
 }

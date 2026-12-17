@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.3.0</title>
+<title>Grand Line v0.4.0</title>
 <style>:root {
   --bg: #0f1a24;
   --panel: #172636;
@@ -194,6 +194,45 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
 @media (max-width: 1100px) { .people-grid { grid-template-columns: 1fr; } }
 .news-people { color: #d9c2f0; }
 .debug { max-height: calc(100vh - 7rem); overflow: auto; z-index: 30; }
+
+/* ---------- Milestone 4: island and fights ---------- */
+.island { display: grid; grid-template-columns: auto minmax(300px, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 1200px) { .island { grid-template-columns: 1fr; } }
+.map-panel { padding: .6rem; }
+.map-scroll { overflow: auto; max-width: 100%; }
+.island-svg { display: block; cursor: crosshair; border-radius: 4px; }
+.map-label { fill: #f3e6c8; font-size: 11px; text-anchor: middle; font-weight: 600; paint-order: stroke; stroke: #0008; stroke-width: 3px; pointer-events: none; }
+.map-site { fill: #fff3c4; font-size: 12px; text-anchor: middle; paint-order: stroke; stroke: #0009; stroke-width: 3px; }
+.map-site.guess { fill: #f0b66a; }
+.map-path { fill: none; stroke: #f3e6c8; stroke-width: 2; stroke-dasharray: 4 3; opacity: .8; pointer-events: none; }
+.map-you { fill: #ffffff; stroke: #1b2a38; stroke-width: 2; pointer-events: none; }
+.map-group circle { stroke: #0008; stroke-width: 1.5; cursor: pointer; }
+.map-group text { fill: #111; font-size: 10px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.map-group.calm circle { fill: #e9d36a; }
+.map-group.hostile circle { fill: #e98a4f; }
+.map-group.danger circle { fill: #e2463c; }
+.map-group.sel circle { stroke: #fff; stroke-width: 3; }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; font-size: .78rem; color: var(--muted); margin-top: .4rem; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+.legend i.dot.danger { background: #e2463c; } .legend i.dot.calm { background: #e9d36a; }
+.group-card { border-left: 3px solid #e9d36a; padding: .35rem .6rem; margin-bottom: .5rem; background: #0e1822; border-radius: 4px; }
+.group-card.hostile { border-left-color: #e2463c; }
+.group-card.sel { outline: 1px solid var(--accent); }
+.fight { width: min(860px, 100%); max-height: 94vh; display: flex; flex-direction: column; gap: .5rem; overflow: auto; }
+.ranges { display: flex; gap: .3rem; }
+.ranges span { flex: 1; text-align: center; padding: .2rem; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: .8rem; }
+.ranges span.on { border-color: var(--accent); color: var(--text); background: #2a2a1a; }
+.foes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .4rem; }
+.foe { text-align: left; display: flex; flex-direction: column; gap: .2rem; }
+.foe.sel { border-color: #e2463c; }
+.foe.out { opacity: .45; }
+.you-fight { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; font-size: .9rem; }
+.you-fight .meter { width: 120px; }
+.fight-log { max-height: 26vh; }
+button.move { border-color: #5d7a9a; }
+.hint { margin-top: .8rem; color: var(--accent); }
+.captive h1 { color: var(--warn); }
 </style>
 </head>
 <body>
@@ -343,7 +382,7 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
   };
 
   // src/core/state.ts
-  var SAVE_VERSION = 4;
+  var SAVE_VERSION = 5;
   var PRICE_MIN_FACTOR = 0.3;
   var PRICE_MAX_FACTOR = 3.5;
   var LOG_LIMIT = 400;
@@ -429,6 +468,21 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       const living2 = ppl.npcs.filter((n) => n.alive && !n.gone).length;
       if (living2 < 20) p.push(`too few people left: ${living2}`);
       if (living2 > 100) p.push(`too many people: ${living2}`);
+    }
+    const is = state.island;
+    if (!is || is.tiles.length !== is.w * is.h || is.known.length !== is.w * is.h) p.push("island map malformed");
+    else {
+      if (is.groups.length > 40) p.push(`too many groups on the island: ${is.groups.length}`);
+      for (const g of is.groups) {
+        if (bad(g.x) || bad(g.y) || g.x < -0.5 || g.y < -0.5 || g.x > is.w || g.y > is.h) p.push(`group ${g.id} off the map`);
+        if (!g.hp.length || g.hp.some((h) => bad(h))) p.push(`group ${g.id} has bad health`);
+      }
+      if (pl?.map && (pl.map.x < 0 || pl.map.y < 0 || pl.map.x >= is.w || pl.map.y >= is.h)) p.push("player off the island map");
+    }
+    if (pl) {
+      for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
+      for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
+      if (pl.fight && pl.fight.foes.some((f) => bad(f.hp))) p.push("fight foe hp invalid");
     }
     return p;
   }
@@ -1572,7 +1626,7 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
   function generatePeople(state) {
     const rng = createRng((state.seed ^ 1592630795) >>> 0);
     const g = { state, v: state.village, rng, people: emptyPeople(), used: {}, usedNames: /* @__PURE__ */ new Set(), nextHousehold: 1 };
-    const target = peopleCount(state.village.population);
+    const target2 = peopleCount(state.village.population);
     for (const role of ROLE_IDS) {
       if (!roleAvailable(state.village, role)) continue;
       const def = ROLES[role];
@@ -1583,11 +1637,11 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       g.people.roles[role] = head.id;
     }
     let guard = 0;
-    while (g.people.npcs.length < target && guard++ < 500) {
+    while (g.people.npcs.length < target2 && guard++ < 500) {
       const prof = pickProfession(g);
       makeHousehold(g, prof, 20, 58);
     }
-    while (g.people.npcs.length > target + 3) {
+    while (g.people.npcs.length > target2 + 3) {
       const last = g.people.npcs[g.people.npcs.length - 1];
       removeNpc(g.people, last.id);
     }
@@ -1927,6 +1981,9 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     hunter: "hunter"
   };
   var PLAYER_HOUSEHOLD = 0;
+  function playerFamily(state) {
+    return state.people.npcs.filter((n) => n.household === PLAYER_HOUSEHOLD && n.alive && !n.gone);
+  }
   function addPlayerFamily(state, p) {
     const old = state.people.npcs.filter((n) => n.household === PLAYER_HOUSEHOLD);
     if (old.length) {
@@ -1996,6 +2053,481 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     return n.sex === "m" ? "your brother" : "your sister";
   }
 
+  // src/data/terrain.ts
+  var TERRAIN = {
+    sea: { code: "~", name: "Sea", speed: 0, sight: 1.2, cover: 0, colour: "#17324a", danger: "" },
+    shoals: { code: "s", name: "Wreck shoals", speed: 0.45, sight: 1.1, cover: 0.1, colour: "#2b5566", danger: "High" },
+    beach: { code: "b", name: "Beach and coves", speed: 0.8, sight: 1.1, cover: 0.1, colour: "#b9a46c", danger: "Low" },
+    village: { code: "v", name: "Village", speed: 1, sight: 0.9, cover: 0.3, colour: "#8a6a4a", danger: "None" },
+    road: { code: "r", name: "Road", speed: 1, sight: 1, cover: 0.1, colour: "#9b8461", danger: "Low" },
+    farmland: { code: "f", name: "Farmland", speed: 0.85, sight: 1, cover: 0.2, colour: "#6f8a3c", danger: "Low" },
+    edge: { code: "e", name: "Forest edge", speed: 0.6, sight: 0.75, cover: 0.45, colour: "#3f6b35", danger: "Low\u2013Medium" },
+    deep: { code: "d", name: "Deepwood", speed: 0.4, sight: 0.5, cover: 0.65, colour: "#22432a", danger: "High" },
+    cliffs: { code: "c", name: "Cliffs and sea caves", speed: 0.45, sight: 1.2, cover: 0.3, colour: "#6d6a63", danger: "Medium\u2013High" }
+  };
+  var TERRAIN_IDS = Object.keys(TERRAIN);
+  var TERRAIN_BY_CODE = Object.fromEntries(TERRAIN_IDS.map((t) => [TERRAIN[t].code, t]));
+  var KM_PER_TILE = 0.5;
+  var BASE_KMH = 4;
+  var SITES = {
+    tidePools: { name: "Tide pools", terrain: ["beach"], known: true, description: "Crabs and shellfish at low tide.", icon: "\u25CD" },
+    clearing: { name: "Woodcutters' clearing", terrain: ["edge"], known: true, description: "Stumps and stacked logs. Safe-ish in daylight.", icon: "\u25B2" },
+    herbGlade: { name: "Herb glade", terrain: ["deep"], known: false, description: "A sunny glade full of rare herbs and berries.", icon: "\u273F" },
+    beeTrees: { name: "Bee trees", terrain: ["edge", "deep"], known: false, description: "Wild hives in old trees. Bears love honey too.", icon: "\u2B21" },
+    wolfDen: { name: "Wolf den", terrain: ["deep"], known: false, description: "Bones outside a hollow under the roots.", icon: "\u2620" },
+    bearCave: { name: "Bear cave", terrain: ["deep", "cliffs"], known: false, description: "A cave that smells of rot and musk.", icon: "\u2620" },
+    banditCamp: { name: "Bandit camp", terrain: ["deep", "edge"], known: false, description: "Tents, a cooking fire, and lookouts.", icon: "\u2691" },
+    smugglerCove: { name: "Smuggler cove", terrain: ["beach"], known: false, description: "A hidden inlet with fresh keel marks in the sand.", icon: "\u2693" },
+    seaCave: { name: "Sea cave", terrain: ["cliffs"], known: false, description: "Floods at high tide. Things wash in.", icon: "\u25D2" },
+    wreck: { name: "Old wreck", terrain: ["shoals"], known: false, description: "A broken hull on the rocks. Storms uncover more.", icon: "\u2693" },
+    hermitHut: { name: "Hermit's hut", terrain: ["deep", "edge"], known: false, description: "A moss-roofed hut. Someone lives here alone.", icon: "\u2302" },
+    beastLair: { name: "The beast's lair", terrain: ["deep"], known: false, description: "Trees snapped like twigs. Huge tracks.", icon: "\u2620" }
+  };
+  var MAPS = {
+    coastMap: { name: "Map of the coast", price: 25, sold: ["generalStore"], terrain: ["beach", "cliffs"], coverage: 0.9, sites: { seaCave: 0.6 }, wrong: 0, description: "The shoreline, coves and cliffs." },
+    woodsMap: { name: "Hunter's map of the woods", price: 45, sold: ["woodcutters"], terrain: ["edge", "deep"], coverage: 0.65, sites: { herbGlade: 0.5, wolfDen: 0.6, beeTrees: 0.6, hermitHut: 0.3 }, wrong: 0.1, description: "Trails, dens and good hunting grounds, in a hunter's scrawl." },
+    shoalsChart: { name: "Chart of the shoals", price: 30, sold: ["harbour"], terrain: ["shoals"], coverage: 1, sites: { wreck: 0.9 }, wrong: 0, description: "Rocks, wrecks and safe passages at low tide." },
+    oldMap: { name: "Old smuggler's map", price: 80, sold: ["blackMarket", "tavern"], terrain: ["beach"], coverage: 0.4, sites: { smugglerCove: 0.9, banditCamp: 0.5 }, wrong: 0.35, description: "Greasy and folded a hundred times. Is it even right?" }
+  };
+
+  // src/systems/island/generate.ts
+  var ISLAND_W = 40;
+  var ISLAND_H = 28;
+  function terrainAt(is, x, y) {
+    if (x < 0 || y < 0 || x >= is.w || y >= is.h) return "sea";
+    return TERRAIN_BY_CODE[is.tiles[y * is.w + x] ?? "~"] ?? "sea";
+  }
+  function isKnown(is, x, y) {
+    return is.known[y * is.w + x] === "1";
+  }
+  function reveal(is, x, y, r) {
+    const arr = is.known.split("");
+    let n = 0;
+    for (let j = Math.floor(y - r); j <= Math.ceil(y + r); j++)
+      for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) {
+        if (i < 0 || j < 0 || i >= is.w || j >= is.h) continue;
+        if ((i - x) ** 2 + (j - y) ** 2 > r * r) continue;
+        const k = j * is.w + i;
+        if (arr[k] !== "1") {
+          arr[k] = "1";
+          n++;
+        }
+      }
+    if (n) is.known = arr.join("");
+    return n;
+  }
+  function valueNoise(rng, w, h, cell) {
+    const gw = Math.ceil(w / cell) + 2;
+    const gh = Math.ceil(h / cell) + 2;
+    const g = [];
+    for (let i = 0; i < gw * gh; i++) g.push(rng.next());
+    const at = (i, j) => g[j * gw + i] ?? 0;
+    return (x, y) => {
+      const fx = x / cell, fy = y / cell;
+      const i = Math.floor(fx), j = Math.floor(fy);
+      const tx = fx - i, ty = fy - j;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const a = at(i, j) * (1 - sx) + at(i + 1, j) * sx;
+      const b = at(i, j + 1) * (1 - sx) + at(i + 1, j + 1) * sx;
+      return a * (1 - sy) + b * sy;
+    };
+  }
+  function generateIsland(state) {
+    const rng = createRng((state.seed ^ 1383069) >>> 0);
+    const W2 = ISLAND_W, H = ISLAND_H;
+    const n1 = valueNoise(rng, W2, H, 7);
+    const n2 = valueNoise(rng, W2, H, 3);
+    const t = new Array(W2 * H).fill("sea");
+    const idx = (x, y) => y * W2 + x;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W2; x++) {
+        const dx = (x - W2 / 2 + 0.5) / (W2 * 0.46), dy = (y - H / 2 + 0.5) / (H * 0.44);
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 0.84 + (n1(x, y) - 0.5) * 0.3 + (n2(x, y) - 0.5) * 0.1) t[idx(x, y)] = "farmland";
+      }
+    keepLargest(t, W2, H);
+    const dist = coastDistance(t, W2, H);
+    let vx = Math.floor(W2 / 2), vy = 0;
+    {
+      const cands = [];
+      for (let x = Math.floor(W2 * 0.3); x < W2 * 0.7; x++)
+        for (let y = H - 1; y > H / 2; y--) if (t[idx(x, y)] !== "sea" && dist[idx(x, y)] === 1) {
+          cands.push([x, y]);
+          break;
+        }
+      if (cands.length) [vx, vy] = rng.pick(cands);
+    }
+    const cliffAngle = -Math.PI / 2 + (rng.next() - 0.5) * 1.6;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W2; x++) {
+        const k = idx(x, y);
+        if (t[k] === "sea") continue;
+        const a = Math.atan2(y - H / 2, x - W2 / 2);
+        const nearCliffSide = Math.abs(angleDiff(a, cliffAngle)) < 0.75;
+        if (dist[k] === 1) t[k] = nearCliffSide ? "cliffs" : "beach";
+        else if (dist[k] === 2 && nearCliffSide && rng.chance(0.4)) t[k] = "cliffs";
+      }
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W2; x++) {
+        const k = idx(x, y);
+        if (t[k] !== "farmland") continue;
+        const dv = Math.hypot(x - vx, y - vy);
+        const n = n2(x, y);
+        if (dv < 6.5 + n * 3) t[k] = "farmland";
+        else if ((dist[k] ?? 0) >= 4 && dv > 10 && n1(x, y) > 0.42) t[k] = "deep";
+        else t[k] = "edge";
+      }
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W2; x++) {
+        const k = idx(x, y);
+        if (t[k] !== "sea") continue;
+        let nearCliff = false;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (t[idx(clampI(x + dx, W2), clampI(y + dy, H))] === "cliffs") nearCliff = true;
+        if (nearCliff && rng.chance(0.55)) t[k] = "shoals";
+      }
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1]]) {
+      const x = vx + dx, y = vy + dy;
+      if (x >= 0 && y >= 0 && x < W2 && y < H && t[idx(x, y)] !== "sea") t[idx(x, y)] = "village";
+    }
+    const is = { w: W2, h: H, tiles: t.map((x) => TERRAIN[x].code).join(""), known: "0".repeat(W2 * H), vx, vy, sites: [], groups: [], nextId: 1, lastStorm: -99 };
+    const place = (kind, minDist, maxDist = 99) => {
+      const def = SITES[kind];
+      const cands = [];
+      for (let y2 = 0; y2 < H; y2++)
+        for (let x2 = 0; x2 < W2; x2++) {
+          if (!def.terrain.includes(terrainAt(is, x2, y2))) continue;
+          const d = Math.hypot(x2 - vx, y2 - vy);
+          if (d < minDist || d > maxDist) continue;
+          if (is.sites.some((s2) => Math.hypot(s2.x - x2, s2.y - y2) < 3)) continue;
+          cands.push([x2, y2]);
+        }
+      if (!cands.length) return null;
+      const [x, y] = rng.pick(cands);
+      const s = { id: is.nextId++, kind, x, y, known: def.known };
+      is.sites.push(s);
+      return s;
+    };
+    place("tidePools", 3, 10);
+    place("tidePools", 8);
+    const clearing = place("clearing", 5, 11);
+    place("herbGlade", 9);
+    place("beeTrees", 6);
+    if (rng.chance(0.6)) place("beeTrees", 8);
+    place("wolfDen", 12);
+    place("bearCave", 11);
+    place("banditCamp", 11);
+    place("smugglerCove", 9);
+    place("seaCave", 5);
+    if (rng.chance(0.5)) place("seaCave", 8);
+    place("wreck", 4);
+    if (rng.chance(0.5)) place("wreck", 6);
+    if (rng.chance(0.6)) place("hermitHut", 10);
+    if (state.village.features.legendaryBeast) place("beastLair", 12);
+    const end = clearing ?? { x: vx, y: Math.max(0, vy - 8) };
+    road(is, vx, vy - 1, end.x, end.y);
+    reveal(is, vx, vy, 5);
+    const known = is.known.split("");
+    for (let k = 0; k < W2 * H; k++) {
+      const tt = TERRAIN_BY_CODE[is.tiles[k]];
+      if (tt === "farmland" || tt === "road" || tt === "village") known[k] = "1";
+    }
+    is.known = known.join("");
+    for (const s of is.sites) if (s.known) reveal(is, s.x, s.y, 1.5);
+    return is;
+  }
+  function road(is, x0, y0, x1, y1) {
+    let x = x0, y = y0;
+    const arr = is.tiles.split("");
+    for (let i = 0; i < 80 && (x !== x1 || y !== y1); i++) {
+      if (Math.abs(x1 - x) > Math.abs(y1 - y)) x += Math.sign(x1 - x);
+      else y += Math.sign(y1 - y);
+      const k = y * is.w + x;
+      const tt = TERRAIN_BY_CODE[arr[k]];
+      if (tt === "farmland" || tt === "edge" || tt === "deep") arr[k] = TERRAIN.road.code;
+    }
+    is.tiles = arr.join("");
+  }
+  function clampI(v, n) {
+    return Math.max(0, Math.min(n - 1, v));
+  }
+  function angleDiff(a, b) {
+    let d = a - b;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    return d;
+  }
+  function keepLargest(t, W2, H) {
+    const comp = new Array(W2 * H).fill(-1);
+    const sizes = [];
+    for (let k = 0; k < W2 * H; k++) {
+      if (t[k] === "sea" || comp[k] !== -1) continue;
+      const id = sizes.length;
+      let size = 0;
+      const q = [k];
+      comp[k] = id;
+      while (q.length) {
+        const c2 = q.pop();
+        size++;
+        const x = c2 % W2, y = Math.floor(c2 / W2);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= W2 || ny >= H) continue;
+          const nk = ny * W2 + nx;
+          if (t[nk] !== "sea" && comp[nk] === -1) {
+            comp[nk] = id;
+            q.push(nk);
+          }
+        }
+      }
+      sizes.push(size);
+    }
+    const best = sizes.indexOf(Math.max(...sizes));
+    for (let k = 0; k < W2 * H; k++) if (t[k] !== "sea" && comp[k] !== best) t[k] = "sea";
+  }
+  function coastDistance(t, W2, H) {
+    const d = new Array(W2 * H).fill(Infinity);
+    const q = [];
+    for (let k = 0; k < W2 * H; k++) if (t[k] === "sea") {
+      d[k] = 0;
+      q.push(k);
+    }
+    for (let qi = 0; qi < q.length; qi++) {
+      const c2 = q[qi];
+      const x = c2 % W2, y = Math.floor(c2 / W2);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W2 || ny >= H) continue;
+        const nk = ny * W2 + nx;
+        if (d[nk] > d[c2] + 1) {
+          d[nk] = d[c2] + 1;
+          q.push(nk);
+        }
+      }
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W2; x++) d[y * W2 + x] = Math.min(d[y * W2 + x], x + 1, y + 1, W2 - x, H - y);
+    return d;
+  }
+  function emptyIsland() {
+    return { w: 0, h: 0, tiles: "", known: "", vx: 0, vy: 0, sites: [], groups: [], nextId: 1, lastStorm: -99 };
+  }
+
+  // src/data/gear.ts
+  var GEAR = {
+    handWraps: { name: "Hand wraps", slot: "weapon", style: "brawler", prof: "fists", damage: 1.1, acc: 0, weight: 0.1, price: 4, sold: ["generalStore", "dojo"], description: "Cloth strips. Save your knuckles." },
+    ironKnuckles: { name: "Iron knuckles", slot: "weapon", style: "brawler", prof: "fists", damage: 1.45, acc: 0, str: 8, weight: 0.4, price: 45, sold: ["smithy", "blackMarket"], description: "Hurts. A lot." },
+    club: { name: "Club", slot: "weapon", style: "brawler", prof: "club", damage: 1.7, acc: -6, parry: 3, str: 10, weight: 1.5, price: 8, sold: ["carpenter", "woodcutters"], description: "A heavy stick with ambitions." },
+    belayingPin: { name: "Belaying pin", slot: "weapon", style: "brawler", prof: "club", damage: 1.5, acc: -2, parry: 3, str: 8, weight: 1, price: 12, sold: ["generalStore", "ropewalk"], description: "Every sailor's favourite argument." },
+    knife: { name: "Knife", slot: "weapon", style: "swordsman", prof: "knife", damage: 1.3, acc: 6, parry: 2, weight: 0.3, price: 18, sold: ["smithy", "generalStore", "butcher"], description: "Small, quick, everywhere." },
+    cleaver: { name: "Cleaver", slot: "weapon", style: "swordsman", prof: "knife", damage: 1.65, acc: 0, parry: 2, str: 10, weight: 0.8, price: 22, sold: ["butcher"], description: "Made for meat." },
+    hatchet: { name: "Hatchet", slot: "weapon", style: "swordsman", prof: "axe", damage: 1.9, acc: -6, parry: 3, str: 12, weight: 1.2, price: 30, sold: ["smithy", "woodcutters"], description: "A tool first. A weapon when it has to be." },
+    cutlass: { name: "Cutlass", slot: "weapon", style: "swordsman", prof: "sabre", damage: 2.3, acc: 2, parry: 8, str: 15, weight: 1.6, price: 150, sold: ["smithy"], description: "A real sword. People will notice you carrying it." },
+    woodenSword: { name: "Wooden sword", slot: "weapon", style: "swordsman", prof: "sabre", damage: 0.9, acc: 2, parry: 6, weight: 1, price: 10, sold: ["carpenter", "dojo"], description: "For practice. Bruises, doesn't cut." },
+    paddedVest: { name: "Padded vest", slot: "armour", armour: 1.5, weight: 2, price: 45, sold: ["tailor", "generalStore"], description: "Quilted cloth. Takes the edge off." },
+    leatherJerkin: { name: "Leather jerkin", slot: "armour", armour: 3, agiPenalty: 2, weight: 4, price: 110, sold: ["tannery", "tailor"], description: "Stiff leather. Turns knives and teeth." },
+    bedroll: { name: "Bedroll", slot: "kit", weight: 2, price: 20, sold: ["generalStore", "tailor"], description: "Better sleep in the wilds." },
+    tinderbox: { name: "Tinderbox", slot: "kit", weight: 0.3, price: 6, sold: ["generalStore"], description: "Make a fire: warmth, cooking, and animals keep away. People can see it, though." },
+    snares: { name: "Snares", slot: "kit", weight: 0.5, price: 12, sold: ["generalStore", "woodcutters"], description: "Wire loops. Better hunting for small game." }
+  };
+  var GEAR_IDS = Object.keys(GEAR);
+
+  // src/data/moves.ts
+  var STYLE_IDS = ["brawler", "swordsman"];
+  var STYLES = {
+    brawler: { name: "Brawler", description: "Fists, kicks, grapples, throws, clubs. Close range and knockouts." },
+    swordsman: { name: "Swordsman", description: "Anything with an edge: knives, hatchets, sabres. Bleeding and parries." }
+  };
+  var RANGES = ["grapple", "close", "mid", "far"];
+  var RANGE_NAMES = { grapple: "Grappling", close: "Close", mid: "Mid", far: "Far" };
+  var MOVE_TIERS = ["", "Basic", "Trained", "Advanced", "Expert", "Master", "Secret", "Legendary"];
+  function maxMoveTier(styleLevel) {
+    return styleLevel >= 90 ? 7 : styleLevel >= 70 ? 6 : styleLevel >= 50 ? 5 : styleLevel >= 35 ? 4 : styleLevel >= 20 ? 3 : styleLevel >= 10 ? 2 : 1;
+  }
+  var MOVES = {
+    // ---------- Brawler ----------
+    jab: { name: "Jab", style: "brawler", tier: 1, ranges: ["close"], stamina: 4, momentum: 1, power: 3, acc: 12, dmg: "blunt", weapon: "unarmed", description: "Quick and accurate. Builds momentum.", learn: "start" },
+    haymaker: { name: "Haymaker", style: "brawler", tier: 1, ranges: ["close"], stamina: 10, momentum: -2, power: 8, acc: -8, dmg: "blunt", weapon: "unarmed", effects: { stagger: 0.3 }, description: "Everything you've got. Spends 2 momentum.", learn: "start" },
+    lowKick: { name: "Low Kick", style: "brawler", tier: 1, ranges: ["close"], stamina: 6, momentum: 1, power: 4, acc: 4, dmg: "blunt", weapon: "any", effects: { slow: true }, description: "Kick the legs. They can't run away as easily.", learn: "start" },
+    shoulderCharge: { name: "Shoulder Charge", style: "brawler", tier: 1, ranges: ["mid"], stamina: 9, momentum: 1, power: 4, acc: 0, dmg: "blunt", weapon: "any", effects: { toRange: "close", knockdown: 0.15 }, description: "Close the distance and slam into them.", learn: "start" },
+    clinch: { name: "Clinch", style: "brawler", tier: 1, ranges: ["close"], stamina: 7, momentum: 1, power: 1, acc: 5, dmg: "blunt", weapon: "unarmed", effects: { grab: true, toRange: "grapple" }, description: "Grab hold. From a grapple you can throw or choke.", learn: "start" },
+    headbutt: { name: "Headbutt", style: "brawler", tier: 1, ranges: ["grapple", "close"], stamina: 8, momentum: 1, power: 6, acc: 0, dmg: "blunt", weapon: "any", effects: { stagger: 0.4 }, description: "Hurts you a little too.", learn: "Land 25 hits while grappling", discover: { counter: "grappleHits", need: 25 } },
+    hipThrow: { name: "Hip Throw", style: "brawler", tier: 2, ranges: ["grapple"], stamina: 12, momentum: 2, power: 7, acc: 0, dmg: "blunt", weapon: "unarmed", effects: { knockdown: 0.7, toRange: "close" }, description: "Throw them to the ground.", learn: "Start 30 grapples", discover: { counter: "grabs", need: 30 } },
+    rearChoke: { name: "Rear Choke", style: "brawler", tier: 2, ranges: ["grapple"], stamina: 14, momentum: -1, power: 2, acc: -5, dmg: "blunt", weapon: "unarmed", effects: { choke: true }, description: "Choke them out. Knocks out instead of killing.", learn: "Win 5 fights with your bare hands", discover: { counter: "unarmedWins", need: 5 } },
+    crossCounter: { name: "Cross Counter", style: "brawler", tier: 2, ranges: ["close"], stamina: 8, momentum: 2, power: 7, acc: 10, dmg: "blunt", weapon: "unarmed", effects: { counter: true, stagger: 0.4 }, description: "Only right after you dodge. Punishes their attack.", learn: "Dodge 40 attacks in fights", discover: { counter: "dodges", need: 40 } },
+    ironBody: { name: "Iron Body", style: "brawler", tier: 2, ranges: ["grapple", "close", "mid", "far"], stamina: 3, momentum: 0, power: 0, acc: 0, dmg: "blunt", weapon: "any", stance: true, effects: { blockBlunt: 0.3, defence: -5 }, description: "Stance: take less blunt damage, but you're easier to hit.", learn: "Take 60 blunt hits and stay standing", discover: { counter: "bluntTaken", need: 60 } },
+    // ---------- Swordsman ----------
+    quickCut: { name: "Quick Cut", style: "swordsman", tier: 1, ranges: ["close"], stamina: 5, momentum: 1, power: 4, acc: 10, dmg: "cut", weapon: "edged", effects: { bleed: 0.5 }, description: "A fast slash. Builds momentum.", learn: "start" },
+    thrust: { name: "Thrust", style: "swordsman", tier: 1, ranges: ["mid", "close"], stamina: 6, momentum: 1, power: 5, acc: 4, dmg: "cut", weapon: "edged", effects: { bleed: 1 }, description: "Reach in from mid range.", learn: "start" },
+    overheadCleave: { name: "Overhead Cleave", style: "swordsman", tier: 1, ranges: ["close"], stamina: 12, momentum: -2, power: 10, acc: -10, dmg: "cut", weapon: "edged", effects: { bleed: 1.5, stagger: 0.2 }, description: "A heavy chop. Spends 2 momentum.", learn: "start" },
+    guardStance: { name: "Guard Stance", style: "swordsman", tier: 1, ranges: ["grapple", "close", "mid", "far"], stamina: 2, momentum: 0, power: 0, acc: 0, dmg: "cut", weapon: "edged", stance: true, effects: { defence: 12 }, description: "Stance: blade up. Much harder to hit.", learn: "start" },
+    riposte: { name: "Riposte", style: "swordsman", tier: 2, ranges: ["close", "mid"], stamina: 7, momentum: 2, power: 7, acc: 12, dmg: "cut", weapon: "edged", effects: { counter: true, bleed: 1 }, description: "Only right after you parry or dodge.", learn: "Parry or dodge 40 attacks with a blade in hand", discover: { counter: "bladeDefends", need: 40 } },
+    hamstring: { name: "Hamstring Cut", style: "swordsman", tier: 2, ranges: ["close"], stamina: 8, momentum: 1, power: 4, acc: 0, dmg: "cut", weapon: "edged", effects: { slow: true, bleed: 1 }, description: "Cut the legs. They can't run.", learn: "Land 80 cuts", discover: { counter: "cuts", need: 80 } },
+    disarm: { name: "Disarm", style: "swordsman", tier: 2, ranges: ["close"], stamina: 9, momentum: 1, power: 1, acc: -5, dmg: "cut", weapon: "edged", effects: { disarm: 0.5 }, description: "Knock the weapon out of their hand.", learn: "Win 5 fights against armed people", discover: { counter: "armedWins", need: 5 } },
+    drawSlash: { name: "Draw Slash", style: "swordsman", tier: 2, ranges: ["close", "mid"], stamina: 8, momentum: 2, power: 7, acc: 5, dmg: "cut", weapon: "edged", effects: { firstTurn: 25, bleed: 1 }, description: "Strike as the fight begins. Deadly on the first turn.", learn: "Strike first in 15 fights", discover: { counter: "firstStrikes", need: 15 } },
+    whirlwind: { name: "Whirlwind", style: "swordsman", tier: 3, ranges: ["close"], stamina: 18, momentum: -3, power: 6, acc: -5, dmg: "cut", weapon: "edged", effects: { hitsAll: true, bleed: 1 }, description: "Spin and cut everyone around you. Spends 3 momentum.", learn: "Win 10 fights against groups", discover: { counter: "groupWins", need: 10 } }
+  };
+  var MOVE_IDS = Object.keys(MOVES);
+  var START_MOVES = MOVE_IDS.filter((m) => MOVES[m].learn === "start");
+  function styleCost(level) {
+    return Math.round(100 * Math.max(1, level) ** 1.6);
+  }
+
+  // src/systems/combat/gear.ts
+  var START_GEAR = {
+    fisher: ["knife"],
+    farmer: ["club"],
+    smith: ["hatchet"],
+    orphan: ["knife"],
+    hunter: ["knife", "snares"],
+    marine: ["woodenSword"],
+    drifter: ["belayingPin", "bedroll"]
+  };
+  var LOADOUT_SIZE = 4;
+  function newCombatState(bg, apt) {
+    const c2 = {
+      styles: { brawler: { level: 1, xp: 0, aptitude: apt.brawler ?? "fair" }, swordsman: { level: 1, xp: 0, aptitude: apt.swordsman ?? "fair" } },
+      moves: {},
+      loadout: ["jab", "haymaker", "lowKick", "clinch"],
+      gear: [],
+      nextGearId: 1,
+      equipped: { weapon: null, armour: null },
+      counters: {},
+      maps: [],
+      fought: []
+    };
+    for (const m of START_MOVES) c2.moves[m] = { mastery: 0, uses: 0 };
+    for (const g of START_GEAR[bg] ?? []) addGear(c2, g, 0.9);
+    const weapon = c2.gear.find((g) => GEAR[g.id].slot === "weapon");
+    if (weapon) {
+      c2.equipped.weapon = weapon.uid;
+      if (GEAR[weapon.id].style === "swordsman") c2.loadout = ["quickCut", "thrust", "overheadCleave", "guardStance"];
+    }
+    return c2;
+  }
+  function addGear(c2, id, quality = 1) {
+    const item = { uid: c2.nextGearId++, id, quality, edge: 100 };
+    c2.gear.push(item);
+    return item;
+  }
+  function gearDef(item) {
+    return GEAR[item.id];
+  }
+  function weaponOf(p) {
+    const uid = p.combat.equipped.weapon;
+    return uid === null ? null : p.combat.gear.find((g) => g.uid === uid) ?? null;
+  }
+  function armourOf(p) {
+    const uid = p.combat.equipped.armour;
+    return uid === null ? null : p.combat.gear.find((g) => g.uid === uid) ?? null;
+  }
+  function hasKit(p, id) {
+    return p.combat.gear.some((g) => g.id === id);
+  }
+  function currentStyle(p) {
+    const w = weaponOf(p);
+    return w ? GEAR[w.id].style ?? "brawler" : "brawler";
+  }
+  function gearWeight(p) {
+    return p.combat.gear.reduce((s, g) => s + GEAR[g.id].weight, 0);
+  }
+  function equip(p, uid, slot) {
+    if (uid === null) {
+      p.combat.equipped[slot] = null;
+      return slot === "weapon" ? "You put your weapon away. Bare hands it is." : "You take off your armour.";
+    }
+    const item = p.combat.gear.find((g) => g.uid === uid);
+    if (!item || gearDef(item).slot !== slot) return "You can't use that.";
+    p.combat.equipped[slot] = uid;
+    const style = slot === "weapon" ? gearDef(item).style ?? "brawler" : currentStyle(p);
+    if (slot === "weapon") p.combat.loadout = defaultLoadout(p, style);
+    return `You ready your ${gearDef(item).name.toLowerCase()}.`;
+  }
+  function defaultLoadout(p, style) {
+    const known = knownMoves(p).filter((m) => MOVES[m].style === style && usable(p, m));
+    const stances = known.filter((m) => MOVES[m].stance);
+    const attacks = known.filter((m) => !MOVES[m].stance);
+    return [...attacks.slice(0, LOADOUT_SIZE - (stances.length ? 1 : 0)), ...stances.slice(0, 1)].slice(0, LOADOUT_SIZE);
+  }
+  function knownMoves(p) {
+    return MOVE_IDS.filter((m) => p.combat.moves[m]);
+  }
+  function usable(p, m) {
+    const def = MOVES[m];
+    return def.tier <= maxMoveTier(p.combat.styles[def.style].level);
+  }
+  function setLoadout(p, moves) {
+    p.combat.loadout = moves.filter((m) => p.combat.moves[m]).slice(0, LOADOUT_SIZE);
+  }
+  function gainStyleXp(p, style, amount) {
+    const st = p.combat.styles[style];
+    const gain = amount * APTITUDE_INFO[st.aptitude].growth * (p.traits.includes("quickLearner") ? 1.15 : 1);
+    st.xp += gain;
+    return gain;
+  }
+  function canRaiseStyle(p, style) {
+    const st = p.combat.styles[style];
+    return st.xp >= styleCost(st.level) && st.level < APTITUDE_INFO[st.aptitude].ceiling;
+  }
+  function raiseStyle(p, style) {
+    const st = p.combat.styles[style];
+    const cost = styleCost(st.level);
+    if (st.xp < cost) return `You need ${cost} ${style} XP.`;
+    if (st.level >= APTITUDE_INFO[st.aptitude].ceiling) return "You've reached the limit of your talent for this style.";
+    st.xp -= cost;
+    st.level++;
+    return `${style === "brawler" ? "Brawler" : "Swordsman"} is now level ${st.level}.`;
+  }
+  function count(p, counter, n = 1) {
+    p.combat.counters[counter] = (p.combat.counters[counter] ?? 0) + n;
+  }
+  function checkDiscoveries(p) {
+    const out = [];
+    for (const m of MOVE_IDS) {
+      const def = MOVES[m];
+      if (p.combat.moves[m] || !def.discover) continue;
+      if ((p.combat.counters[def.discover.counter] ?? 0) >= def.discover.need) {
+        p.combat.moves[m] = { mastery: 0, uses: 0 };
+        out.push(def.name);
+      }
+    }
+    return out;
+  }
+  function discoveryProgress(p, m) {
+    const def = MOVES[m];
+    if (!def.discover) return null;
+    return `${Math.min(def.discover.need, p.combat.counters[def.discover.counter] ?? 0)} / ${def.discover.need}`;
+  }
+  function gearForSale(state, loc) {
+    return Object.keys(GEAR).filter((g) => GEAR[g].sold.includes(loc) && state.village.locations.includes(loc));
+  }
+  function mapsForSale(loc) {
+    return Object.keys(MAPS).filter((m) => MAPS[m].sold.includes(loc));
+  }
+  function gearPrice(state, id) {
+    const toolFactor = state.village.goods.tools.price / 60;
+    return Math.round(GEAR[id].price * (0.8 + 0.2 * toolFactor) * 1.1);
+  }
+  function buyGear(state, p, id) {
+    const price = gearPrice(state, id);
+    if (p.money < price) return "You can't afford it.";
+    if (GEAR[id].slot === "kit" && hasKit(p, id)) return "You already have one.";
+    p.money -= price;
+    state.village.coin += price;
+    const item = addGear(p.combat, id, 0.85 + 0.15 * (p.combat.nextGearId * 37 % 10) / 10);
+    if (GEAR[id].slot === "armour" && p.combat.equipped.armour === null) p.combat.equipped.armour = item.uid;
+    return `You bought a ${GEAR[id].name.toLowerCase()} for ${price} b.`;
+  }
+  function sellGear(state, p, uid) {
+    const item = p.combat.gear.find((g) => g.uid === uid);
+    if (!item) return "You don't have that.";
+    const price = Math.round(gearPrice(state, item.id) * 0.4 * item.quality);
+    if (p.combat.equipped.weapon === uid) p.combat.equipped.weapon = null;
+    if (p.combat.equipped.armour === uid) p.combat.equipped.armour = null;
+    p.combat.gear = p.combat.gear.filter((g) => g.uid !== uid);
+    p.money += price;
+    state.village.coin = Math.max(0, state.village.coin - price);
+    return `You sold your ${gearDef(item).name.toLowerCase()} for ${price} b.`;
+  }
+
   // src/core/save.ts
   var STORAGE_KEY = "grandline.save";
   function serialize(state) {
@@ -2039,6 +2571,20 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       s.people = generatePeople(s);
       if (s.player && !s.player.dead) addPlayerFamily(s, s.player);
       raw.saveVersion = 4;
+    }
+    if (raw.saveVersion === 4) {
+      const s = raw;
+      s.island = generateIsland(s);
+      const p = s.player;
+      if (p) {
+        p.combat = newCombatState(p.background, {});
+        p.map = null;
+        p.fight = null;
+        p.encounter = null;
+        p.captive = null;
+        p.camp = null;
+      }
+      raw.saveVersion = 5;
     }
     return raw;
   }
@@ -2215,9 +2761,9 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
   function appeal(v, o, c2) {
     return o.pref[c2] * Math.pow(GOODS[o.good].base / v.goods[o.good].price, DEMAND_ELASTICITY);
   }
-  function buy(v, def, c2, target, budget, supplied, flow) {
-    for (let pass = 0; pass < 2 && supplied[c2] < target - 1e-9 && budget[c2] > 1e-9; pass++) {
-      const remainingNeed = target - supplied[c2];
+  function buy(v, def, c2, target2, budget, supplied, flow) {
+    for (let pass = 0; pass < 2 && supplied[c2] < target2 - 1e-9 && budget[c2] > 1e-9; pass++) {
+      const remainingNeed = target2 - supplied[c2];
       const options = def.goods.map((o) => ({ ...o, availValue: v.goods[o.good].stock * o.value })).filter((o) => o.availValue > 1e-9 && o.pref[c2] > 0);
       const w = (o) => appeal(v, o, c2) * Math.sqrt(o.availValue);
       const weightSum = options.reduce((s, o) => s + w(o), 0);
@@ -2253,8 +2799,8 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       s.produced = flow.produced[g];
       s.consumed = flow.used[g] + flow.eaten[g];
       s.demand = s.demand * (1 - DEMAND_SMOOTHING) + flow.wanted[g] * DEMAND_SMOOTHING;
-      const target = targetPrice(g, flow.supply[g], s.demand);
-      s.price = clamp(s.price + PRICE_SMOOTHING * (target - s.price), def.base * PRICE_MIN_FACTOR, def.base * PRICE_MAX_FACTOR);
+      const target2 = targetPrice(g, flow.supply[g], s.demand);
+      s.price = clamp(s.price + PRICE_SMOOTHING * (target2 - s.price), def.base * PRICE_MIN_FACTOR, def.base * PRICE_MAX_FACTOR);
       s.stock = Math.max(0, s.stock * (1 - Math.max(def.spoil, STORAGE_LOSS)));
       s.history.push(round2(s.price));
       if (s.history.length > 60) s.history.shift();
@@ -2282,8 +2828,8 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     const servicesScore = services.length ? services.reduce((s, x) => s + (x ?? 0), 0) / services.length : 0;
     const wealthScore = clamp(v.coin / Math.max(1, v.population) / (TARGET_COIN_PER_CAPITA * 2), 0, 1);
     const marketScore = GOOD_IDS.filter((g) => v.goods[g].price < GOODS[g].base * 2).length / GOOD_IDS.length;
-    const target = 100 * (0.5 * needsScore * needsScore + 0.2 * servicesScore + 0.15 * wealthScore + 0.15 * marketScore) - 8;
-    v.prosperity = clamp(v.prosperity + PROSPERITY_SMOOTHING * (clamp(target, 0, 100) - v.prosperity), 0, 100);
+    const target2 = 100 * (0.5 * needsScore * needsScore + 0.2 * servicesScore + 0.15 * wealthScore + 0.15 * marketScore) - 8;
+    v.prosperity = clamp(v.prosperity + PROSPERITY_SMOOTHING * (clamp(target2, 0, 100) - v.prosperity), 0, 100);
   }
   function professionPressure(v, p) {
     const def = PROFESSIONS[p];
@@ -2303,9 +2849,9 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     return lvl;
   }
   function monthlyUpdate(v, rng) {
-    const report = { populationChange: 0, moved: [], levelChange: 0, outflow: 0 };
-    report.outflow = Math.round(v.coin * v.outflowRate);
-    v.coin -= report.outflow;
+    const report2 = { populationChange: 0, moved: [], levelChange: 0, outflow: 0 };
+    report2.outflow = Math.round(v.coin * v.outflowRate);
+    v.coin -= report2.outflow;
     const producers = PRODUCTION_ORDER.filter((p) => (v.workers[p] ?? 0) > 0 && Object.keys(PROFESSIONS[p].outputs ?? {}).length > 0);
     const ranked = producers.map((p) => ({ p, pr: professionPressure(v, p) })).sort((a, b) => a.pr - b.pr);
     const low = ranked.filter((x) => x.pr < 0.75);
@@ -2317,14 +2863,14 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       if (n <= 0 || (v.workers[from] ?? 0) - n < 1) continue;
       v.workers[from] = (v.workers[from] ?? 0) - n;
       v.workers[to] = (v.workers[to] ?? 0) + n;
-      report.moved.push({ from, to, n });
+      report2.moved.push({ from, to, n });
     }
     const rate = clamp((v.prosperity - 58) / 40 * 0.015, -0.02, 0.015) + (rng.next() - 0.5) * 4e-3;
     const delta = Math.round(v.population * rate);
     const newPop = clamp(v.population + delta, 100, 950);
     const change = newPop - v.population;
     v.population = newPop;
-    report.populationChange = change;
+    report2.populationChange = change;
     const workingAge = v.population - children(v) - elders(v);
     const targetWorkers = Math.round(workingAge * 0.92);
     let diff = targetWorkers - totalWorkers(v);
@@ -2344,13 +2890,13 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     }
     const lvl = levelForPopulation(v.population);
     if (lvl > v.level && v.prosperity > 55) {
-      report.levelChange = lvl - v.level;
+      report2.levelChange = lvl - v.level;
       v.level = lvl;
     } else if (lvl < v.level && v.prosperity < 45) {
-      report.levelChange = lvl - v.level;
+      report2.levelChange = lvl - v.level;
       v.level = lvl;
     }
-    return report;
+    return report2;
   }
   var WATCHED_SHORTAGES = ["bread", "fish", "firewood", "vegetables", "salted_fish", "medicine", "tools", "clothing"];
   function productionPhase(state, dayIndex) {
@@ -2477,8 +3023,8 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
         for (const id of tellers) {
           const n = people.get(id);
           if (!n || !n.ties.length) continue;
-          const talk2 = (TALKATIVE[n.personality] ?? 1) * Math.min(1.5, 0.35 + g.heat * 0.35);
-          if (!rng.chance(Math.min(0.9, 0.45 * talk2))) continue;
+          const talk3 = (TALKATIVE[n.personality] ?? 1) * Math.min(1.5, 0.35 + g.heat * 0.35);
+          if (!rng.chance(Math.min(0.9, 0.45 * talk3))) continue;
           const t = n.ties[Math.floor(rng.next() * n.ties.length)];
           if (t.kind !== "rival" && t.id !== g.about && learn(state, g, t.id) && rng.chance(0.08)) g.heat = Math.min(3, g.heat + 0.15);
           if (rng.chance(0.05)) learn(state, g, ids[Math.floor(rng.next() * ids.length)]);
@@ -3625,6 +4171,7 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     const bad = p.health.injuries.filter((i) => i.severity >= 2).length;
     if (bad > 0) c2.push({ name: "Injured", good: false, xp: 0.9, perf: Math.max(0.5, 1 - 0.15 * bad) });
     if (p.health.injuries.some((i) => i.kind === "infection")) c2.push({ name: "Feverish", good: false, xp: 0.7, perf: 0.7 });
+    if (p.health.injuries.some((i) => i.kind === "venom" && !i.treated)) c2.push({ name: "Poisoned", good: false, xp: 0.5, perf: 0.5 });
     return c2;
   }
   function conditionXpMultiplier(p) {
@@ -3679,12 +4226,12 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
   }
   function attributeCap(p, attr, time) {
     const age = ageYears(p, time);
-    let cap = 35 + Math.max(0, age - 14) * 10;
+    let cap3 = 35 + Math.max(0, age - 14) * 10;
     if (attr === "strength") {
-      if (p.traits.includes("strongBoned")) cap += 10;
-      if (p.traits.includes("smallFrame")) cap -= 10;
+      if (p.traits.includes("strongBoned")) cap3 += 10;
+      if (p.traits.includes("smallFrame")) cap3 -= 10;
     }
-    return Math.min(100, cap);
+    return Math.min(100, cap3);
   }
   function difficultyFactor(taskLevel, level) {
     const d = taskLevel - level;
@@ -3694,15 +4241,15 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     if (d >= -20) return 0.4;
     return 0.05;
   }
-  function addXp(stat, xp, cap) {
+  function addXp(stat, xp, cap3) {
     let gained = 0;
     stat.xp += xp;
-    while (stat.xp >= xpToNext(stat.level) && stat.level < cap) {
+    while (stat.xp >= xpToNext(stat.level) && stat.level < cap3) {
       stat.xp -= xpToNext(stat.level);
       stat.level++;
       gained++;
     }
-    if (stat.level >= cap) stat.xp = Math.min(stat.xp, xpToNext(stat.level) - 0.01);
+    if (stat.level >= cap3) stat.xp = Math.min(stat.xp, xpToNext(stat.level) - 0.01);
     return gained;
   }
   function learnerMultiplier(p) {
@@ -3742,7 +4289,7 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
   function maxPartHp(p, part, time) {
     const age = ageYears(p, time);
     const ageFactor = Math.min(1.2, 0.85 + (age - 14) * 0.06);
-    const tough = 0.6 + p.attributes.toughness.level / 25;
+    const tough = 0.75 + p.attributes.toughness.level / 40;
     return Math.round(BASE_PART_HP[part] * ageFactor * tough);
   }
   function isBleeding(p) {
@@ -3754,8 +4301,45 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     burn: { name: "Burn", days: [3, 6, 12], parts: ["leftArm", "rightArm"], damage: [4, 10], bleed: [0, 0, 0] },
     sprain: { name: "Sprain", days: [3, 6, 10], parts: ["leftLeg", "rightLeg", "leftArm", "rightArm"], damage: [3, 6], bleed: [0, 0, 0] },
     crush: { name: "Crushed", days: [4, 12, 30], parts: ["leftArm", "rightArm", "leftLeg", "rightLeg", "chest"], damage: [6, 14], bleed: [0, 1, 2.5] },
-    infection: { name: "Infection", days: [5, 8, 12], parts: ["chest"], damage: [0, 0], bleed: [0, 0, 0] }
+    infection: { name: "Infection", days: [5, 8, 12], parts: ["chest"], damage: [0, 0], bleed: [0, 0, 0] },
+    venom: { name: "Venom", days: [1, 2, 3], parts: ["chest"], damage: [0, 0], bleed: [0, 0, 0] }
   };
+  var VENOM_PER_HOUR = [0.3, 0.7, 1.3];
+  function hit(p, part, damage, kind, bleedBonus = 0) {
+    p.health.parts[part] -= damage;
+    let inj = null;
+    if (kind === "cut" && damage >= 2.5) {
+      const severity = damage >= 14 ? 3 : damage >= 8 ? 2 : 1;
+      const old = p.health.injuries.find((i) => i.kind === "cut" && i.part === part && !i.treated);
+      if (old) {
+        old.severity = Math.min(3, Math.max(old.severity, severity) + (severity >= old.severity ? 1 : 0));
+        old.bleeding = Math.max(old.bleeding, INJURY_INFO.cut.bleed[old.severity - 1] ?? 3);
+        old.daysLeft = Math.max(old.daysLeft, INJURY_INFO.cut.days[old.severity - 1] ?? 4);
+        return `${injuryName(old).toLowerCase()} (${BODY_PART_NAMES[part].toLowerCase()})`;
+      }
+      inj = { id: p.health.nextInjuryId++, kind: "cut", part, severity, daysLeft: INJURY_INFO.cut.days[severity - 1] ?? 4, bleeding: (INJURY_INFO.cut.bleed[severity - 1] ?? 0) * (1 + bleedBonus * 0.35), treated: false };
+    } else if (kind === "blunt" && damage >= 4) {
+      const severity = damage >= 15 ? 3 : damage >= 9 ? 2 : 1;
+      const k = severity === 3 && part !== "head" ? "crush" : "bruise";
+      inj = { id: p.health.nextInjuryId++, kind: k, part, severity, daysLeft: INJURY_INFO[k].days[severity - 1] ?? 4, bleeding: INJURY_INFO[k].bleed[severity - 1] ?? 0, treated: false };
+    }
+    if (!inj) return `a glancing blow (${BODY_PART_NAMES[part].toLowerCase()})`;
+    p.health.injuries.push(inj);
+    const text = `${injuryName(inj).toLowerCase()} (${BODY_PART_NAMES[part].toLowerCase()})`;
+    remember(p, `Hit: ${text}`);
+    return text;
+  }
+  function poison(p, severity, from) {
+    const old = p.health.injuries.find((i) => i.kind === "venom");
+    if (old) {
+      old.severity = Math.max(old.severity, severity);
+      old.daysLeft = Math.max(old.daysLeft, severity);
+      old.treated = false;
+      return;
+    }
+    p.health.injuries.push({ id: p.health.nextInjuryId++, kind: "venom", part: "chest", severity, daysLeft: severity, bleeding: 0, treated: false });
+    remember(p, `Poisoned by ${from}`);
+  }
   function injuryName(i) {
     if (i.kind === "crush" && i.severity === 3) return "Fracture";
     if (i.kind === "cut" && i.severity === 3) return "Deep wound";
@@ -3789,7 +4373,7 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     for (const i of h.injuries) {
       if (i.bleeding <= 0) continue;
       bleed += i.bleeding * hours;
-      const close = i.severity === 1 ? 2 : i.severity === 2 ? 0.6 : 0;
+      const close = i.severity === 1 ? 2 : i.severity === 2 ? 0.6 : 0.25;
       i.bleeding = Math.max(0, i.bleeding - close * hours);
     }
     h.blood = Math.max(0, h.blood - bleed);
@@ -3808,6 +4392,7 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       h.parts.chest -= 0.05 * hours;
     }
     if (h.injuries.some((i) => i.kind === "infection" && !i.treated)) h.parts.chest -= 0.08 * hours;
+    for (const v of h.injuries) if (v.kind === "venom" && !v.treated) h.parts.chest -= (VENOM_PER_HOUR[v.severity - 1] ?? 0.5) * hours;
   }
   function healthDaily(p, rng) {
     const msgs = [];
@@ -3922,9 +4507,9 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
   }
   function changeCloseness(n, amount) {
     const before = n.player.closeness;
-    const cap = closenessCap(n);
+    const cap3 = closenessCap(n);
     let after = before + amount;
-    if (amount > 0) after = Math.min(Math.max(before, cap), after);
+    if (amount > 0) after = Math.min(Math.max(before, cap3), after);
     n.player.closeness = Math.max(-100, Math.min(100, after));
     return n.player.closeness - before;
   }
@@ -4275,14 +4860,14 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     if (n.player.quest || n.player.closeness < 25 || n.household === PLAYER_HOUSEHOLD) return;
     const hooks = GOALS[n.goal].hook.make(n.profession);
     const hook = rng.pick(hooks);
-    let target = null;
+    let target2 = null;
     if (hook.kind === "learnFact") {
       const kind = hook.about === "rival" ? "rival" : "sweetheart";
       const t = n.ties.find((x) => x.kind === kind && npcById(state, x.id)?.alive && !npcById(state, x.id)?.gone);
       if (!t) return;
-      target = t.id;
+      target2 = t.id;
     }
-    n.player.quest = { hook, target, status: "offered", since: toDate(state.time).dayIndex };
+    n.player.quest = { hook, target: target2, status: "offered", since: toDate(state.time).dayIndex };
     say(r, "them", questText(state, n, n.player.quest, "ask"));
     say(r, "note", `${n.first} is asking you for a personal favour. Accept it from the conversation menu.`);
   }
@@ -4482,17 +5067,17 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       const living_cost = CLASS_INFO[n.cls].income * (age < 15 ? 0.1 : 1.2) * spendRate * (0.9 + rng.next() * 0.2);
       n.money = Math.max(0, Math.round((n.money - living_cost) * 100) / 100);
       const fed = foodSat[n.cls];
-      let target = 30 + 40 * fed + (v.prosperity - 50) * 0.3;
-      if (n.money < 5 && age >= 18) target -= 15;
-      if (n.sick || n.injured) target -= 15;
-      if (pp.policy.tax > 0.12) target -= (pp.policy.tax - 0.12) * 150;
-      if (pp.policy.curfewUntil > day) target -= n.personality === "freespirit" || n.personality === "reckless" ? 12 : 4;
-      if (pp.policy.festivalDay === day) target += 20;
+      let target2 = 30 + 40 * fed + (v.prosperity - 50) * 0.3;
+      if (n.money < 5 && age >= 18) target2 -= 15;
+      if (n.sick || n.injured) target2 -= 15;
+      if (pp.policy.tax > 0.12) target2 -= (pp.policy.tax - 0.12) * 150;
+      if (pp.policy.curfewUntil > day) target2 -= n.personality === "freespirit" || n.personality === "reckless" ? 12 : 4;
+      if (pp.policy.festivalDay === day) target2 += 20;
       const friends = n.ties.filter((t) => t.score > 30).length;
-      target += Math.min(10, friends * 3);
-      if (n.personality === "cheerful") target += 10;
-      if (n.personality === "brooding") target -= 8;
-      n.mood = clamp5(n.mood + (target - n.mood) * 0.25, 0, 100);
+      target2 += Math.min(10, friends * 3);
+      if (n.personality === "cheerful") target2 += 10;
+      if (n.personality === "brooding") target2 -= 8;
+      n.mood = clamp5(n.mood + (target2 - n.mood) * 0.25, 0, 100);
       if (n.sick > 0) n.sick--;
       else {
         let chance = 25e-4 * (season === "Winter" ? 2 : 1) * (fed < 0.6 ? 2 : 1) * (age > 60 ? 2 : 1);
@@ -5078,7 +5663,7 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
   }
   function pointsSpent(c2) {
     const attributes = ATTRIBUTE_IDS.reduce((s, a) => s + (c2.attributes[a] ?? 0), 0);
-    const aptitudes = Object.values(c2.aptitudes).reduce((s, a) => s + aptitudeCost(a), 0);
+    const aptitudes = Object.values(c2.aptitudes).reduce((s, a) => s + aptitudeCost(a), 0) + Object.values(c2.styleAptitudes ?? {}).reduce((s, a) => s + aptitudeCost(a), 0);
     return { attributes, aptitudes };
   }
   function validateChoices(c2, state) {
@@ -5217,7 +5802,13 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       homeMeals: { day: -1, morning: false, evening: false },
       stats: { shiftsWorked: 0, moneyEarned: 0, daysAlive: 0 },
       dead: null,
-      recent: []
+      recent: [],
+      combat: newCombatState(c2.background, c2.styleAptitudes ?? {}),
+      map: null,
+      fight: null,
+      encounter: null,
+      captive: null,
+      camp: null
     };
     for (const part of BODY_PARTS) player.health.parts[part] = maxPartHp(player, part, state.time);
     if (state.people) addPlayerFamily(state, player);
@@ -5271,9 +5862,9 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
   function refreshShopCash(state) {
     for (const [loc, def] of Object.entries(SHOPS)) {
       if (!state.village.locations.includes(loc)) continue;
-      const target = state.village.coin * def.cashShare;
-      const cur = state.village.shopCash[loc] ?? target;
-      state.village.shopCash[loc] = Math.round(cur + (target - cur) * 0.5);
+      const target2 = state.village.coin * def.cashShare;
+      const cur = state.village.shopCash[loc] ?? target2;
+      state.village.shopCash[loc] = Math.round(cur + (target2 - cur) * 0.5);
     }
   }
   function carryWeight(p) {
@@ -5472,12 +6063,12 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
       return { minutes, interrupted: null, message: null, days };
     }
     while (done < minutes) {
-      const step = Math.min(CHUNK, minutes - done);
+      const step2 = Math.min(CHUNK, minutes - done);
       const beforeDay = dayIndexOf(state.time);
-      const d = advance(state, rng, step);
-      done += step;
-      needsTick(p, step / 60, activity);
-      healthTick(p, step / 60, activity.kind === "sleep", state.time);
+      const d = advance(state, rng, step2);
+      done += step2;
+      needsTick(p, step2 / 60, activity);
+      healthTick(p, step2 / 60, activity.kind === "sleep", state.time);
       if (d > 0) {
         days += d;
         for (let i = 0; i < d; i++) playerDaily(state, rng, beforeDay + i);
@@ -5605,11 +6196,11 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
         run: (s, r, pl) => [bandage(s, r, pl)]
       });
     }
-    if ((p.inventory.medicine ?? 0) >= 1 && p.health.injuries.some((i) => i.kind === "infection" && !i.treated)) {
+    if ((p.inventory.medicine ?? 0) >= 1 && p.health.injuries.some((i) => (i.kind === "infection" || i.kind === "venom") && !i.treated)) {
       add({ id: "medicine", label: "Take medicine", detail: "Fights infection.", minutes: 5, activity: REST, run: (_s, _r, pl) => {
         pl.inventory.medicine = (pl.inventory.medicine ?? 0) - 1;
-        for (const i of pl.health.injuries) if (i.kind === "infection") i.treated = true;
-        return ["You take the bitter medicine. The fever should break soon."];
+        for (const i of pl.health.injuries) if (i.kind === "infection" || i.kind === "venom") i.treated = true;
+        return ["You take the bitter medicine. It works against fever and venom alike."];
       } });
     }
     const family = hasFamily(p);
@@ -5971,7 +6562,7 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     let c2 = 0;
     for (const i of p.health.injuries) {
       if (i.treated && i.kind !== "infection") continue;
-      c2 += i.kind === "infection" ? 120 : i.severity === 1 ? 15 : i.severity === 2 ? 45 : 250;
+      c2 += i.kind === "infection" || i.kind === "venom" ? 120 : i.severity === 1 ? 15 : i.severity === 2 ? 45 : 250;
     }
     return Math.round(c2 * state.people.policy.clinicPrice);
   }
@@ -6002,6 +6593,1664 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
     }
     for (const n of here.filter((x) => x.player.met).slice(0, 3)) changeCloseness(n, 0.6 * gapFactor(state, n));
     return msgs;
+  }
+
+  // src/data/creatures.ts
+  var CREATURES = {
+    rabbit: {
+      name: "Rabbit",
+      plural: "rabbits",
+      tier: 1,
+      human: false,
+      behaviour: "flee",
+      group: [1, 2],
+      hp: 6,
+      att: 5,
+      def: 35,
+      armour: 0,
+      str: 0.3,
+      speed: 14,
+      sight: 2,
+      active: "any",
+      terrain: { farmland: 2, edge: 2, beach: 0.3 },
+      cap: 6,
+      attacks: [{ name: "kicks", power: 1, acc: 0, dmg: "blunt" }],
+      drops: { meat: [0.5, 1] },
+      description: "Quick, skittish, good eating."
+    },
+    crab: {
+      name: "Crab",
+      plural: "crabs",
+      tier: 1,
+      human: false,
+      behaviour: "defend",
+      group: [1, 3],
+      hp: 8,
+      att: 20,
+      def: 10,
+      armour: 3,
+      str: 0.5,
+      speed: 3,
+      sight: 1,
+      active: "any",
+      terrain: { beach: 3, shoals: 2 },
+      cap: 4,
+      attacks: [{ name: "pinches", power: 3, acc: 5, dmg: "cut", bleed: 0.3 }],
+      drops: { meat: [0.3, 0.6] },
+      description: "All claws and bad temper."
+    },
+    grassSnake: {
+      name: "Grass snake",
+      plural: "grass snakes",
+      tier: 2,
+      human: false,
+      behaviour: "defend",
+      group: [1, 1],
+      hp: 7,
+      att: 30,
+      def: 30,
+      armour: 0,
+      str: 0.4,
+      speed: 3,
+      sight: 1,
+      active: "day",
+      terrain: { edge: 2, farmland: 1 },
+      cap: 2,
+      attacks: [{ name: "bites", power: 2, acc: 10, dmg: "cut", venom: 0.1 }],
+      drops: { hides: [0, 1] },
+      description: "Mostly harmless. Mostly."
+    },
+    viper: {
+      name: "Viper",
+      plural: "vipers",
+      tier: 3,
+      human: false,
+      behaviour: "defend",
+      group: [1, 1],
+      hp: 9,
+      att: 45,
+      def: 35,
+      armour: 0,
+      str: 0.5,
+      speed: 3,
+      sight: 1,
+      active: "any",
+      terrain: { deep: 2, cliffs: 1 },
+      cap: 2,
+      attacks: [{ name: "strikes", power: 3, acc: 15, dmg: "cut", venom: 0.7 }],
+      drops: { hides: [0, 1] },
+      description: "One bite can kill a kid without an antidote."
+    },
+    fox: {
+      name: "Fox",
+      plural: "foxes",
+      tier: 2,
+      human: false,
+      behaviour: "flee",
+      group: [1, 1],
+      hp: 14,
+      att: 25,
+      def: 30,
+      armour: 0,
+      str: 0.6,
+      speed: 13,
+      sight: 3,
+      active: "night",
+      terrain: { farmland: 3, edge: 1 },
+      cap: 2,
+      attacks: [{ name: "bites", power: 4, acc: 5, dmg: "cut", bleed: 0.5 }],
+      drops: { hides: [1, 1] },
+      description: "Raids henhouses, runs from people."
+    },
+    wildDog: {
+      name: "Wild dog",
+      plural: "wild dogs",
+      tier: 2,
+      human: false,
+      behaviour: "predator",
+      group: [3, 5],
+      hp: 22,
+      att: 38,
+      def: 24,
+      armour: 0,
+      str: 0.8,
+      speed: 11,
+      sight: 4,
+      active: "night",
+      terrain: { farmland: 1, edge: 2, beach: 0.5 },
+      cap: 1,
+      mauls: true,
+      attacks: [{ name: "bites", power: 6, acc: 5, dmg: "cut", bleed: 0.8 }, { name: "goes for your legs", power: 5, acc: 0, dmg: "cut", bleed: 0.5, knockdown: 0.15 }],
+      drops: { hides: [1, 1] },
+      season: { Winter: 1.5 },
+      description: "A hungry pack. They go for the legs."
+    },
+    deer: {
+      name: "Deer",
+      plural: "deer",
+      tier: 2,
+      human: false,
+      behaviour: "flee",
+      group: [1, 4],
+      hp: 32,
+      att: 20,
+      def: 25,
+      armour: 0,
+      str: 1,
+      speed: 15,
+      sight: 4,
+      active: "dusk",
+      terrain: { edge: 2, deep: 2 },
+      cap: 3,
+      attacks: [{ name: "kicks", power: 5, acc: 0, dmg: "blunt" }],
+      drops: { meat: [6, 12], hides: [1, 2] },
+      description: "Wary and fast. A family's meat for a week."
+    },
+    boar: {
+      name: "Boar",
+      plural: "boars",
+      tier: 3,
+      human: false,
+      behaviour: "territorial",
+      group: [1, 2],
+      hp: 55,
+      att: 38,
+      def: 20,
+      armour: 2,
+      str: 1.3,
+      speed: 9,
+      sight: 3,
+      active: "dusk",
+      terrain: { deep: 2, edge: 1, farmland: 0.5 },
+      cap: 2,
+      mauls: true,
+      attacks: [{ name: "gores you", power: 8, acc: 0, dmg: "cut", bleed: 1.2 }, { name: "charges", power: 7, acc: -5, dmg: "blunt", knockdown: 0.4, range: "mid" }],
+      drops: { meat: [10, 18], hides: [1, 2] },
+      description: "Charges, and keeps charging."
+    },
+    wolf: {
+      name: "Wolf",
+      plural: "wolves",
+      tier: 3,
+      human: false,
+      behaviour: "predator",
+      group: [2, 5],
+      hp: 40,
+      att: 46,
+      def: 30,
+      armour: 0,
+      str: 1.1,
+      speed: 11,
+      sight: 5,
+      active: "night",
+      terrain: { deep: 3, edge: 1 },
+      cap: 1,
+      home: "wolfDen",
+      mauls: true,
+      attacks: [{ name: "bites", power: 7, acc: 5, dmg: "cut", bleed: 1 }, { name: "drags you down", power: 5, acc: -5, dmg: "cut", bleed: 0.8, knockdown: 0.3 }],
+      drops: { hides: [1, 1], meat: [3, 6] },
+      season: { Winter: 2, Autumn: 1.2 },
+      description: "They circle, test, and surround."
+    },
+    bear: {
+      name: "Brown bear",
+      plural: "brown bears",
+      tier: 4,
+      human: false,
+      behaviour: "territorial",
+      group: [1, 1],
+      hp: 140,
+      att: 45,
+      def: 20,
+      armour: 3,
+      str: 2,
+      speed: 9,
+      sight: 3,
+      active: "any",
+      terrain: { deep: 3, cliffs: 0.5 },
+      cap: 1,
+      home: "bearCave",
+      mauls: true,
+      attacks: [{ name: "swipes", power: 10, acc: 0, dmg: "cut", bleed: 1.5, knockdown: 0.3 }, { name: "bites", power: 12, acc: -5, dmg: "cut", bleed: 1.5 }],
+      drops: { meat: [30, 50], hides: [2, 3] },
+      season: { Autumn: 1.6, Winter: 0.3 },
+      description: "Running won't work."
+    },
+    bandit: {
+      name: "Forest bandit",
+      plural: "forest bandits",
+      tier: 3,
+      human: true,
+      behaviour: "robber",
+      group: [2, 4],
+      hp: 65,
+      att: 48,
+      def: 36,
+      armour: 2,
+      str: 1.1,
+      speed: 7,
+      sight: 5,
+      active: "any",
+      terrain: { deep: 2, edge: 2, road: 0.5 },
+      cap: 2,
+      home: "banditCamp",
+      attacks: [{ name: "swings at you", power: 5, acc: 0, dmg: "blunt", knockdown: 0.1 }],
+      weapons: ["club", "knife", "hatchet", "belayingPin"],
+      drops: {},
+      description: "They'd rather rob you than kill you. Usually."
+    },
+    smuggler: {
+      name: "Smuggler",
+      plural: "smugglers",
+      tier: 3,
+      human: true,
+      behaviour: "killer",
+      group: [2, 3],
+      hp: 62,
+      att: 50,
+      def: 36,
+      armour: 2,
+      str: 1.1,
+      speed: 7,
+      sight: 4,
+      active: "night",
+      terrain: { beach: 3 },
+      cap: 1,
+      home: "smugglerCove",
+      attacks: [{ name: "slashes", power: 5, acc: 5, dmg: "cut", bleed: 1 }],
+      weapons: ["knife", "cutlass", "belayingPin"],
+      drops: { rum: [0, 2], spices: [0, 1] },
+      description: "Witnesses end up in the sea."
+    },
+    legendaryBoar: {
+      name: "Old One-Tusk",
+      plural: "Old One-Tusk",
+      tier: 5,
+      human: false,
+      behaviour: "territorial",
+      group: [1, 1],
+      hp: 420,
+      att: 60,
+      def: 30,
+      armour: 6,
+      str: 3,
+      speed: 10,
+      sight: 4,
+      active: "any",
+      terrain: { deep: 3 },
+      cap: 1,
+      home: "beastLair",
+      fearless: true,
+      mauls: true,
+      attacks: [{ name: "gores you with its one tusk", power: 16, acc: 0, dmg: "cut", bleed: 2.5 }, { name: "tramples you", power: 14, acc: -5, dmg: "blunt", knockdown: 0.6, range: "mid" }],
+      drops: { meat: [80, 120], hides: [4, 6] },
+      description: "A boar the size of a cart. Hunters' graves are full of people who tried."
+    }
+  };
+  var CREATURE_IDS = Object.keys(CREATURES);
+
+  // src/systems/island/travel.ts
+  function playerTile(state) {
+    const p = state.player;
+    return p.map ? { x: p.map.x, y: p.map.y } : { x: state.island.vx, y: state.island.vy };
+  }
+  function isNight(state) {
+    const h = toDate(state.time).hour;
+    return h >= 21 || h < 5;
+  }
+  function isDusk(state) {
+    const h = toDate(state.time).hour;
+    return h >= 18 && h < 21 || h >= 5 && h < 7;
+  }
+  function shoalsOpen(state) {
+    const t = tideState(state.time, state.village.tideOffset);
+    return t === "Low" || t === "Falling";
+  }
+  function tilesPerHour(state, p, terrain) {
+    let kmh = BASE_KMH * (0.85 + p.skills.athletics.level / 250 + p.attributes.endurance.level / 250);
+    kmh *= TERRAIN[terrain].speed || 0.01;
+    const load = (carryWeight(p) + gearWeight(p)) / carryCapacity(p);
+    if (load > 1.2) kmh *= 0.5;
+    else if (load > 0.9) kmh *= 0.8;
+    if (isNight(state)) kmh *= 0.8;
+    const w = state.weather.kind;
+    if (w === "Storm") kmh *= 0.6;
+    else if (w === "Rain") kmh *= 0.9;
+    else if (w === "Fog") kmh *= 0.85;
+    const legs = p.health.injuries.filter((i) => (i.part === "leftLeg" || i.part === "rightLeg") && i.severity >= 2).length;
+    if (legs) kmh *= legs >= 2 ? 0.35 : 0.65;
+    if (p.traits.includes("lightFooted")) kmh *= 1.1;
+    return kmh / KM_PER_TILE;
+  }
+  function sightRange(state, p, x, y) {
+    let r = 2 + p.attributes.perception.level / 12 + p.skills.tracking.level / 40;
+    r *= TERRAIN[terrainAt(state.island, x, y)].sight;
+    if (isNight(state)) r *= state.player?.camp?.fire ? 0.6 : 0.45;
+    else if (isDusk(state)) r *= 0.8;
+    const w = state.weather.kind;
+    if (w === "Fog") r *= 0.5;
+    else if (w === "Rain" || w === "Storm") r *= 0.75;
+    if (p.traits.includes("keenEyes")) r *= 1.15;
+    return Math.max(1, r);
+  }
+  function stepMinutes(state, p, is, x, y, diag) {
+    const t = terrainAt(is, x, y);
+    if (t === "sea") return Infinity;
+    const tt = isKnown(is, x, y) ? t : t === "shoals" ? "shoals" : "edge";
+    return 60 / tilesPerHour(state, p, tt) * (diag ? 1.41 : 1);
+  }
+  function findPath(state, from, to) {
+    const is = state.island;
+    const p = state.player;
+    if (terrainAt(is, to.x, to.y) === "sea") return null;
+    const W2 = is.w;
+    const start = from.y * W2 + from.x, goal = to.y * W2 + to.x;
+    const g = /* @__PURE__ */ new Map([[start, 0]]);
+    const came = /* @__PURE__ */ new Map();
+    const open = [[0, start]];
+    const h = (k) => Math.hypot(k % W2 - to.x, Math.floor(k / W2) - to.y) * 7;
+    const closed = /* @__PURE__ */ new Set();
+    while (open.length) {
+      open.sort((a, b) => a[0] - b[0]);
+      const [, cur] = open.shift();
+      if (cur === goal) break;
+      if (closed.has(cur)) continue;
+      closed.add(cur);
+      const cx = cur % W2, cy = Math.floor(cur / W2);
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= W2 || ny >= is.h) continue;
+          const nk = ny * W2 + nx;
+          const c2 = stepMinutes(state, p, is, nx, ny, dx !== 0 && dy !== 0);
+          if (!Number.isFinite(c2)) continue;
+          const ng = (g.get(cur) ?? 0) + c2;
+          if (ng < (g.get(nk) ?? Infinity)) {
+            g.set(nk, ng);
+            came.set(nk, cur);
+            open.push([ng + h(nk), nk]);
+          }
+        }
+      if (closed.size > 2500) break;
+    }
+    if (!came.has(goal) && goal !== start) return null;
+    const path = [];
+    for (let k = goal; k !== start; k = came.get(k)) path.unshift(k);
+    return path;
+  }
+  function pathMinutes(state, path, from) {
+    const is = state.island;
+    let m = 0;
+    let px = from.x, py = from.y;
+    for (const k of path) {
+      const x = k % is.w, y = Math.floor(k / is.w);
+      m += stepMinutes(state, state.player, is, x, y, x !== px && y !== py);
+      px = x;
+      py = y;
+    }
+    return Math.round(m);
+  }
+  function leaveVillage(state) {
+    const p = state.player;
+    const is = state.island;
+    p.map = { x: is.vx, y: is.vy, path: [], progress: 0, careful: false };
+    p.camp = null;
+    return "You walk out past the last houses. The island opens up in front of you.";
+  }
+  function enterVillage(state) {
+    const p = state.player;
+    p.map = null;
+    p.camp = null;
+    p.location = "square";
+    return "You're back in the village.";
+  }
+  function atVillage(state) {
+    const p = state.player;
+    if (!p?.map) return true;
+    return terrainAt(state.island, p.map.x, p.map.y) === "village";
+  }
+  function setDestination(state, x, y) {
+    const p = state.player;
+    if (!p.map) return "You're in the village.";
+    const path = findPath(state, p.map, { x, y });
+    if (!path) return "You can't get there on foot.";
+    p.map.path = path;
+    p.map.progress = 0;
+    p.camp = null;
+    return path.length ? `About ${formatMinutes(pathMinutes(state, path, p.map))} away.` : "You're already there.";
+  }
+  function formatMinutes(m) {
+    if (m < 60) return `${Math.max(1, Math.round(m))} min`;
+    const h = Math.floor(m / 60), r = Math.round(m % 60);
+    return r ? `${h} h ${r} min` : `${h} h`;
+  }
+  function walk(state, rng, minutes) {
+    const p = state.player;
+    const is = state.island;
+    const events = [];
+    const pos = p.map;
+    if (!pos || !pos.path.length) return { walked: 0, events, arrived: true };
+    let left = minutes;
+    let walked = 0;
+    while (left > 0 && pos.path.length) {
+      const next = pos.path[0];
+      const nx = next % is.w, ny = Math.floor(next / is.w);
+      const t = terrainAt(is, nx, ny);
+      if (t === "shoals" && !shoalsOpen(state)) {
+        events.push("The tide is in. The shoals are under water; you can't go on until it falls.");
+        pos.path = [];
+        break;
+      }
+      const need = stepMinutes(state, p, is, nx, ny, nx !== pos.x && ny !== pos.y) * (pos.careful ? 1.5 : 1);
+      const use = Math.min(left, need - pos.progress);
+      pos.progress += use;
+      left -= use;
+      walked += use;
+      if (pos.progress >= need - 1e-6) {
+        pos.x = nx;
+        pos.y = ny;
+        pos.path.shift();
+        pos.progress = 0;
+        events.push(...arriveAt(state, rng, nx, ny));
+        if (t !== "road" && t !== "village") trainSkill(p, "athletics", 0.08, state.time, 15);
+      }
+    }
+    return { walked, events, arrived: pos.path.length === 0 };
+  }
+  function arriveAt(state, rng, x, y) {
+    const p = state.player;
+    const is = state.island;
+    const out = [];
+    const r = sightRange(state, p, x, y);
+    reveal(is, x, y, Math.min(r, 3.5) * (p.map?.careful ? 1.3 : 1));
+    for (const s of is.sites) {
+      if (s.known) continue;
+      const d = Math.hypot(s.x - x, s.y - y);
+      const careful = p.map?.careful ? 2 : 1;
+      const chance = d < 0.5 ? 0.9 : d < 1.6 ? (0.15 + p.attributes.perception.level / 150 + p.skills.tracking.level / 150) * careful : 0;
+      if (chance > 0 && rng.chance(chance)) {
+        discover(state, s);
+        out.push(`You found something: ${SITES[s.kind].name}. ${SITES[s.kind].description}`);
+        trainAttribute(p, "perception", 0.5, state.time, 30);
+      }
+    }
+    return out;
+  }
+  function discover(state, s) {
+    s.known = true;
+    delete s.believedX;
+    delete s.believedY;
+    reveal(state.island, s.x, s.y, 1.5);
+    addLog(state, "you", `You discovered ${SITES[s.kind].name.toLowerCase()}.`);
+  }
+  function siteAt(state, x, y) {
+    return state.island.sites.find((s) => s.known && s.x === x && s.y === y);
+  }
+  function buyMap(state, rng, id) {
+    const p = state.player;
+    const def = MAPS[id];
+    if (p.combat.maps.includes(id)) return "You already have this map.";
+    if (p.money < def.price) return "You can't afford it.";
+    p.money -= def.price;
+    state.village.coin += def.price;
+    p.combat.maps.push(id);
+    const is = state.island;
+    const known = is.known.split("");
+    let n = 0;
+    for (let k = 0; k < is.w * is.h; k++) {
+      const t = terrainAt(is, k % is.w, Math.floor(k / is.w));
+      if (def.terrain.includes(t) && known[k] !== "1" && rng.chance(def.coverage)) {
+        known[k] = "1";
+        n++;
+      }
+    }
+    is.known = known.join("");
+    const marked = [];
+    for (const s of is.sites) {
+      const chance = def.sites[s.kind];
+      if (s.known || !chance || !rng.chance(chance)) continue;
+      if (rng.chance(def.wrong)) {
+        s.believedX = Math.max(0, Math.min(is.w - 1, s.x + rng.int(-6, 6)));
+        s.believedY = Math.max(0, Math.min(is.h - 1, s.y + rng.int(-5, 5)));
+      } else {
+        s.known = true;
+      }
+      marked.push(SITES[s.kind].name.toLowerCase());
+    }
+    return `You bought the ${def.name.toLowerCase()} for ${def.price} b. It shows ${n} new stretches of land${marked.length ? ` and marks: ${marked.join(", ")}` : ""}.`;
+  }
+
+  // src/systems/island/groups.ts
+  function cdef(g) {
+    return CREATURES[typeof g === "string" ? g : g.creature];
+  }
+  function groupName(g) {
+    const def = cdef(g);
+    const n = g.hp.length;
+    if (n === 1) return /^[AEIOU]/.test(def.name) ? `an ${def.name.toLowerCase()}` : def.name === "Old One-Tusk" ? def.name : `a ${def.name.toLowerCase()}`;
+    return `${n} ${def.plural}`;
+  }
+  function isActive(state, def) {
+    const h = toDate(state.time).hour;
+    switch (def.active) {
+      case "day":
+        return h >= 6 && h < 20;
+      case "night":
+        return h >= 19 || h < 6;
+      case "dusk":
+        return h >= 4 && h < 10 || h >= 16 && h < 23;
+      default:
+        return true;
+    }
+  }
+  function hostile(g) {
+    const b = cdef(g).behaviour;
+    return b === "predator" || b === "robber" || b === "killer" || b === "territorial";
+  }
+  function speedTph(def, t) {
+    const terrain = def.human ? TERRAIN[t].speed : Math.max(0.7, TERRAIN[t].speed);
+    return def.speed / KM_PER_TILE * (terrain || 0.3);
+  }
+  function allowed(def, t) {
+    return (def.terrain[t] ?? 0) > 0 || def.human && t === "road";
+  }
+  function spawnGroups(state, rng, hours) {
+    const is = state.island;
+    const season = toDate(state.time).season;
+    const you = playerTile(state);
+    const feats = state.village.features;
+    for (const id of CREATURE_IDS) {
+      const def = cdef(id);
+      if (def.home && !is.sites.some((s) => s.kind === def.home)) continue;
+      let cap3 = def.cap * (def.season?.[season] ?? 1);
+      if (id === "bandit" && feats.banditStronghold) cap3 += 1;
+      if (!isActive(state, def) && def.active !== "any") cap3 *= 0.3;
+      const have = is.groups.filter((g2) => g2.creature === id).length;
+      if (have >= Math.round(cap3) || !rng.chance(Math.min(0.9, 0.25 * hours))) continue;
+      const g = makeGroup(state, rng, id, you);
+      if (g) is.groups.push(g);
+    }
+  }
+  function makeGroup(state, rng, id, avoid, near) {
+    const is = state.island;
+    const def = cdef(id);
+    const home = def.home ? is.sites.find((s) => s.kind === def.home) : void 0;
+    const cands = [];
+    for (let y = 0; y < is.h; y++)
+      for (let x = 0; x < is.w; x++) {
+        const t = terrainAt(is, x, y);
+        if (!allowed(def, t)) continue;
+        if (near) {
+          if (Math.hypot(x - near.x, y - near.y) > near.r) continue;
+        } else {
+          if (Math.hypot(x - avoid.x, y - avoid.y) < 5) continue;
+          if (Math.hypot(x - is.vx, y - is.vy) < (def.behaviour === "predator" && toDate(state.time).season !== "Winter" ? 6 : 3)) continue;
+          if (home && Math.hypot(x - home.x, y - home.y) > 5) continue;
+        }
+        cands.push([x, y, def.terrain[t] ?? 0.5]);
+      }
+    if (!cands.length) return null;
+    const total = cands.reduce((s, c2) => s + c2[2], 0);
+    let r = rng.next() * total;
+    let pick = cands[0];
+    for (const c2 of cands) {
+      r -= c2[2];
+      if (r <= 0) {
+        pick = c2;
+        break;
+      }
+    }
+    const n = rng.int(def.group[0], def.group[1]) + (id === "bandit" && state.village.features.banditStronghold ? 1 : 0);
+    const weapons = [];
+    const hp = [];
+    for (let i = 0; i < n; i++) {
+      hp.push(Math.round(def.hp * (0.85 + rng.next() * 0.3)));
+      weapons.push(def.weapons ? rng.pick(def.weapons) : null);
+    }
+    return {
+      id: is.nextId++,
+      creature: id,
+      hp,
+      weapons,
+      x: pick[0] + 0.5,
+      y: pick[1] + 0.5,
+      tx: pick[0] + 0.5,
+      ty: pick[1] + 0.5,
+      state: "wander",
+      home: home?.id ?? null,
+      seen: false,
+      aware: false,
+      born: toDate(state.time).dayIndex
+    };
+  }
+  function moveGroups(state, rng, minutes, youMoving) {
+    const is = state.island;
+    const p = state.player;
+    const you = playerTile(state);
+    const yx = you.x + 0.5, yy = you.y + 0.5;
+    const out = { spotted: [], contact: null, messages: [] };
+    const sight = sightRange(state, p, you.x, you.y);
+    const night = isNight(state);
+    const fire = p.camp?.fire ?? false;
+    const stealthy = 1 - Math.min(0.6, p.skills.stealth.level / 150 + TERRAIN[terrainAt(is, you.x, you.y)].cover * 0.35) * (youMoving ? 0.6 : 1);
+    const myTier = playerTier(p);
+    for (const g of is.groups) {
+      const def = cdef(g);
+      const d = Math.hypot(g.x - yx, g.y - yy);
+      const active = isActive(state, def);
+      let gs = def.sight * (night ? def.active === "night" ? 1.2 : 0.6 : 1) * stealthy;
+      if (fire && night && def.human) gs *= 2.2;
+      if (!g.aware && d <= gs && (active || d < 1.5)) {
+        g.aware = true;
+        g.state = reaction(g, def, d, myTier, active, fire && night);
+      }
+      if (g.aware && d > gs * 2.5 && g.state !== "home") {
+        g.aware = false;
+        g.state = "wander";
+      }
+      const visible = d <= sight * (1 + (g.hp.length - 1) * 0.12) * (def.tier >= 4 ? 1.2 : 1);
+      if (visible && !g.seen) {
+        g.seen = true;
+        out.spotted.push(g);
+      }
+      if (!visible) g.seen = false;
+      const px = g.x, py = g.y;
+      const here = terrainAt(is, Math.floor(g.x), Math.floor(g.y));
+      const tph = speedTph(def, here) * (minutes / 60);
+      if (g.state === "hunt") {
+        if (fire && night && !def.human && !def.fearless && d < 2) step(g, yx, yy, -tph * 0.2);
+        else step(g, yx, yy, tph);
+      } else if (g.state === "flee") {
+        step(g, yx, yy, -tph);
+        if (d > sight * 2 + 2) {
+          g.state = "wander";
+          g.aware = false;
+        }
+      } else if (g.state === "wander" && (active || rng.chance(0.2))) {
+        if (Math.hypot(g.tx - g.x, g.ty - g.y) < 0.3) pickTarget(state, rng, g, def);
+        step(g, g.tx, g.ty, tph * 0.35);
+      }
+      g.x = Math.max(0, Math.min(is.w - 0.01, g.x));
+      g.y = Math.max(0, Math.min(is.h - 0.01, g.y));
+      const nt = terrainAt(is, Math.floor(g.x), Math.floor(g.y));
+      if (nt === "village" || nt === "sea" || Math.hypot(g.x - (is.vx + 0.5), g.y - (is.vy + 0.5)) < 1.6) {
+        g.x = px;
+        g.y = py;
+        if (g.state === "hunt") {
+          g.state = "wander";
+          g.aware = false;
+        }
+      }
+      const nd = Math.hypot(g.x - yx, g.y - yy);
+      if (!out.contact && g.state === "hunt" && nd < 0.6) out.contact = g;
+    }
+    is.groups = is.groups.filter((g) => g.seen || g.state === "hunt" || Math.hypot(g.x - yx, g.y - yy) < 12 || !rng.chance(0.02 * (minutes / 15)));
+    return out;
+  }
+  function reaction(g, def, d, myTier, active, fire) {
+    switch (def.behaviour) {
+      case "flee":
+        return "flee";
+      case "defend":
+        return "rest";
+      case "territorial":
+        return d < 1.6 ? "hunt" : "wander";
+      case "predator": {
+        if (!active) return d < 1 ? "hunt" : "rest";
+        if (fire) return "wander";
+        return myTier <= def.tier + (g.hp.length >= 3 ? 1 : 0) ? "hunt" : "flee";
+      }
+      case "robber":
+        return myTier <= def.tier + 1 ? "hunt" : "wander";
+      case "killer":
+        return "hunt";
+    }
+  }
+  function step(g, tx, ty, dist) {
+    const dx = tx - g.x, dy = ty - g.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 1e-6) return;
+    const m = dist >= 0 ? Math.min(dist, d) : dist;
+    g.x += dx / d * m;
+    g.y += dy / d * m;
+  }
+  function pickTarget(state, rng, g, def) {
+    const is = state.island;
+    const home = g.home !== null ? is.sites.find((s) => s.id === g.home) : void 0;
+    const cx = home ? home.x : g.x, cy = home ? home.y : g.y;
+    for (let i = 0; i < 12; i++) {
+      const x = Math.floor(cx + rng.int(-4, 4)), y = Math.floor(cy + rng.int(-4, 4));
+      if (x < 0 || y < 0 || x >= is.w || y >= is.h) continue;
+      if (!allowed(def, terrainAt(is, x, y))) continue;
+      g.tx = x + 0.5;
+      g.ty = y + 0.5;
+      return;
+    }
+  }
+  function groupAt(state, id) {
+    return state.island.groups.find((g) => g.id === id);
+  }
+  function removeGroup(state, id) {
+    state.island.groups = state.island.groups.filter((g) => g.id !== id);
+  }
+  function direction(state, g) {
+    const you = playerTile(state);
+    const dx = g.x - (you.x + 0.5), dy = g.y - (you.y + 0.5);
+    const d = Math.hypot(dx, dy);
+    if (d < 0.8) return "right here";
+    const a = Math.atan2(-dy, dx) * 180 / Math.PI;
+    const dirs = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"];
+    const i = Math.round((a + 360) % 360 / 45) % 8;
+    return `${dirs[i]}, about ${d < 1.5 ? "a tile" : `${Math.round(d)} tiles`} away`;
+  }
+
+  // src/systems/combat/fight.ts
+  var clamp6 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  function maxFightStamina(p) {
+    return Math.round(40 + p.attributes.endurance.level * 1.2 + p.skills.athletics.level * 0.4);
+  }
+  function foeFromGroup(g, i) {
+    const def = cdef(g);
+    return {
+      name: def.name,
+      creature: g.creature,
+      hp: g.hp[i] ?? def.hp,
+      maxHp: def.hp,
+      stamina: 50,
+      momentum: 0,
+      bleed: 0,
+      stagger: 0,
+      down: false,
+      slowed: false,
+      weapon: g.weapons[i] ?? null,
+      out: null,
+      choke: 0
+    };
+  }
+  function startFight(p, g, opener, hunt = false) {
+    const foes = g.hp.map((_, i) => foeFromGroup(g, i));
+    const max = maxFightStamina(p);
+    const f = {
+      groupId: g.id,
+      foes,
+      range: opener === "them" || hunt ? "close" : "mid",
+      turn: 0,
+      stamina: Math.round(max * (0.45 + p.needs.energy / 180)),
+      maxStamina: max,
+      momentum: 0,
+      stance: null,
+      defending: false,
+      defended: false,
+      grappling: null,
+      down: false,
+      staggered: false,
+      opener,
+      log: [],
+      xp: {},
+      result: null,
+      hunt
+    };
+    f.log.push(opener === "them" ? `${cap(groupLabel(f))} attack before you're ready!` : opener === "you" ? `You catch ${groupLabel(f)} by surprise.` : `You face ${groupLabel(f)}.`);
+    if (!p.combat.fought.includes(g.creature)) p.combat.fought.push(g.creature);
+    return f;
+  }
+  function cap(s) {
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function groupLabel(f) {
+    const n = f.foes.length;
+    const def = CREATURES[f.foes[0].creature];
+    return n === 1 ? `the ${def.name.toLowerCase()}` : `${n} ${def.plural}`;
+  }
+  function activeFoes(f) {
+    return f.foes.map((x, i) => x.out ? -1 : i).filter((i) => i >= 0);
+  }
+  function fightOptions(state, f) {
+    const p = state.player;
+    const opts2 = [];
+    const style = currentStyle(p);
+    const w = weaponOf(p);
+    for (const m of p.combat.loadout) {
+      const def = MOVES[m];
+      let blocked = null;
+      if (!usable(p, m)) blocked = `Needs ${def.style} level ${def.tier === 2 ? 10 : 20}.`;
+      else if (def.style !== style) blocked = def.style === "swordsman" ? "Needs a blade in hand." : "Put your blade away for this.";
+      else if (def.weapon === "unarmed" && w && gearDef(w).style !== "brawler") blocked = "Your hands aren't free.";
+      else if (!def.ranges.includes(f.range)) blocked = `Only from ${def.ranges.map((r) => RANGE_NAMES[r].toLowerCase()).join(" or ")} range.`;
+      else if (def.effects?.choke && f.grappling === null) blocked = "You have to be grappling.";
+      else if (def.effects?.counter && !f.defended) blocked = "Only right after you dodge or parry.";
+      else if (def.momentum < 0 && f.momentum < -def.momentum) blocked = `Needs ${-def.momentum} momentum.`;
+      else if (f.stamina < def.stamina) blocked = "Not enough stamina.";
+      else if (def.stance && f.stance === m) blocked = "Already in this stance.";
+      else if (f.down) blocked = "You're on the ground. Get up first (Defend).";
+      opts2.push({ kind: "move", move: m, label: def.name, detail: `${def.description} ${def.stamina} stamina.`, blocked });
+    }
+    const ri = RANGES.indexOf(f.range);
+    opts2.push({ kind: "closer", label: "Close in", detail: "Move one range band closer.", blocked: ri === 0 ? "You're as close as it gets." : f.down ? "You're on the ground." : null });
+    opts2.push({ kind: "back", label: "Back off", detail: "Move one range band away.", blocked: ri === RANGES.length - 1 ? "You're already far." : f.grappling !== null ? "Break the grapple first (Defend)." : null });
+    opts2.push({ kind: "defend", label: f.down ? "Get up" : "Defend", detail: f.down ? "Get back on your feet." : "Guard and catch your breath (+stamina, harder to hit).", blocked: null });
+    opts2.push({ kind: "bandage", label: "Bandage a wound", detail: "Stop some bleeding. Uses a bandage.", blocked: (p.inventory.bandages ?? 0) < 1 ? "No bandages." : !p.health.injuries.some((i) => i.bleeding > 0) ? "You're not bleeding." : null });
+    const human = CREATURES[f.foes[0].creature].human;
+    if (human) opts2.push({ kind: "talk", label: "Talk them down", detail: "Persuade or intimidate them into backing off.", blocked: null });
+    opts2.push({ kind: "flee", label: "Run", detail: "Try to get away. Harder if they're faster.", blocked: f.grappling !== null ? "You're tangled up." : null });
+    if (human) opts2.push({ kind: "surrender", label: "Give up", detail: "Hand over your money. They might let you go.", blocked: null });
+    return opts2;
+  }
+  function oddsEstimate(state, g) {
+    const p = state.player;
+    const def = cdef(g);
+    const mine = playerTier(p);
+    const theirs = def.tier + (g.hp.length >= 3 ? 1 : g.hp.length === 2 ? 0.5 : 0);
+    const knows2 = p.combat.fought.includes(g.creature);
+    const sharp = p.attributes.perception.level + (knows2 ? 25 : 0);
+    if (sharp < 12 && Math.abs(theirs - mine) < 2) return "You can't tell";
+    const gap = theirs - mine;
+    return gap <= -1.5 ? "Looks easy" : gap <= 0 ? "Even" : gap <= 1 ? "Risky" : "You'd lose";
+  }
+  function act(state, rng, f, choice, target2 = 0) {
+    const p = state.player;
+    if (f.result) return;
+    f.turn++;
+    if (f.turn === 1 && f.opener === "them") {
+      for (const i of activeFoes(f)) foeTurn(state, rng, f, i);
+      endOfTurn(state, f);
+      if (f.result) return;
+    }
+    f.defending = false;
+    const wasDefended = f.defended;
+    f.defended = false;
+    const tIdx = f.foes[target2] && !f.foes[target2].out ? target2 : activeFoes(f)[0] ?? 0;
+    const foe = f.foes[tIdx];
+    switch (choice.kind) {
+      case "move":
+        useMove(state, rng, f, choice.move, tIdx, wasDefended);
+        break;
+      case "closer":
+        f.range = RANGES[Math.max(0, RANGES.indexOf(f.range) - 1)];
+        f.stamina -= 3;
+        f.log.push(`You close in. (${RANGE_NAMES[f.range]} range)`);
+        break;
+      case "back":
+        f.range = RANGES[Math.min(RANGES.length - 1, RANGES.indexOf(f.range) + 1)];
+        f.stamina -= 3;
+        f.log.push(`You back off. (${RANGE_NAMES[f.range]} range)`);
+        break;
+      case "defend":
+        if (f.down) {
+          f.down = false;
+          f.log.push("You scramble back to your feet.");
+        } else {
+          f.defending = true;
+          if (f.grappling !== null) {
+            f.grappling = null;
+            f.range = "close";
+            f.log.push("You let go and step back.");
+          } else f.log.push("You raise your guard and catch your breath.");
+          f.stamina = Math.min(f.maxStamina, f.stamina + 10);
+        }
+        break;
+      case "bandage": {
+        p.inventory.bandages = (p.inventory.bandages ?? 0) - 1;
+        if ((p.inventory.bandages ?? 0) < 0.01) delete p.inventory.bandages;
+        const worst = [...p.health.injuries].sort((a, b) => b.bleeding - a.bleeding)[0];
+        if (worst && rng.chance(0.4 + p.skills.firstAid.level / 100)) {
+          worst.bleeding = 0;
+          worst.treated = true;
+          f.log.push("You tie off the worst wound.");
+        } else f.log.push("You fumble with the bandage. It barely helps.");
+        break;
+      }
+      case "talk":
+        talk(state, rng, f);
+        break;
+      case "flee":
+        flee(state, rng, f);
+        break;
+      case "surrender":
+        f.result = "surrendered";
+        f.log.push("You put your hands up.");
+        return;
+    }
+    if (f.result) return;
+    if (!(f.turn === 1 && f.opener === "you")) for (const i of activeFoes(f)) foeTurn(state, rng, f, i);
+    endOfTurn(state, f);
+    void foe;
+  }
+  function weaponDamage(p, dmg) {
+    const w = weaponOf(p);
+    if (!w) return { mult: 1, acc: 0, style: "brawler", cutting: false, str: 0 };
+    const def = gearDef(w);
+    const edge = def.style === "swordsman" ? 0.6 + 0.4 * (w.edge / 100) : 1;
+    return { mult: (def.damage ?? 1) * w.quality * edge, acc: def.acc ?? 0, style: def.style ?? "brawler", cutting: dmg === "cut" && w.id !== "woodenSword", str: def.str ?? 0 };
+  }
+  function partFor(rng) {
+    const r = rng.next();
+    if (r < 0.15) return { part: "head", mult: 1.5 };
+    if (r < 0.7) return { part: "body", mult: 1 };
+    return { part: "limb", mult: 0.6 };
+  }
+  function useMove(state, rng, f, m, ti, wasDefended) {
+    var _a;
+    const p = state.player;
+    const def = MOVES[m];
+    const foe = f.foes[ti];
+    const fdef = CREATURES[foe.creature];
+    const st = p.combat.styles[def.style];
+    const rec = (_a = p.combat.moves)[m] ?? (_a[m] = { mastery: 0, uses: 0 });
+    f.stamina -= def.stamina;
+    rec.uses++;
+    rec.mastery = Math.min(100, rec.mastery + 2 / (1 + rec.mastery / 25));
+    if (def.stance) {
+      f.stance = m;
+      f.log.push(`You shift into ${def.name}.`);
+      return;
+    }
+    if (def.momentum < 0) f.momentum += def.momentum;
+    const w = weaponDamage(p, def.dmg);
+    const strShort = w.str > p.attributes.strength.level ? (w.str - p.attributes.strength.level) * 2 : 0;
+    let att = 20 + st.level * 1.5 + p.attributes.agility.level * 0.5 + p.attributes.perception.level * 0.2 + def.acc + w.acc + f.momentum * 3 + rec.mastery * 0.1 - strShort;
+    if (def.effects?.firstTurn && f.turn === 1) att += def.effects.firstTurn;
+    if (def.effects?.counter && wasDefended) att += 15;
+    if (f.stamina <= 0) att -= 15;
+    att *= performanceMultiplier(p);
+    let dfn = fdef.def + (foe.down ? -20 : 0) + (foe.stagger > 0 ? -10 : 0);
+    if (f.grappling === ti) dfn -= 10;
+    const chance = clamp6(0.55 + (att - dfn) / 100, 0.05, 0.95);
+    const targets = def.effects?.hitsAll ? activeFoes(f).filter((i) => f.range === "close" || i === ti) : [ti];
+    if (def.effects?.toRange) f.range = def.effects.toRange;
+    let any = false;
+    for (const i of targets) {
+      const t = f.foes[i];
+      if (!rng.chance(chance)) {
+        f.log.push(`Your ${def.name.toLowerCase()} misses ${i === ti ? "" : "one of them"}`.trim() + ".");
+        continue;
+      }
+      any = true;
+      const loc = partFor(rng);
+      const strF = def.dmg === "blunt" || !w.cutting ? 0.55 + p.attributes.strength.level / 40 : 0.4 + (p.attributes.strength.level + p.attributes.agility.level) / 80;
+      const spent = def.momentum < 0 ? -def.momentum : 0;
+      let dmg = def.power * w.mult * strF * (1 + spent * 0.25) * (1 + rec.mastery / 200) * (0.8 + rng.next() * 0.4) * loc.mult;
+      const crit = rng.chance(0.07);
+      if (crit) dmg *= 1.6;
+      dmg = Math.max(0.5, dmg - fdef.armour * (def.dmg === "cut" && w.cutting ? 0.7 : 1));
+      t.hp -= dmg;
+      const bits = [`${dmg.toFixed(0)} damage`];
+      if (w.cutting && def.dmg === "cut") {
+        t.bleed += (def.effects?.bleed ?? 0) + dmg * 0.06;
+        count(p, "cuts");
+        const wi = weaponOf(p);
+        if (wi) wi.edge = Math.max(0, wi.edge - 0.4);
+      } else count(p, f.grappling !== null ? "grappleHits" : "punches");
+      if (loc.part === "head" && rng.chance(0.35)) {
+        t.stagger = Math.max(t.stagger, 1);
+        bits.push("staggered");
+      }
+      if (def.effects?.stagger && rng.chance(def.effects.stagger)) {
+        t.stagger = Math.max(t.stagger, 1);
+        if (!bits.includes("staggered")) bits.push("staggered");
+      }
+      if (def.effects?.knockdown && rng.chance(def.effects.knockdown * (fdef.tier >= 4 ? 0.3 : 1))) {
+        t.down = true;
+        bits.push("knocked down");
+      }
+      if (def.effects?.slow) {
+        t.slowed = true;
+      }
+      if (def.effects?.disarm && t.weapon && rng.chance(def.effects.disarm)) {
+        bits.push(`disarmed (${GEAR[t.weapon].name.toLowerCase()} falls)`);
+        t.weapon = null;
+      }
+      if (def.effects?.grab) {
+        f.grappling = i;
+        count(p, "grabs");
+        bits.push("you have hold of them");
+      }
+      if (def.effects?.choke) {
+        t.choke++;
+        bits.push(t.choke >= 3 ? "they go limp" : "the choke tightens");
+        if (t.choke >= 3) t.out = "ko";
+      }
+      if (def.momentum > 0) f.momentum = Math.min(5, f.momentum + def.momentum);
+      if (m === "headbutt") p.health.parts.head -= 1;
+      f.log.push(`${crit ? "A perfect " : "Your "}${def.name.toLowerCase()} lands on ${i === ti ? "the" : "another"} ${t.name.toLowerCase()}'s ${loc.part}: ${bits.join(", ")}.`);
+      if (t.hp <= 0 && !t.out) t.out = fdef.human && rng.chance(0.6) ? "ko" : "dead";
+      if (t.out) f.log.push(`The ${t.name.toLowerCase()} ${t.out === "dead" ? fdef.human ? "falls and doesn't get up" : "is dead" : "is out cold"}.`);
+    }
+    if (f.turn === 1 && any) count(p, "firstStrikes");
+    const xp = (any ? 2 : 1) * Math.max(1, fdef.tier) ** 1.3;
+    f.xp[def.style] = (f.xp[def.style] ?? 0) + xp;
+    trainAttribute(p, def.dmg === "cut" ? "agility" : "strength", 0.3, state.time, fdef.tier * 12);
+  }
+  function foeAttack(def, foe, range, rng) {
+    const options = def.attacks.filter((a2) => a2.range ? a2.range === range : range === "close" || range === "grapple");
+    if (!options.length) return null;
+    const a = rng.pick(options);
+    if (def.human && foe.weapon) {
+      const w = GEAR[foe.weapon];
+      const edged = w.style === "swordsman";
+      return { name: `${edged ? "slashes" : "swings"} with a ${w.name.toLowerCase()}`, power: a.power * (w.damage ?? 1), acc: a.acc + (w.acc ?? 0), dmg: edged ? "cut" : "blunt", bleed: edged ? 1 : 0, ...a.knockdown ? { knockdown: a.knockdown } : {} };
+    }
+    if (def.human && !foe.weapon) return { name: "punches", power: 3.5, acc: 0, dmg: "blunt" };
+    return a;
+  }
+  function foeTurn(state, rng, f, i) {
+    const p = state.player;
+    const foe = f.foes[i];
+    const def = CREATURES[foe.creature];
+    if (foe.out) return;
+    if (foe.down) {
+      foe.down = false;
+      f.log.push(`The ${foe.name.toLowerCase()} gets back up.`);
+      return;
+    }
+    if (foe.stagger > 0) {
+      foe.stagger--;
+      f.log.push(`The ${foe.name.toLowerCase()} is still reeling.`);
+      return;
+    }
+    const hurt = foe.hp / foe.maxHp;
+    if (!def.fearless) {
+      const allyDown = f.foes.some((x) => x.out === "dead" || x.out === "ko");
+      if (f.hunt || def.behaviour === "flee") {
+        if (!foe.slowed && rng.chance(f.hunt ? 0.45 : 0.6)) {
+          foe.out = "fled";
+          f.log.push(`The ${foe.name.toLowerCase()} bolts and gets away.`);
+          return;
+        }
+      } else if ((def.tier + (f.foes.length >= 3 ? 1 : 0) <= playerTier(p) + 1 || hurt < 0.15) && (hurt < (def.human ? 0.4 : 0.3) || allyDown && hurt < 0.6 && rng.chance(0.3))) {
+        if (rng.chance(def.human ? 0.55 : 0.45)) {
+          foe.out = def.human && rng.chance(0.4) ? "surrendered" : foe.slowed ? "surrendered" : "fled";
+          f.log.push(foe.out === "fled" ? `The ${foe.name.toLowerCase()} turns and runs.` : `The ${foe.name.toLowerCase()} gives up.`);
+          return;
+        }
+      }
+    }
+    if (f.grappling === i) {
+      if (rng.chance(0.35 + def.str * 0.1 - p.attributes.strength.level / 100)) {
+        f.grappling = null;
+        f.range = "close";
+        f.log.push(`The ${foe.name.toLowerCase()} breaks free.`);
+        return;
+      }
+    }
+    let atk = foeAttack(def, foe, f.range, rng);
+    if (!atk) {
+      f.range = RANGES[Math.max(1, RANGES.indexOf(f.range) - 1)];
+      f.log.push(`The ${foe.name.toLowerCase()} closes in. (${RANGE_NAMES[f.range]} range)`);
+      return;
+    }
+    if (f.range === "mid" && atk.range === "mid") f.range = "close";
+    const w = weaponOf(p);
+    const wdef = w ? gearDef(w) : null;
+    const stance = f.stance ? MOVES[f.stance] : null;
+    let dfn = 15 + p.skills.dodge.level * 0.5 + p.attributes.agility.level * 0.4 + (stance?.effects?.defence ?? 0);
+    const parry = wdef ? (wdef.parry ?? 0) + p.skills.parry.level * 0.4 + p.combat.styles[wdef.style ?? "brawler"].level : 0;
+    dfn = Math.max(dfn, 15 + parry + p.attributes.agility.level * 0.3 + (stance?.effects?.defence ?? 0));
+    const arm = armourOf(p);
+    if (arm) dfn -= (gearDef(arm).agiPenalty ?? 0) * 2;
+    if (f.defending) dfn += 15;
+    if (f.down) dfn -= 15;
+    dfn -= Math.max(0, activeFoes(f).length - 1) * 5;
+    if (f.stamina <= 0) dfn -= 10;
+    dfn *= performanceMultiplier(p);
+    const chance = clamp6(0.5 + (def.att + atk.acc - dfn) / 100, 0.05, 0.95);
+    if (!rng.chance(chance)) {
+      f.defended = true;
+      const parried = parry > 0 && parry >= p.skills.dodge.level * 0.5;
+      f.log.push(`The ${foe.name.toLowerCase()} ${atk.name.replace(/^(\w+)s\b/, "$1s")} but you ${parried ? "parry" : "dodge"}.`);
+      count(p, "dodges");
+      if (parried && wdef?.style === "swordsman") count(p, "bladeDefends");
+      trainSkill(p, parried ? "parry" : "dodge", 0.6, state.time, def.tier * 12);
+      return;
+    }
+    const strMult = def.human ? 0.55 + 20 / 40 : def.str;
+    let dmg = atk.power * strMult * (0.8 + rng.next() * 0.4);
+    if (arm) dmg -= gearDef(arm).armour ?? 0;
+    if (stance?.effects?.blockBlunt && atk.dmg === "blunt") dmg *= 1 - stance.effects.blockBlunt;
+    dmg = Math.max(0.5, dmg);
+    const part = pickPart(rng);
+    const what = hit(p, part, dmg, atk.dmg, atk.bleed ?? 0);
+    if (atk.dmg === "blunt") count(p, "bluntTaken");
+    const bits = [what];
+    if (atk.knockdown && rng.chance(atk.knockdown * (f.defending ? 0.5 : 1))) {
+      f.down = true;
+      f.grappling = null;
+      bits.push("you go down");
+    }
+    if (atk.venom && rng.chance(atk.venom)) {
+      poison(p, def.tier >= 3 ? 3 : 1, `a ${def.name.toLowerCase()}`);
+      bits.push("venom burns in the wound");
+    }
+    f.log.push(`The ${foe.name.toLowerCase()} ${atk.name}: ${bits.join(", ")}.`);
+    trainAttribute(p, "toughness", 0.25, state.time, def.tier * 12);
+  }
+  function pickPart(rng) {
+    const w = { head: 0.12, chest: 0.26, stomach: 0.18, leftArm: 0.11, rightArm: 0.11, leftLeg: 0.11, rightLeg: 0.11 };
+    let r = rng.next();
+    for (const b of BODY_PARTS) {
+      r -= w[b];
+      if (r <= 0) return b;
+    }
+    return "chest";
+  }
+  function talk(state, rng, f) {
+    const p = state.player;
+    const def = CREATURES[f.foes[0].creature];
+    const hurt = f.foes.reduce((s, x) => s + (x.out ? 1 : 0), 0) / f.foes.length;
+    const tierGap = playerTier(p) - def.tier;
+    const chance = clamp6(0.05 + p.skills.intimidation.level / 150 + p.skills.persuasion.level / 200 + p.attributes.charisma.level / 200 + hurt * 0.5 + tierGap * 0.15, 0.02, 0.8);
+    trainSkill(p, "intimidation", 0.5, state.time, 20);
+    if (rng.chance(chance)) {
+      for (const x of f.foes) if (!x.out) x.out = "fled";
+      f.log.push(def.behaviour === "killer" ? '"Fine. You never saw us." They back away into the dark.' : '"Not worth it." They spit and leave.');
+      f.result = "won";
+    } else f.log.push(rng.pick(["They laugh at you.", '"Nice try, kid."', "Nobody's listening."]));
+  }
+  function flee(state, rng, f) {
+    const p = state.player;
+    const def = CREATURES[f.foes[0].creature];
+    const mySpeed = 4 * (0.85 + p.skills.athletics.level / 250 + p.attributes.endurance.level / 250) * (p.health.injuries.some((i) => (i.part === "leftLeg" || i.part === "rightLeg") && i.severity >= 2) ? 0.6 : 1);
+    const theirs = Math.max(...activeFoes(f).map((i) => f.foes[i].slowed ? def.speed * 0.4 : def.speed), 0.1);
+    const rangeBonus = f.range === "far" ? 0.3 : f.range === "mid" ? 0.12 : 0;
+    const chance = clamp6(0.35 + (mySpeed - theirs) / theirs + rangeBonus + p.skills.stealth.level / 300 - (f.down ? 0.3 : 0), 0.03, 0.95);
+    f.stamina -= 8;
+    trainSkill(p, "athletics", 0.6, state.time, 20);
+    if (rng.chance(chance)) {
+      f.result = "fled";
+      f.log.push("You run for it, and you get away.");
+    } else {
+      f.log.push("You try to run, but they're faster.");
+    }
+  }
+  function endOfTurn(state, f) {
+    const p = state.player;
+    for (const x of f.foes) {
+      if (x.out || x.bleed <= 0) continue;
+      x.hp -= x.bleed * 0.6;
+      x.bleed *= 0.85;
+      if (x.hp <= 0) {
+        x.out = "dead";
+        f.log.push(`The ${x.name.toLowerCase()} collapses from blood loss.`);
+      }
+    }
+    f.stamina = Math.min(f.maxStamina, Math.max(0, f.stamina) + 2);
+    for (const i of p.health.injuries) if (i.bleeding > 0) p.health.blood = Math.max(0, p.health.blood - i.bleeding * 0.02);
+    if (activeFoes(f).length === 0 && !f.result) {
+      const beaten = f.foes.some((x) => x.out === "dead" || x.out === "ko" || x.out === "surrendered");
+      f.result = beaten ? "won" : "escaped";
+      f.log.push(beaten ? "It's over. You won." : f.hunt ? "It got away." : "They're gone.");
+      return;
+    }
+    const crisis = checkCrisis(p, state.time);
+    if (crisis) {
+      f.result = "lost";
+      f.log.push(crisis.kind === "dead" ? crisis.cause : "Everything goes black.");
+    } else if (healthFraction(p, state.time) < 0.35) {
+      f.result = "lost";
+      f.log.push("The pain is too much. Your legs give out and everything goes black.");
+    }
+    if (f.turn > 60 && !f.result) {
+      f.result = "fled";
+      f.log.push("Exhausted, both sides break apart.");
+    }
+  }
+
+  // src/systems/island/map.ts
+  var CHUNK2 = 15;
+  function islandTick(state, rng, minutes, activity, hiding = false) {
+    const p = state.player;
+    const res = { minutes: 0, messages: [], interrupt: null, alert: null };
+    if (!p.map || p.fight || p.encounter || p.captive || p.dead) return res;
+    let left = minutes;
+    while (left > 0) {
+      const chunk = Math.min(CHUNK2, left);
+      const moving = p.map.path.length > 0 && !activity;
+      let walked = 0;
+      if (moving) {
+        const w = walk(state, rng, chunk);
+        walked = w.walked;
+        res.messages.push(...w.events);
+        if (w.arrived && walked > 0) res.interrupt = "arrived";
+      }
+      const act2 = activity ?? (walked > 0 ? { kind: "travel", effort: terrainEffort(state) } : { kind: "idle", effort: 0.8 });
+      const adv = advancePlayer(state, rng, chunk, act2);
+      left -= chunk;
+      res.minutes += chunk;
+      if (adv.interrupted) {
+        res.interrupt = adv.interrupted;
+        res.messages.push(adv.message ?? "");
+        break;
+      }
+      if (state.weather.kind === "Storm") state.island.lastStorm = toDate(state.time).dayIndex;
+      spawnGroups(state, rng, chunk / 60);
+      const ev = moveGroups(state, rng, chunk, moving && !hiding);
+      for (const g of ev.spotted) {
+        const def = cdef(g);
+        if (hostile(g)) {
+          res.messages.push(`You spot ${groupName(g)} to the ${direction(state, g)}. ${g.aware && g.state === "hunt" ? "They've seen you, and they're coming!" : "They haven't noticed you."}`);
+          if (!res.alert) res.alert = g;
+        } else res.messages.push(`You see ${groupName(g)} to the ${direction(state, g)}.`);
+        void def;
+      }
+      if (ev.contact) {
+        startEncounter(state, rng, ev.contact);
+        res.interrupt = "encounter";
+        res.messages.push(p.encounter.text);
+        break;
+      }
+      if (res.alert) {
+        res.interrupt = "alert";
+        break;
+      }
+      if (res.interrupt === "arrived") break;
+    }
+    return res;
+  }
+  function terrainEffort(state) {
+    const { x, y } = playerTile(state);
+    const t = terrainAt(state.island, x, y);
+    return t === "road" || t === "village" || t === "farmland" ? 1.1 : t === "deep" || t === "cliffs" ? 1.6 : 1.3;
+  }
+  function startEncounter(state, rng, g) {
+    const p = state.player;
+    const def = cdef(g);
+    const ambush = !g.seen;
+    let demand = null;
+    let text;
+    if (def.behaviour === "robber") {
+      demand = Math.max(5, Math.floor(p.money * 0.6));
+      text = `${cap2(groupName(g))} step out ${ambush ? "of nowhere" : "in front of you"}. "Your coin, kid. All of it${p.money < 5 ? ", or whatever you've got" : ""}. Or we take it the hard way."`;
+    } else if (def.behaviour === "killer") {
+      text = `${cap2(groupName(g))} ${ambush ? "come at you out of the dark" : "see you watching them"}. Knives come out. "You saw nothing? Too bad."`;
+    } else if (def.behaviour === "territorial") {
+      text = `${cap2(groupName(g))} ${ambush ? "bursts out of the undergrowth" : "lowers its head"} and charges!`;
+    } else {
+      text = `${cap2(groupName(g))} ${ambush ? "come at you before you see them" : "close in around you"}!`;
+    }
+    p.encounter = { groupId: g.id, how: ambush ? "ambush" : "met", demand, text };
+    p.map.path = [];
+    remember(p, `${ambush ? "Ambushed" : "Attacked"} by ${groupName(g)} in the ${TERRAIN[terrainAt(state.island, p.map.x, p.map.y)].name.toLowerCase()}${isNight(state) ? " at night" : ""}`);
+    void rng;
+  }
+  function cap2(s) {
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function encounterOptions(state) {
+    const p = state.player;
+    const e = p.encounter;
+    const g = groupAt(state, e.groupId);
+    if (!g) return [];
+    const def = cdef(g);
+    const opts2 = [{ kind: "fight", label: "Fight", detail: e.how === "ambush" ? "They get the first blow." : "Stand your ground." }];
+    opts2.push({ kind: "run", label: "Run", detail: def.speed > 8 ? "They look faster than you." : "You might outrun them." });
+    if (def.human) {
+      if (e.demand !== null && p.money >= 1) opts2.push({ kind: "pay", label: `Pay ${Math.min(e.demand, Math.floor(p.money))} b`, detail: "Hand over the coin. They'll probably leave you alone." });
+      opts2.push({ kind: "talk", label: def.behaviour === "killer" ? "Swear you saw nothing" : "Talk your way out", detail: "Persuasion, Deception, Charisma." });
+      if (def.behaviour === "robber") opts2.push({ kind: "surrender", label: "Give up", detail: "They take everything, maybe your weapon too." });
+    }
+    return opts2;
+  }
+  function resolveEncounter(state, rng, kind) {
+    const p = state.player;
+    const e = p.encounter;
+    if (!e) return [];
+    const g = groupAt(state, e.groupId);
+    if (!g) {
+      p.encounter = null;
+      return ["They're gone."];
+    }
+    const def = cdef(g);
+    const leave2 = () => {
+      g.state = "wander";
+      g.aware = false;
+      const home = state.island.sites.find((s) => s.id === g.home);
+      if (home) {
+        g.tx = home.x + 0.5;
+        g.ty = home.y + 0.5;
+      }
+      p.encounter = null;
+    };
+    switch (kind) {
+      case "fight":
+        p.fight = startFight(p, g, e.how === "ambush" ? "them" : null);
+        p.encounter = null;
+        return [];
+      case "run": {
+        const mySpeed = 4 * (0.85 + p.skills.athletics.level / 250 + p.attributes.endurance.level / 250);
+        const chance = Math.max(0.03, Math.min(0.92, 0.4 + (mySpeed - def.speed) / def.speed + p.skills.stealth.level / 300 + TERRAIN[terrainAt(state.island, p.map.x, p.map.y)].cover * 0.2 - (e.how === "ambush" ? 0.15 : 0)));
+        trainSkill(p, "athletics", 1, state.time, 25);
+        p.needs.energy = Math.max(1, p.needs.energy - 6);
+        if (rng.chance(chance)) {
+          const dx = p.map.x + 0.5 - g.x, dy = p.map.y + 0.5 - g.y;
+          const d = Math.hypot(dx, dy) || 1;
+          for (let k = 3; k >= 1; k--) {
+            const nx = Math.round(p.map.x + dx / d * k), ny = Math.round(p.map.y + dy / d * k);
+            if (terrainAt(state.island, nx, ny) !== "sea") {
+              p.map.x = nx;
+              p.map.y = ny;
+              break;
+            }
+          }
+          g.aware = false;
+          g.state = "wander";
+          p.encounter = null;
+          return ["You run like you've never run before, crash through the brush, and lose them."];
+        }
+        p.fight = startFight(p, g, "them");
+        p.encounter = null;
+        return ["You run, but they run you down."];
+      }
+      case "pay": {
+        const amt = Math.min(e.demand ?? 0, Math.floor(p.money));
+        p.money -= amt;
+        leave2();
+        remember(p, `Paid ${amt} b to bandits`);
+        addLog(state, "you", `You paid ${amt} b to bandits to be left alone.`);
+        return [`You hand over ${amt} b. They count it, laugh, and let you go.`];
+      }
+      case "surrender": {
+        const took = Math.floor(p.money);
+        p.money -= took;
+        leave2();
+        remember(p, "Robbed by bandits");
+        return [`You give up. They take ${took} b and shove you into the mud.`];
+      }
+      case "talk": {
+        const skill = def.behaviour === "killer" ? p.skills.deception.level : p.skills.persuasion.level;
+        const chance = Math.max(0.03, Math.min(0.7, 0.08 + skill / 120 + p.attributes.charisma.level / 200 + (playerTier(p) - def.tier) * 0.1));
+        trainSkill(p, def.behaviour === "killer" ? "deception" : "persuasion", 1, state.time, 25);
+        if (rng.chance(chance)) {
+          leave2();
+          return [def.behaviour === "killer" ? `"...Get out of here. If we see you again, you're fish food."` : "Somehow you talk fast enough. They lose interest and wave you off."];
+        }
+        p.fight = startFight(p, g, "them");
+        p.encounter = null;
+        return ["They're not buying it."];
+      }
+    }
+  }
+  var FORAGE = {
+    edge: [["fruit", 0.5], ["vegetables", 0.4], ["firewood", 1]],
+    deep: [["fruit", 0.6], ["vegetables", 0.6], ["firewood", 1.2]],
+    beach: [["fish", 0.6], ["firewood", 0.6], ["salt", 0.15]],
+    cliffs: [["eggs", 0.3], ["fish", 0.3]],
+    farmland: [["vegetables", 0.2]]
+  };
+  function mapActions(state) {
+    const p = state.player;
+    if (!p.map) return [];
+    const { x, y } = p.map;
+    const t = terrainAt(state.island, x, y);
+    const site = siteAt(state, x, y);
+    const d = toDate(state.time);
+    const season = d.season;
+    const acts = [];
+    const add = (a) => acts.push({ ...a, blocked: a.blocked ?? null });
+    if (atVillage(state)) {
+      add({ id: "enter", label: "Go into the village", detail: "Back to the streets you know.", minutes: 5, activity: { kind: "travel", effort: 1 }, run: (s) => [enterVillage(s)] });
+    }
+    const food = edibleInInventory(p);
+    if (food.length) add({ id: "eat", label: "Eat from your bag", detail: `Eat until full (${food.map((g) => GOODS[g].name.toLowerCase()).join(", ")}).`, minutes: 20, activity: { kind: "rest", effort: 0.7 }, blocked: p.needs.hunger > 92 ? "You're not hungry." : null, run: () => [eatFromBag(p)] });
+    if (p.health.injuries.some((i) => i.bleeding > 0 || !i.treated && i.kind !== "infection" && i.kind !== "venom")) {
+      add({ id: "bandage", label: "Bandage your wounds", detail: "Uses a bandage. First Aid makes it work better.", minutes: 15, activity: { kind: "rest", effort: 0.7 }, blocked: (p.inventory.bandages ?? 0) >= 1 ? null : "You have no bandages.", run: (s, r) => [bandage(s, r, p)] });
+    }
+    if ((p.inventory.medicine ?? 0) >= 1 && p.health.injuries.some((i) => (i.kind === "infection" || i.kind === "venom") && !i.treated)) {
+      add({ id: "medicine", label: "Take medicine", detail: "Fights venom and fever.", minutes: 5, activity: { kind: "rest", effort: 0.6 }, run: () => {
+        p.inventory.medicine = (p.inventory.medicine ?? 0) - 1;
+        if ((p.inventory.medicine ?? 0) < 0.01) delete p.inventory.medicine;
+        for (const i of p.health.injuries) if (i.kind === "infection" || i.kind === "venom") i.treated = true;
+        return ["You take the medicine. The burning eases."];
+      } });
+    }
+    add({ id: "wait", label: "Wait an hour", detail: "Stay where you are and watch.", minutes: 60, activity: { kind: "idle", effort: 0.8 }, run: () => [] });
+    add({ id: "hide", label: "Hide and watch (1 h)", detail: "Keep low and quiet. Harder for anything to notice you.", minutes: 60, activity: { kind: "rest", effort: 0.6 }, run: (s) => {
+      trainSkill(s.player, "stealth", 0.8, s.time, 25);
+      return ["You stay hidden for an hour."];
+    } });
+    add({
+      id: "careful",
+      label: p.map.careful ? "Stop searching carefully" : "Search carefully as you walk",
+      detail: "Slower, but you notice more and find hidden places.",
+      minutes: 0,
+      activity: { kind: "idle", effort: 0.8 },
+      run: (s) => {
+        s.player.map.careful = !s.player.map.careful;
+        return [s.player.map.careful ? "You'll move slowly and search as you go." : "You'll move at your normal pace."];
+      }
+    });
+    const forage = FORAGE[t];
+    if (forage) {
+      add({
+        id: "forage",
+        label: t === "beach" ? "Comb the beach" : "Forage",
+        detail: t === "beach" ? "Shellfish, driftwood, whatever the sea left." : "Berries, roots, mushrooms, dead wood.",
+        minutes: 90,
+        activity: { kind: "work", effort: 1.1 },
+        blocked: t === "beach" && site?.kind === "tidePools" && !shoalsOpen(state) ? "The tide's in; the pools are under water." : null,
+        run: (s, r) => forageRun(s, r, forage, season, site?.kind === "herbGlade" || site?.kind === "tidePools")
+      });
+    }
+    if (t === "edge" || t === "deep" || t === "farmland") {
+      add({ id: "hunt", label: "Look for game", detail: "Search for tracks. Snares help with small game.", minutes: 90, activity: { kind: "work", effort: 1.2 }, run: (s, r) => huntSearch(s, r) });
+    }
+    if (t === "beach" || t === "cliffs") {
+      add({ id: "fish", label: "Fish from the rocks", detail: "A line and some patience.", minutes: 120, activity: { kind: "work", effort: 0.8 }, blocked: state.weather.kind === "Storm" ? "Not in a storm." : null, run: (s, r) => fishRun(s, r) });
+    }
+    if (site?.kind === "wreck") {
+      add({ id: "salvage", label: "Salvage the wreck", detail: "Best after a storm. Only at low tide.", minutes: 120, activity: { kind: "work", effort: 1.5 }, blocked: shoalsOpen(state) ? null : "The tide is in.", run: (s, r) => salvageRun(s, r) });
+    }
+    if (site?.kind === "beeTrees") {
+      add({ id: "honey", label: "Take honey", detail: "You will get stung. Bears like honey too.", minutes: 45, activity: { kind: "work", effort: 1.3 }, run: (s, r) => honeyRun(s, r) });
+    }
+    if (site?.kind === "seaCave") {
+      add({ id: "cave", label: "Search the sea cave", detail: "Things wash in. Get out before the tide comes back.", minutes: 60, activity: { kind: "work", effort: 1.2 }, blocked: shoalsOpen(state) ? null : "The cave is flooded.", run: (s, r) => caveRun(s, r) });
+    }
+    if (site?.kind === "hermitHut") {
+      add({ id: "hermit", label: "Knock on the hermit's door", detail: "Someone lives out here alone.", minutes: 30, activity: { kind: "social", effort: 0.6 }, run: (s, r) => hermitRun(s, r) });
+    }
+    if (t !== "village" && t !== "shoals") {
+      if (!p.camp) {
+        add({ id: "camp", label: hasKit(p, "tinderbox") ? "Make camp (with a fire)" : "Make camp", detail: hasKit(p, "tinderbox") ? "A fire keeps animals away and you warm, but people can see it." : "No tinderbox: no fire.", minutes: 30, activity: { kind: "work", effort: 1 }, run: (s) => makeCamp(s, true) });
+        if (hasKit(p, "tinderbox")) add({ id: "campDark", label: "Make a dark camp", detail: "No fire. Colder, but nobody sees you from afar.", minutes: 20, activity: { kind: "work", effort: 1 }, run: (s) => makeCamp(s, false) });
+      } else {
+        const wake = d.hour < 6 ? 6 * 60 - (d.hour * 60 + d.minute) : 24 * 60 - (d.hour * 60 + d.minute) + 6 * 60;
+        const q = Math.min(0.95, 0.45 + p.skills.camping.level / 100 + (hasKit(p, "bedroll") ? 0.25 : 0) - (p.camp.fire ? 0 : 0.1) - (state.weather.kind === "Rain" || state.weather.kind === "Storm" ? 0.15 : 0));
+        add({
+          id: "sleep",
+          label: "Sleep at camp",
+          detail: `Until 6:00 (at most 10 hours). Sleep quality ${Math.round(q * 100)}%.`,
+          minutes: Math.max(60, Math.min(600, wake)),
+          activity: { kind: "sleep", effort: 0, sleepQuality: q },
+          blocked: p.needs.energy > 75 && d.hour >= 7 && d.hour < 20 ? "You're not tired enough." : null,
+          run: (s) => {
+            trainSkill(s.player, "camping", 1.5, s.time, 30);
+            return ["You wake at your camp."];
+          }
+        });
+        add({ id: "breakCamp", label: "Break camp", detail: "Pack up.", minutes: 10, activity: { kind: "work", effort: 1 }, run: (s) => {
+          s.player.camp = null;
+          return ["You pack up your camp."];
+        } });
+      }
+    }
+    void SITES;
+    return acts;
+  }
+  function performMapAction(state, rng, a) {
+    const p = state.player;
+    if (a.blocked) return { minutes: 0, messages: [a.blocked], interrupt: null, alert: null, lines: [] };
+    if (a.minutes === 0 || a.id === "enter") {
+      const lines2 = a.run(state, rng);
+      if (a.minutes) advancePlayer(state, rng, a.minutes, a.activity);
+      return { minutes: a.minutes, messages: [], interrupt: null, alert: null, lines: lines2 };
+    }
+    p.map.path = [];
+    const r = islandTick(state, rng, a.minutes, a.activity, a.id === "hide");
+    if (r.interrupt === "encounter" || r.interrupt === "dead" || r.interrupt === "collapse") return { ...r, lines: [`(${a.label}: interrupted.)`] };
+    const lines = a.run(state, rng);
+    for (const l of lines) addLog(state, "you", l);
+    return { ...r, lines };
+  }
+  function forageRun(state, rng, table, season, rich) {
+    const p = state.player;
+    const skill = p.skills.foraging.level + p.skills.herbalism.level * 0.5 + p.attributes.perception.level * 0.5;
+    const seasonMult = season === "Winter" ? 0.3 : season === "Autumn" ? 1.4 : season === "Spring" ? 0.8 : 1.1;
+    const got = [];
+    for (const [good, base] of table) {
+      let q = base * (0.4 + skill / 40) * seasonMult * (rich ? 1.8 : 1) * (0.5 + rng.next());
+      if (good === "firewood" || good === "salt") q = base * (0.6 + rng.next() * 0.6);
+      q = Math.round(q * 10) / 10;
+      if (q >= 0.1) {
+        p.inventory[good] = Math.round(((p.inventory[good] ?? 0) + q) * 10) / 10;
+        got.push(`${q} ${GOODS[good].name.toLowerCase()}`);
+      }
+    }
+    if (rich && rng.chance(0.25 + p.skills.herbalism.level / 100)) {
+      p.inventory.medicine = (p.inventory.medicine ?? 0) + 1;
+      got.push("a handful of bitterroot (works like medicine)");
+    }
+    trainSkill(p, "foraging", 1.5, state.time, 30);
+    trainSkill(p, "herbalism", 0.5, state.time, 25);
+    return got.length ? [`You gathered ${got.join(", ")}.`] : ["You found nothing worth carrying."];
+  }
+  function huntSearch(state, rng) {
+    const p = state.player;
+    const { x, y } = p.map;
+    const t = terrainAt(state.island, x, y);
+    const skill = p.skills.hunting.level + p.skills.tracking.level + p.attributes.perception.level * 0.5;
+    trainSkill(p, "tracking", 1.2, state.time, 30);
+    trainSkill(p, "hunting", 0.8, state.time, 30);
+    const lines = [];
+    if (hasKit(p, "snares") && rng.chance(0.25 + p.skills.trapping.level / 100)) {
+      const q = Math.round((0.6 + rng.next() * 0.6) * 10) / 10;
+      p.inventory.meat = Math.round(((p.inventory.meat ?? 0) + q) * 10) / 10;
+      lines.push(`Your snares caught a rabbit: ${q} kg of meat.`);
+      trainSkill(p, "trapping", 1.5, state.time, 30);
+    }
+    const dusk = toDate(state.time).hour < 9 || toDate(state.time).hour >= 17;
+    const chance = Math.min(0.85, 0.2 + skill / 120 + (dusk ? 0.15 : 0));
+    if (!rng.chance(chance)) return [...lines, "You find old tracks, but nothing fresh."];
+    const prey = t === "farmland" ? "rabbit" : t === "deep" ? rng.pick(["deer", "deer", "boar", "rabbit"]) : rng.pick(["rabbit", "rabbit", "deer"]);
+    const g = makeGroup(state, rng, prey, { x, y }, { x, y, r: 2.2 });
+    if (!g) return [...lines, "You find fresh tracks, but lose them."];
+    if (Math.hypot(g.x - (x + 0.5), g.y - (y + 0.5)) < 0.8) {
+      g.x = x + 1.6;
+      g.y = y + 0.5;
+    }
+    g.seen = true;
+    state.island.groups.push(g);
+    return [...lines, `Fresh tracks. You spot ${groupName(g)} to the ${direction(state, g)}. Stalk it from the map (click it).`];
+  }
+  function stalk(state, rng, groupId) {
+    const p = state.player;
+    const g = groupAt(state, groupId);
+    if (!g || !p.map) return ["It's gone."];
+    const def = cdef(g);
+    const d = Math.hypot(g.x - (p.map.x + 0.5), g.y - (p.map.y + 0.5));
+    if (d > 2.5) return ["It's too far. Get closer first."];
+    const cover = TERRAIN[terrainAt(state.island, p.map.x, p.map.y)].cover;
+    const chance = Math.max(0.05, Math.min(0.9, 0.35 + p.skills.stealth.level / 120 + p.skills.hunting.level / 150 + cover * 0.3 - def.sight / 12 - (g.aware ? 0.4 : 0)));
+    advancePlayer(state, rng, Math.round(10 + d * 10), { kind: "travel", effort: 1.2 });
+    trainSkill(p, "stealth", 1, state.time, 25);
+    if (!rng.chance(chance)) {
+      g.aware = true;
+      if (def.behaviour === "flee") {
+        g.state = "flee";
+        return [`The ${def.name.toLowerCase()} hears you and bolts.`];
+      }
+      p.fight = startFight(p, g, null, def.behaviour === "defend");
+      return [`The ${def.name.toLowerCase()} turns to face you.`];
+    }
+    p.fight = startFight(p, g, "you", def.behaviour === "flee" || def.behaviour === "defend");
+    return [`You creep close without a sound, and strike.`];
+  }
+  function fishRun(state, rng) {
+    const p = state.player;
+    const q = Math.round(Math.max(0, (0.3 + p.skills.fishing.level / 30) * (0.4 + rng.next()) * state.village.resources.fish) * 10) / 10;
+    trainSkill(p, "fishing", 1.5, state.time, 35);
+    if (q < 0.2) return ["Not a single bite."];
+    p.inventory.fish = Math.round(((p.inventory.fish ?? 0) + q) * 10) / 10;
+    return [`You caught ${q} kg of fish.`];
+  }
+  function salvageRun(state, rng) {
+    const p = state.player;
+    const fresh2 = toDate(state.time).dayIndex - state.island.lastStorm <= 3;
+    const lines = [];
+    const rolls = fresh2 ? 3 : 1;
+    const table = [["rope", 1], ["timber", 1], ["iron", 0.5], ["cloth", 0.5], ["tools", 0.4], ["rum", 0.4]];
+    for (let i = 0; i < rolls; i++) {
+      if (!rng.chance(0.45 + p.attributes.perception.level / 200)) continue;
+      const [good, q] = rng.pick(table);
+      p.inventory[good] = Math.round(((p.inventory[good] ?? 0) + q) * 10) / 10;
+      lines.push(`${q} ${GOODS[good].name.toLowerCase()}`);
+    }
+    if (fresh2 && rng.chance(0.1)) {
+      p.combat.gear.push({ uid: p.combat.nextGearId++, id: "cutlass", quality: 0.7, edge: 30 });
+      lines.push("a rusty cutlass");
+    }
+    if (rng.chance(fresh2 ? 0.25 : 0.1)) {
+      const c2 = rng.int(5, 40);
+      p.money += c2;
+      lines.push(`${c2} b in old coins`);
+    }
+    if (rng.chance(0.08)) lines.push(`and a nasty cut: ${injure(p, rng, "cut")}`);
+    trainAttribute(p, "strength", 0.6, state.time, 30);
+    trainSkill(p, "swimming", 0.8, state.time, 30);
+    return lines.length ? [`From the wreck you salvage: ${lines.join(", ")}.`] : [fresh2 ? "The storm stirred things up, but you find nothing useful." : "Picked clean. Maybe after the next storm."];
+  }
+  function honeyRun(state, rng) {
+    const p = state.player;
+    const q = Math.round((0.5 + rng.next() * 1.5) * 10) / 10;
+    p.inventory.honey = Math.round(((p.inventory.honey ?? 0) + q) * 10) / 10;
+    const lines = [`You get ${q} jars' worth of honey.`];
+    if (rng.chance(0.6 - p.skills.foraging.level / 200)) lines.push(`You're stung all over: ${injure(p, rng, "bruise")}.`);
+    if (rng.chance(0.15) && state.island.sites.some((s) => s.kind === "bearCave")) {
+      const g = makeGroup(state, rng, "bear", { x: p.map.x, y: p.map.y }, { x: p.map.x, y: p.map.y, r: 4 });
+      if (g) {
+        state.island.groups.push(g);
+        lines.push("Somewhere close, something big snorts.");
+      }
+    }
+    return lines;
+  }
+  function caveRun(state, rng) {
+    const p = state.player;
+    const lines = [];
+    if (rng.chance(0.3)) {
+      const c2 = rng.int(2, 30);
+      p.money += c2;
+      lines.push(`You find ${c2} b in coins wedged between rocks.`);
+    }
+    if (rng.chance(0.3)) {
+      p.inventory.rope = (p.inventory.rope ?? 0) + 1;
+      lines.push("A coil of washed-up rope.");
+    }
+    if (rng.chance(0.2)) {
+      p.inventory.fish = (p.inventory.fish ?? 0) + 1;
+      lines.push("A fish trapped in a pool.");
+    }
+    if (rng.chance(0.15) && !shoalsOpen(state)) lines.push(`The water rises fast. You scramble out: ${injure(p, rng, "cut")}.`);
+    trainSkill(p, "climbing", 1.2, state.time, 30);
+    return lines.length ? lines : ["Wet rocks, crabs, nothing else."];
+  }
+  function hermitRun(state, rng) {
+    const p = state.player;
+    const lines = [rng.pick([
+      'An old man opens the door a crack. "Go home, child. The woods eat children." He gives you a strip of dried meat anyway.',
+      'The hermit studies you for a long time. "Wolves come from the north at night. Remember that."',
+      "A woman with burn scars lets you sit by her fire. She says she used to sail. She won't say with whom."
+    ])];
+    p.inventory.meat = (p.inventory.meat ?? 0) + 0.3;
+    p.needs.stress = Math.max(0, p.needs.stress - 5);
+    return lines;
+  }
+  function makeCamp(state, fire) {
+    const p = state.player;
+    const lit = fire && hasKit(p, "tinderbox");
+    p.camp = { x: p.map.x, y: p.map.y, fire: lit };
+    trainSkill(p, "camping", 1, state.time, 25);
+    return [lit ? "You build a small shelter and get a fire going." : "You make a cold camp in the shadows."];
   }
 
   // src/systems/people/conversation.ts
@@ -6139,6 +8388,8 @@ ${e.stack ?? ""}` : String(e);
       this.speed = 0;
       this.timer = null;
       this.screen = null;
+      /** Messages from time passing on the island (shown on the map). */
+      this.mapMessages = [];
     }
     start(s) {
       this.state = s;
@@ -6165,7 +8416,24 @@ ${e.stack ?? ""}` : String(e);
       const beforeHour = toDate(this.state.time).hour;
       const p = this.state.player;
       let days;
-      if (p && !p.dead) {
+      if (p && !p.dead && (p.fight || p.encounter || p.captive)) {
+        this.setSpeed(0);
+        return;
+      }
+      if (p && !p.dead && p.map) {
+        const day0 = Math.floor(this.state.time / 1440);
+        const r = islandTick(this.state, this.rng, minutes);
+        days = Math.floor(this.state.time / 1440) - day0;
+        if (r.messages.length) this.mapMessages.push(...r.messages.filter(Boolean));
+        if (this.mapMessages.length > 12) this.mapMessages.splice(0, this.mapMessages.length - 12);
+        if (r.interrupt) {
+          this.setSpeed(0);
+          if (r.interrupt === "collapse" || r.interrupt === "dead") this.afterInterrupt(r.interrupt, r.messages[r.messages.length - 1] ?? null);
+          this.persist();
+          this.screen?.render();
+          return;
+        }
+      } else if (p && !p.dead) {
         const r = advancePlayer(this.state, this.rng, minutes, { kind: "idle", effort: 0.8 });
         days = r.days;
         if (r.interrupted) this.afterInterrupt(r.interrupted, r.message);
@@ -6205,6 +8473,22 @@ ${e.stack ?? ""}` : String(e);
     }
     goTo(loc) {
       return this.run(() => travel(this.state, this.rng, loc));
+    }
+    /** Run a game change that may take time or start a fight; persist and redraw. */
+    doIt(fn) {
+      if (!this.state || !this.rng) return [];
+      try {
+        const out = fn() ?? [];
+        this.state.rngState = this.rng.getState();
+        if (this.state.player?.dead) this.setSpeed(0);
+        this.persist();
+        this.screen?.render();
+        return out;
+      } catch (e) {
+        this.setSpeed(0);
+        showError(e);
+        return [];
+      }
     }
     /** Run a quick player change (buying, selling) and redraw. */
     change(fn) {
@@ -6384,6 +8668,7 @@ ${e.stack ?? ""}` : String(e);
       world: { outside, trader: null, nextTraderDay: 0 },
       player: null,
       people: emptyPeople(),
+      island: emptyIsland(),
       log: []
     };
     void CLASS_IDS;
@@ -6394,6 +8679,7 @@ ${e.stack ?? ""}` : String(e);
     }
     state.village.shortages = [];
     state.people = generatePeople(state);
+    state.island = generateIsland(state);
     startOfDay(state, rng, 0, true);
     state.time = START_MINUTE;
     state.log = [{ t: START_MINUTE, kind: "village", text: `You wake up in ${village.name}, ${describeVillage(village)}` }];
@@ -6728,18 +9014,18 @@ ${e.stack ?? ""}` : String(e);
     known.sort((a, b) => b.player.closeness - a.player.closeness);
     const rows = known.map((n) => {
       const w = whereIs(state, n);
-      const where = n.player.known.includes("schedule") || n.household === PLAYER_HOUSEHOLD ? w ? `${LOCATIONS[w.at].name} (${doingText(w)})` : "?" : "?";
+      const where2 = n.player.known.includes("schedule") || n.household === PLAYER_HOUSEHOLD ? w ? `${LOCATIONS[w.at].name} (${doingText(w)})` : "?" : "?";
       const facts = [];
       if (n.player.known.includes("likes")) facts.push(`\u2665 ${goodList(n.likes)}`);
       if (n.player.known.includes("dislikes")) facts.push(`\u2717 ${goodList(n.dislikes)}`);
       if (n.player.known.includes("goal")) facts.push(`dream: ${GOALS[n.goal].name.toLowerCase()}`);
       const q = n.player.quest;
       const quest = q ? q.status === "offered" ? "asked you a favour" : q.status === "active" ? `you promised to ${questSummary(state, n)}` : q.status === "done" ? "favour done" : "promise broken" : "";
-      const canGo = w && where !== "?" && w.at !== state.player?.location;
+      const canGo = w && where2 !== "?" && w.at !== state.player?.location;
       return `<tr>
       <td><b>${esc(displayName(state, n))}</b><div class="fine">${esc(jobName(n))}</div></td>
       <td>${levelTag(n)}<div>${bar((n.player.closeness + 100) / 200, n.player.closeness.toFixed(1))}</div></td>
-      <td class="fine" title="${where !== "?" ? esc(routineText(state, n)) : "Ask them about themselves to learn their routine."}">${esc(where)}${canGo ? ` <button class="mini" data-go="${w.at}">Go</button>` : ""}</td>
+      <td class="fine" title="${where2 !== "?" ? esc(routineText(state, n)) : "Ask them about themselves to learn their routine."}">${esc(where2)}${canGo ? ` <button class="mini" data-go="${w.at}">Go</button>` : ""}</td>
       <td class="fine">${esc(facts.join(" \xB7 "))}</td>
       <td class="fine">${esc(quest)}</td>
     </tr>`;
@@ -6776,6 +9062,718 @@ ${e.stack ?? ""}` : String(e);
   </section></div>`;
   }
 
+  // src/systems/combat/outcomes.ts
+  function where(state) {
+    const p = state.player;
+    if (!p.map) return "the village";
+    return `the ${TERRAIN[terrainAt(state.island, p.map.x, p.map.y)].name.toLowerCase()}`;
+  }
+  function finishFight(state, rng, f) {
+    const p = state.player;
+    const def = CREATURES[f.foes[0].creature];
+    const lines = [];
+    let title = "";
+    const minutes = Math.max(1, Math.round(f.turn * 0.5));
+    const used = f.maxStamina - f.stamina;
+    p.needs.energy = Math.max(1, p.needs.energy - used * 0.15);
+    const mult = f.result === "won" ? 1 : f.result === "lost" ? 0.5 : 0.3;
+    for (const [s, xp] of Object.entries(f.xp)) {
+      const got = gainStyleXp(p, s, xp * mult * 4);
+      if (got >= 1) lines.push(`+${got.toFixed(0)} ${s === "brawler" ? "Brawler" : "Swordsman"} XP.`);
+    }
+    const g = f.groupId !== null ? groupAt(state, f.groupId) : void 0;
+    if (g) {
+      const left = f.foes.map((x, i) => ({ x, i })).filter(({ x }) => !x.out || x.out === "fled");
+      if (!left.length || f.result === "won") removeGroup(state, g.id);
+      else {
+        g.hp = left.map(({ x }) => Math.max(1, x.hp));
+        g.weapons = left.map(({ x }) => x.weapon);
+        g.aware = f.result !== "fled";
+        g.state = f.result === "fled" ? "wander" : g.state;
+      }
+    }
+    if (f.result === "won") {
+      title = f.hunt ? "A good hunt" : "You won";
+      const down = f.foes.filter((x) => x.out === "dead" || x.out === "ko");
+      count(p, "wins");
+      if (!weaponOf(p)) count(p, "unarmedWins");
+      if (def.human && f.foes.some((x) => x.weapon)) count(p, "armedWins");
+      if (f.foes.length >= 2) count(p, "groupWins");
+      const loot = {};
+      for (const x of down) {
+        const d = CREATURES[x.creature];
+        for (const [good, [lo, hi]] of Object.entries(d.drops)) {
+          const q = Math.round((lo + rng.next() * (hi - lo)) * 10) / 10;
+          if (q > 0) loot[good] = (loot[good] ?? 0) + q;
+        }
+        if (d.human) {
+          const coins = rng.int(3, 25);
+          p.money += coins;
+          lines.push(`You find ${coins} b on the ${d.name.toLowerCase()}.`);
+          if (x.weapon && rng.chance(0.5)) {
+            p.combat.gear.push({ uid: p.combat.nextGearId++, id: x.weapon, quality: 0.7 + rng.next() * 0.2, edge: 60 });
+            lines.push(`You take their ${GEAR[x.weapon].name.toLowerCase()}.`);
+          }
+        }
+      }
+      for (const [good, q] of Object.entries(loot)) {
+        p.inventory[good] = Math.round(((p.inventory[good] ?? 0) + q) * 10) / 10;
+        lines.push(`You take ${q} ${GOODS[good].unit}${q === 1 ? "" : "s"} of ${GOODS[good].name.toLowerCase()}.`);
+        trainSkill(p, "butchery", 0.8, state.time, 20);
+      }
+      if (def.tier >= 3 && !f.hunt) {
+        deed(state, "tough", def.tier * 1.5, [], void 0);
+        remember(p, `Beat ${f.foes.length > 1 ? `${f.foes.length} ${def.plural}` : `a ${def.name.toLowerCase()}`} in ${where(state)}`);
+      }
+      addLog(state, "you", `You ${f.hunt ? "brought down" : "beat"} ${f.foes.length > 1 ? `${f.foes.length} ${def.plural}` : `a ${def.name.toLowerCase()}`} in ${where(state)}.`);
+    } else if (f.result === "fled") {
+      title = "You got away";
+      lines.push("Your heart is pounding, but you're out of reach.");
+      escapeStep(state, f);
+    } else if (f.result === "surrendered") {
+      title = "You gave up";
+      lines.push(...robbed(state, rng, "They take what you have and shove you to the ground."));
+      if (g) {
+        g.state = "wander";
+        g.aware = false;
+        const home = state.island.sites.find((s) => s.id === g.home);
+        if (home) {
+          g.tx = home.x + 0.5;
+          g.ty = home.y + 0.5;
+        }
+      }
+    } else if (f.result === "lost") {
+      const out = knockedOut(state, rng, f);
+      title = out.title;
+      lines.push(...out.lines);
+    }
+    const found = checkDiscoveries(p);
+    for (const m of found) lines.push(`You've worked out a new move through practice: ${m}!`);
+    if (!p.dead && !p.captive && f.result !== "lost") advancePlayer(state, rng, minutes, { kind: "train", effort: 2 });
+    p.fight = null;
+    p.encounter = null;
+    void currentStyle;
+    return { lines, title };
+  }
+  function escapeStep(state, f) {
+    const p = state.player;
+    const g = f.groupId !== null ? groupAt(state, f.groupId) : void 0;
+    if (!p.map || !g) return;
+    const dx = p.map.x + 0.5 - g.x, dy = p.map.y + 0.5 - g.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const nx = Math.round(p.map.x + dx / d * 2), ny = Math.round(p.map.y + dy / d * 2);
+    if (terrainAt(state.island, nx, ny) !== "sea") {
+      p.map.x = nx;
+      p.map.y = ny;
+    }
+    p.map.path = [];
+    g.aware = false;
+    g.state = "wander";
+  }
+  function robbed(state, rng, how) {
+    const p = state.player;
+    const lines = [how];
+    const took = Math.floor(p.money * (0.7 + rng.next() * 0.3));
+    if (took > 0) {
+      p.money -= took;
+      lines.push(`They took ${took} b.`);
+    }
+    const w = weaponOf(p);
+    if (w && rng.chance(0.5)) {
+      p.combat.gear = p.combat.gear.filter((x) => x.uid !== w.uid);
+      p.combat.equipped.weapon = null;
+      lines.push(`They took your ${GEAR[w.id].name.toLowerCase()} too.`);
+    }
+    remember(p, `Robbed in ${where(state)}`);
+    return lines;
+  }
+  function knockedOut(state, rng, f) {
+    const p = state.player;
+    const def = CREATURES[f.foes[0].creature];
+    const lines = [];
+    const day = toDate(state.time).dayIndex;
+    const label = f.foes.length > 1 ? def.plural : `a ${def.name.toLowerCase()}`;
+    if (p.dead) return { title: "Dead", lines };
+    const crisis = p.health.blood <= 0 || p.health.parts.head <= -10 || p.health.parts.chest <= -20;
+    if (crisis) {
+      die2(state, `Killed by ${label} in ${where(state)}.`);
+      return { title: "Dead", lines };
+    }
+    remember(p, `Knocked out by ${label} in ${where(state)}`);
+    if (!def.human) {
+      const near = p.map ? Math.hypot(p.map.x - state.island.vx, p.map.y - state.island.vy) : 0;
+      const daylight = toDate(state.time).hour >= 7 && toDate(state.time).hour < 19;
+      let chance = (near < 5 ? 0.35 : near < 9 ? 0.12 : 0.03) * (daylight ? 1 : 0.4);
+      if (playerFamily(state).length && near < 7) chance += 0.08;
+      const friends = living(state).filter((n) => n.player.closeness >= 55).length;
+      chance += Math.min(0.1, friends * 0.03);
+      if (!def.mauls) chance = 0.9;
+      if (rng.chance(chance)) {
+        const pool = [...playerFamily(state), ...living(state).filter((n) => n.player.closeness >= 25), ...living(state).filter((n) => n.profession === "hunter" || n.profession === "woodcutter")];
+        const rescuer = pool.length ? rng.pick(pool) : null;
+        const who = rescuer ? `${rescuer.first} ${rescuer.family}` : "A passing woodcutter";
+        for (const x of f.foes) x.out = "fled";
+        lines.push(`${who} heard the noise and drove ${label} off. You were carried back to the village.`);
+        if (rescuer) rescuer.player.memories.push("saved my life");
+        p.map = null;
+        p.location = state.village.locations.includes("clinic") ? "clinic" : "lanes";
+        for (const i of p.health.injuries) {
+          i.bleeding = 0;
+          i.treated = true;
+        }
+        p.health.blood = Math.max(p.health.blood, 35);
+        advancePlayer(state, rng, 8 * 60, { kind: "sleep", effort: 0, sleepQuality: 0.4 });
+        remember(p, `Rescued by ${who}`);
+        addLog(state, "you", `${who} saved you from ${label}.`);
+        return { title: "Saved", lines };
+      }
+      die2(state, `Mauled to death by ${label} in ${where(state)}, ${daylight ? "with nobody near enough to hear" : "alone in the dark"}.`);
+      return { title: "Dead", lines };
+    }
+    if (def.behaviour === "killer") {
+      const r = rng.next();
+      if (r < 0.55) {
+        die2(state, `Silenced by ${label} in ${where(state)}. They don't leave witnesses.`);
+        return { title: "Dead", lines };
+      }
+      lines.push("You come to as you hit the water. They threw you off the rocks.");
+      if (rng.chance(0.25 + p.skills.swimming.level / 60)) {
+        lines.push("Somehow you swim, choking, until your feet touch sand.");
+        lines.push(...robbed(state, rng, "Your pockets are empty."));
+        if (p.map) {
+          const beach = nearestBeach(state);
+          if (beach) {
+            p.map.x = beach.x;
+            p.map.y = beach.y;
+          }
+          p.map.path = [];
+        }
+        advancePlayer(state, rng, 4 * 60, { kind: "sleep", effort: 0, sleepQuality: 0.3 });
+        return { title: "Washed ashore", lines };
+      }
+      die2(state, `Drowned after ${label} threw you into the sea from ${where(state)}.`);
+      return { title: "Dead", lines };
+    }
+    lines.push(...robbed(state, rng, "You wake up with a split lip and empty pockets."));
+    const camp = state.island.sites.find((s) => s.kind === "banditCamp");
+    if (camp && def.behaviour === "robber" && rng.chance(0.4)) {
+      p.captive = { by: f.foes[0].creature, siteId: camp.id, since: day, ransom: 40 + rng.int(0, 60), escapes: 0, worked: 0 };
+      if (p.map) {
+        p.map.x = camp.x;
+        p.map.y = camp.y;
+        p.map.path = [];
+      }
+      lines.push("They don't leave you, though. They tie your hands and drag you to their camp.");
+      remember(p, "Captured by bandits");
+      addLog(state, "you", "You were captured by bandits.");
+      return { title: "Captured", lines };
+    }
+    lines.push("You come to an hour later, alone.");
+    advancePlayer(state, rng, 60, { kind: "sleep", effort: 0, sleepQuality: 0.3 });
+    if (p.health.injuries.some((i) => i.bleeding > 3)) lines.push("You're bleeding badly. Bandage it, or get to the clinic.");
+    return { title: "Robbed", lines };
+  }
+  function nearestBeach(state) {
+    const is = state.island;
+    const p = state.player;
+    let best = null;
+    let bd = Infinity;
+    for (let y = 0; y < is.h; y++)
+      for (let x = 0; x < is.w; x++) {
+        if (terrainAt(is, x, y) !== "beach") continue;
+        const d = Math.hypot(x - (p.map?.x ?? 0), y - (p.map?.y ?? 0));
+        if (d < bd) {
+          bd = d;
+          best = { x, y };
+        }
+      }
+    return best;
+  }
+  function captiveDay(state, rng, choice) {
+    const p = state.player;
+    const c2 = p.captive;
+    const lines = [];
+    if (choice === "escape") {
+      const chance = 0.1 + p.skills.lockpicking.level / 120 + p.skills.stealth.level / 150 + p.attributes.agility.level / 200 + c2.worked * 0.03;
+      if (rng.chance(chance)) {
+        lines.push("You work the ropes loose, wait for the guard to nod off, and slip into the trees. You're free.");
+        p.captive = null;
+        remember(p, "Escaped from the bandit camp");
+        deed(state, "tough", 3, []);
+        trainSkill(p, "stealth", 2, state.time, 30);
+        if (p.map) p.map.path = [];
+        advancePlayer(state, rng, 60, { kind: "travel", effort: 1.5 });
+        return lines;
+      }
+      c2.escapes++;
+      lines.push("They catch you before you reach the trees. The beating that follows is thorough.");
+      p.health.parts.chest -= 6;
+      p.health.parts.head -= 4;
+      advancePlayer(state, rng, 24 * 60, { kind: "rest", effort: 0.5 });
+      return lines;
+    }
+    if (choice === "work") {
+      c2.worked++;
+      lines.push(rng.pick(["You haul water and firewood all day. They feed you scraps.", "You scrub pots and carry loot. You learn where the lookouts stand.", "You chop wood for the camp. One of them almost seems friendly."]));
+      p.needs.hunger = Math.min(100, p.needs.hunger + 40);
+      advancePlayer(state, rng, 24 * 60, { kind: "work", effort: 1.2 });
+      if (c2.worked >= 6 && rng.chance(0.25)) {
+        lines.push(`"You've earned your keep. Get lost, and don't bring the militia." They cut you loose.`);
+        p.captive = null;
+      }
+      return lines;
+    }
+    const fam = playerFamily(state);
+    const familyMoney = fam.reduce((s, n) => s + n.money, 0);
+    advancePlayer(state, rng, 24 * 60, { kind: "rest", effort: 0.6 });
+    p.needs.hunger = Math.min(100, p.needs.hunger + 15);
+    const days = toDate(state.time).dayIndex - c2.since;
+    if (fam.length && familyMoney >= c2.ransom && days >= 2) {
+      let left = c2.ransom;
+      for (const n of fam) {
+        const pay = Math.min(n.money, left);
+        n.money -= pay;
+        left -= pay;
+        n.player.closeness = Math.max(-100, n.player.closeness - 8);
+        n.mood = Math.max(0, n.mood - 20);
+      }
+      lines.push(`Your family paid the ransom: ${c2.ransom} b. It was everything they had saved.`);
+      p.captive = null;
+      p.map = null;
+      p.location = "lanes";
+      remember(p, "Ransomed by your family");
+      return lines;
+    }
+    const friend = living(state).find((n) => n.player.closeness >= 55 && n.money >= c2.ransom);
+    if (friend && days >= 3 && rng.chance(0.5)) {
+      friend.money -= c2.ransom;
+      lines.push(`${friend.first} ${friend.family} paid your ransom: ${c2.ransom} b. You owe them more than money now.`);
+      p.captive = null;
+      p.map = null;
+      p.location = "square";
+      return lines;
+    }
+    lines.push(days > 6 ? "Nobody's coming. You'll have to get yourself out." : "You wait, tied to a post. Nobody comes today.");
+    if (p.needs.hunger < 20) lines.push("You're starving.");
+    return lines;
+  }
+  function deathHint(cause) {
+    const c2 = cause.toLowerCase();
+    if (c2.includes("wolves") || c2.includes("wild dogs")) return "Packs hunt at night and go for the weak. Travel by day, keep a fire at camp, and don't fight a pack alone.";
+    if (c2.includes("bear")) return "Running from a bear doesn't work. Avoid the Deepwood near caves and bee trees, especially in autumn.";
+    if (c2.includes("boar") || c2.includes("one-tusk")) return "Boars charge and keep charging. Fight them from cover, or not at all, until you're much stronger.";
+    if (c2.includes("viper") || c2.includes("venom") || c2.includes("poison")) return "Venom works fast. Carry medicine into the wilds; it works as an antidote.";
+    if (c2.includes("smuggler") || c2.includes("witnesses") || c2.includes("into the sea")) return "Smugglers work the beaches at night and don't leave witnesses. Stay off the coves after dark.";
+    if (c2.includes("bandit")) return "Bandits mostly rob. Giving up costs you your coin, not your life.";
+    if (c2.includes("bled")) return "Bandages stop bleeding. The clinic treats wounds properly.";
+    if (c2.includes("starved")) return "Family meals are free. Work pays for bread. Don't let hunger reach zero.";
+    return null;
+  }
+
+  // src/ui/island-ui.ts
+  var report = null;
+  var target = 0;
+  var selectedGroup = null;
+  var CELL = 16;
+  function islandSvg(state) {
+    const is = state.island;
+    const p = state.player;
+    const out = [];
+    const W2 = is.w * CELL, H = is.h * CELL;
+    out.push(`<svg id="island-svg" viewBox="0 0 ${W2} ${H}" width="${W2}" height="${H}" class="island-svg">`);
+    for (let y = 0; y < is.h; y++)
+      for (let x = 0; x < is.w; x++) {
+        const t = terrainAt(is, x, y);
+        const known = isKnown(is, x, y);
+        const colour = t === "sea" ? TERRAIN.sea.colour : known ? TERRAIN[t].colour : "#0d1a24";
+        out.push(`<rect x="${x * CELL}" y="${y * CELL}" width="${CELL}" height="${CELL}" fill="${colour}"${t === "shoals" && known && !shoalsOpen(state) ? ' opacity="0.55"' : ""}/>`);
+      }
+    out.push(`<text x="${is.vx * CELL + CELL / 2}" y="${(is.vy + 1) * CELL + 12}" class="map-label">${esc(state.village.name)}</text>`);
+    for (const s of is.sites) {
+      const def = SITES[s.kind];
+      if (s.known) out.push(`<text x="${s.x * CELL + CELL / 2}" y="${s.y * CELL + CELL * 0.78}" class="map-site"><title>${esc(def.name)}</title>${def.icon}</text>`);
+      else if (s.believedX !== void 0 && s.believedY !== void 0) out.push(`<text x="${s.believedX * CELL + CELL / 2}" y="${s.believedY * CELL + CELL * 0.78}" class="map-site guess"><title>${esc(def.name)} (according to a map)</title>?</text>`);
+    }
+    if (p.map?.path.length) {
+      const pts = [`${(p.map.x + 0.5) * CELL},${(p.map.y + 0.5) * CELL}`, ...p.map.path.map((k) => `${(k % is.w + 0.5) * CELL},${(Math.floor(k / is.w) + 0.5) * CELL}`)];
+      out.push(`<polyline points="${pts.join(" ")}" class="map-path"/>`);
+    }
+    for (const g of is.groups) {
+      if (!g.seen) continue;
+      const cls = hostile(g) ? g.aware && g.state === "hunt" ? "danger" : "hostile" : "calm";
+      out.push(`<g class="map-group ${cls}${selectedGroup === g.id ? " sel" : ""}" data-group="${g.id}"><circle cx="${g.x * CELL}" cy="${g.y * CELL}" r="${CELL * 0.42}"/><text x="${g.x * CELL}" y="${g.y * CELL + 4}">${g.hp.length}</text><title>${esc(groupName(g))}</title></g>`);
+    }
+    if (p.camp) out.push(`<text x="${p.camp.x * CELL + CELL / 2}" y="${p.camp.y * CELL - 2}" class="map-site">${p.camp.fire ? "\u{1F525}" : "\u26FA"}</text>`);
+    const you = playerTile(state);
+    out.push(`<circle cx="${(you.x + 0.5) * CELL}" cy="${(you.y + 0.5) * CELL}" r="${CELL * 0.38}" class="map-you"/>`);
+    out.push("</svg>");
+    return out.join("");
+  }
+  function legend() {
+    const items = ["beach", "farmland", "edge", "deep", "cliffs", "shoals", "road", "village"].map((t) => `<span><i style="background:${TERRAIN[t].colour}"></i>${esc(TERRAIN[t].name)}</span>`);
+    return `<div class="legend">${items.join("")}<span><i style="background:#0d1a24"></i>Unexplored</span><span><i class="dot danger"></i>Danger</span><span><i class="dot calm"></i>Animals</span></div>`;
+  }
+  function islandView(state) {
+    const p = state.player;
+    const is = state.island;
+    const { x, y } = p.map;
+    const t = terrainAt(is, x, y);
+    const site = siteAt(state, x, y);
+    const acts = mapActions(state);
+    const seen = is.groups.filter((g) => g.seen);
+    const tide = tideState(state.time, state.village.tideOffset);
+    const walking = p.map.path.length ? `<p>Walking: about <b>${esc(formatMinutes(pathMinutes(state, p.map.path, p.map)))}</b> to go. <button id="map-stop" class="mini">Stop</button></p>` : `<p class="fine">Click anywhere on the map to walk there. Time runs while you walk; it pauses by itself when something happens.</p>`;
+    return `<div class="island">
+    <section class="panel map-panel">
+      <div class="map-scroll">${islandSvg(state)}</div>
+      ${legend()}
+    </section>
+    <div class="stack map-side">
+      <section class="panel">
+        <h2>${esc(TERRAIN[t].name)}${site ? ` \xB7 ${esc(SITES[site.kind].name)}` : ""}</h2>
+        <p class="fine">${site ? esc(SITES[site.kind].description) + " " : ""}Danger: ${esc(TERRAIN[t].danger || "\u2014")}. Tide: ${esc(tide.toLowerCase())}${state.island.sites.some((s) => s.kind === "wreck") ? ` (shoals ${shoalsOpen(state) ? "walkable" : "flooded"})` : ""}.${p.map.careful ? " Searching carefully." : ""}</p>
+        ${walking}
+      </section>
+      ${app.mapMessages.length ? `<section class="panel"><h2>What happened <button id="map-clear" class="mini">Clear</button></h2><div class="msgs">${app.mapMessages.slice(-8).map((m) => `<p>${esc(m)}</p>`).join("")}</div></section>` : ""}
+      ${seen.length ? `<section class="panel"><h2>You can see</h2>${seen.map((g) => groupCard(state, g.id)).join("")}</section>` : ""}
+      <section class="panel"><h2>Do something here</h2><div class="actions">${acts.map((a, i) => `
+        <button class="action" data-mapact="${i}" ${a.blocked ? "disabled" : ""} title="${esc(a.blocked ?? a.detail)}">
+          <b>${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span>${a.minutes ? `<span class="dur">${esc(formatMinutes(a.minutes))}</span>` : ""}
+        </button>`).join("")}</div></section>
+    </div>
+  </div>`;
+  }
+  function groupCard(state, id) {
+    const g = state.island.groups.find((x) => x.id === id);
+    if (!g) return "";
+    const p = state.player;
+    const def = cdef(g);
+    const d = Math.hypot(g.x - (p.map.x + 0.5), g.y - (p.map.y + 0.5));
+    const status = g.aware ? g.state === "hunt" ? "coming for you" : g.state === "flee" ? "running away" : "watching you" : "hasn't noticed you";
+    return `<div class="group-card ${hostile(g) ? "hostile" : ""} ${selectedGroup === g.id ? "sel" : ""}">
+    <b>${esc(groupName(g))}</b> <span class="fine">${esc(direction(state, g))} \xB7 ${esc(status)}</span>
+    <div class="fine">${esc(def.description)} Odds: <b>${esc(oddsEstimate(state, g))}</b>.</div>
+    <div class="row gap">
+      <button class="mini" data-stalk="${g.id}" ${d > 2.5 ? 'disabled title="Get within 2 tiles first"' : ""}>${hostile(g) ? "Sneak up and attack" : "Stalk it"}</button>
+      <button class="mini" data-approach="${g.id}">Go towards</button>
+      <button class="mini" data-avoid="${g.id}">Walk away</button>
+    </div>
+  </div>`;
+  }
+  function mapTab(state) {
+    const p = state.player;
+    const known = state.island.known.split("").filter((c2) => c2 === "1").length;
+    const land = state.island.tiles.split("").filter((c2) => c2 !== "~").length;
+    return `<div class="island">
+    <section class="panel map-panel">
+      <div class="map-scroll">${islandSvg(state)}</div>
+      ${legend()}
+    </section>
+    <div class="stack map-side">
+      <section class="panel">
+        <h2>The island</h2>
+        <p class="fine">You know about ${Math.round(known / Math.max(1, land) * 100)}% of the island. Explore, or buy maps (general store, woodcutters, harbour\u2026). Some maps are wrong.</p>
+        ${p.map ? "" : `<button id="leave-village" class="primary">Head out of the village</button>`}
+      </section>
+      <section class="panel"><h2>Places you know</h2><ul class="plain">${state.island.sites.filter((s) => s.known).map((s) => `<li>${SITES[s.kind].icon} ${esc(SITES[s.kind].name)}</li>`).join("") || '<li class="fine">None yet.</li>'}</ul></section>
+    </div>
+  </div>`;
+  }
+  function islandOverlay(state) {
+    const p = state.player;
+    if (report) return reportModal(report);
+    if (p.fight) return fightModal(state);
+    if (p.encounter) return encounterModal(state);
+    return "";
+  }
+  function encounterModal(state) {
+    const p = state.player;
+    const e = p.encounter;
+    const g = state.island.groups.find((x) => x.id === e.groupId);
+    const opts2 = encounterOptions(state);
+    return `<div class="modal-back"><section class="panel event-pop encounter">
+    <h2>${e.how === "ambush" ? "Ambush!" : "Trouble"}</h2>
+    <p>${esc(e.text)}</p>
+    ${g ? `<p class="fine">${esc(cdef(g).description)} Odds: <b>${esc(oddsEstimate(state, g))}</b>.</p>` : ""}
+    <div class="talk-opts">${opts2.map((o) => `<button data-enc="${o.kind}" title="${esc(o.detail)}">${esc(o.label)}<span class="fine"> \xB7 ${esc(o.detail)}</span></button>`).join("")}</div>
+  </section></div>`;
+  }
+  function fightModal(state) {
+    const p = state.player;
+    const f = p.fight;
+    const opts2 = fightOptions(state, f);
+    const alive = activeFoes(f);
+    if (!alive.includes(target)) target = alive[0] ?? 0;
+    const w = weaponOf(p);
+    const foes = f.foes.map((x, i) => {
+      const def = CREATURES[x.creature];
+      const status = x.out ? { dead: "dead", ko: "out cold", fled: "fled", surrendered: "gave up" }[x.out] : [x.down ? "down" : "", x.stagger ? "staggered" : "", x.bleed > 0.5 ? "bleeding" : "", x.slowed ? "slowed" : "", f.grappling === i ? "grappled" : ""].filter(Boolean).join(", ");
+      return `<button class="foe ${x.out ? "out" : ""} ${i === target && !x.out ? "sel" : ""}" data-target="${i}" ${x.out ? "disabled" : ""}>
+      <b>${esc(x.name)}</b>${x.weapon ? ` <span class="fine">(${esc(GEAR[x.weapon].name.toLowerCase())})</span>` : ""}
+      ${bar(Math.max(0, x.hp) / x.maxHp, `${Math.max(0, Math.round(x.hp))} / ${x.maxHp}`)}
+      <span class="fine">${esc(status || `tier ${def.tier}`)}</span></button>`;
+    }).join("");
+    const moves = opts2.filter((o) => o.kind === "move");
+    const other = opts2.filter((o) => o.kind !== "move");
+    return `<div class="modal-back"><section class="panel fight">
+    <header class="talk-head"><div><h2>Fight: ${esc(f.foes.length > 1 ? `${f.foes.length} ${CREATURES[f.foes[0].creature].plural}` : f.foes[0].name)}</h2>
+      <p class="fine">Turn ${f.turn} \xB7 Range: <b>${esc(RANGE_NAMES[f.range])}</b> \xB7 ${esc(w ? gearDef(w).name : "Bare hands")}${f.stance ? ` \xB7 ${esc(MOVES[f.stance].name)}` : ""}${f.down ? " \xB7 <b>You're down</b>" : ""}</p></div></header>
+    <div class="ranges">${RANGES.map((r) => `<span class="${r === f.range ? "on" : ""}">${esc(RANGE_NAMES[r])}</span>`).join("")}</div>
+    <div class="foes">${foes}</div>
+    <div class="you-fight">
+      <span>Stamina ${bar(Math.max(0, f.stamina) / f.maxStamina, `${Math.round(f.stamina)} / ${f.maxStamina}`)}</span>
+      <span>Momentum <b>${"\u25CF".repeat(f.momentum)}${"\u25CB".repeat(5 - f.momentum)}</b></span>
+      <span>Blood ${bar(p.health.blood / 100, `${Math.round(p.health.blood)}`)}</span>
+    </div>
+    <div class="transcript fight-log" id="fight-log">${f.log.slice(-12).map((l) => `<p>${esc(l)}</p>`).join("")}</div>
+    <div class="talk-opts">${moves.map((o) => optButton(o, opts2.indexOf(o))).join("")}</div>
+    <div class="talk-opts">${other.map((o) => optButton(o, opts2.indexOf(o))).join("")}</div>
+  </section></div>`;
+  }
+  function optButton(o, i) {
+    return `<button data-fight="${i}" ${o.blocked ? "disabled" : ""} title="${esc(o.blocked ?? o.detail)}" class="${o.kind === "move" ? "move" : ""}">${esc(o.label)}${o.blocked ? `<span class="fine"> \xB7 ${esc(o.blocked)}</span>` : ""}</button>`;
+  }
+  function reportModal(r) {
+    return `<div class="modal-back"><section class="panel event-pop">
+    <h2>${esc(r.title)}</h2>
+    ${r.lines.map((l) => `<p>${esc(l)}</p>`).join("")}
+    <div class="row gap"><button id="report-ok" class="primary">OK</button></div>
+  </section></div>`;
+  }
+  function captiveScreen(state, log) {
+    const p = state.player;
+    const c2 = p.captive;
+    const days = toDate(state.time).dayIndex - c2.since;
+    return `<main class="death captive">
+    <h1>Captured</h1>
+    <p class="cause">Tied to a post in the bandits' camp. Day ${days + 1}.</p>
+    <p class="fine">Hunger ${Math.round(p.needs.hunger)} \xB7 Energy ${Math.round(p.needs.energy)} \xB7 Health ${Math.round(healthFraction(p, state.time) * 100)}% \xB7 Blood ${Math.round(p.health.blood)}. They want ${c2.ransom} b for you.</p>
+    ${log.length ? `<section class="panel"><div class="msgs">${log.slice(-6).map((l) => `<p>${esc(l)}</p>`).join("")}</div></section>` : ""}
+    <div class="row gap center">
+      <button data-captive="escape" class="primary">Try to escape</button>
+      <button data-captive="work">Work for them</button>
+      <button data-captive="wait">Wait for a ransom</button>
+    </div>
+    <p class="fine">Escaping depends on Lockpicking, Stealth and Agility, and gets easier once you know the camp. Failing hurts. Your family may pay if they can.</p>
+  </main>`;
+  }
+  function deathHintHtml(cause) {
+    const h = deathHint(cause);
+    return h ? `<p class="hint">What you might have known: ${esc(h)}</p>` : "";
+  }
+  function fightingSection(state) {
+    const p = state.player;
+    const c2 = p.combat;
+    const styles = STYLE_IDS.map((s) => {
+      const st = c2.styles[s];
+      const cost = styleCost(st.level);
+      return `<tr><td><b>${esc(STYLES[s].name)}</b><div class="fine">${esc(STYLES[s].description)}</div></td>
+      <td class="num big">${st.level}</td>
+      <td>${bar(Math.min(1, st.xp / cost), `${Math.floor(st.xp)} / ${cost} XP`)} <span class="fine">${esc(APTITUDE_INFO[st.aptitude].name)} talent \xB7 moves up to ${esc(MOVE_TIERS[maxMoveTier(st.level)] ?? "")}</span></td>
+      <td><button class="mini" data-raise="${s}" ${canRaiseStyle(p, s) ? "" : "disabled"}>Raise</button></td></tr>`;
+    }).join("");
+    const known = knownMoves(p);
+    const moves = MOVE_IDS.map((m) => {
+      const def = MOVES[m];
+      const have = known.includes(m);
+      const inLoadout = c2.loadout.includes(m);
+      const rec = c2.moves[m];
+      const prog = discoveryProgress(p, m);
+      return `<tr class="${have ? "" : "dim"}">
+      <td>${have ? `<input type="checkbox" data-load="${m}" ${inLoadout ? "checked" : ""} ${!inLoadout && c2.loadout.length >= LOADOUT_SIZE ? "disabled" : ""}>` : ""}</td>
+      <td><b>${esc(def.name)}</b> <span class="fine">${esc(STYLES[def.style].name)} \xB7 ${esc(MOVE_TIERS[def.tier] ?? "")}${def.stance ? " \xB7 stance" : ""}</span><div class="fine">${esc(def.description)}</div></td>
+      <td class="fine">${have ? usable(p, m) ? `mastery ${Math.round(rec?.mastery ?? 0)}` : "style level too low" : esc(`${def.learn}${prog ? ` (${prog})` : ""}`)}</td></tr>`;
+    }).join("");
+    const gear = c2.gear.map((g) => {
+      const def = gearDef(g);
+      const on = c2.equipped.weapon === g.uid || c2.equipped.armour === g.uid;
+      const btn = def.slot === "kit" ? "" : on ? `<button class="mini" data-unequip="${def.slot}">Put away</button>` : `<button class="mini" data-equip="${g.uid}">Use</button>`;
+      return `<li><b>${esc(def.name)}</b>${on ? ' <span class="tag good">in use</span>' : ""} <span class="fine">${def.slot === "weapon" ? `${esc(STYLES[def.style ?? "brawler"].name)}, damage \xD7${(def.damage ?? 1).toFixed(1)}${(def.str ?? 0) > p.attributes.strength.level ? `, needs STR ${def.str}` : ""}` : def.slot === "armour" ? `armour ${def.armour}` : "kit"} \xB7 quality ${Math.round(g.quality * 100)}%${def.style === "swordsman" ? ` \xB7 edge ${Math.round(g.edge)}%` : ""}</span> ${btn}</li>`;
+    }).join("");
+    return `<section class="panel">
+    <h2>Fighting</h2>
+    <table class="table">${styles}</table>
+    <p class="fine">Fights give style XP; spend it to raise a style. Higher levels unlock stronger moves. Some moves you work out yourself through practice.</p>
+    <h3>Moves <span class="fine">(tick up to ${LOADOUT_SIZE} to bring into fights)</span></h3>
+    <table class="table">${moves}</table>
+    <h3>Gear</h3>
+    <ul class="plain">${gear || '<li class="fine">Nothing but your fists.</li>'}</ul>
+    ${p.combat.maps.length ? `<h3>Maps</h3><ul class="plain">${p.combat.maps.map((m) => `<li>${esc(MAPS[m].name)}</li>`).join("")}</ul>` : ""}
+  </section>`;
+  }
+  function gearShopPanel(state) {
+    const p = state.player;
+    const gear = gearForSale(state, p.location);
+    const maps = mapsForSale(p.location).filter((m) => !p.combat.maps.includes(m));
+    if (!gear.length && !maps.length) return "";
+    return `<section class="panel"><h2>Gear and maps</h2>
+    <table class="table">${gear.map((g) => {
+      const def = GEAR[g];
+      const price = gearPrice(state, g);
+      return `<tr><td><b>${esc(def.name)}</b><div class="fine">${esc(def.description)}</div></td><td class="num">${price} b</td><td class="btns"><button data-buygear="${g}" ${p.money < price ? "disabled" : ""}>Buy</button></td></tr>`;
+    }).join("")}${maps.map((m) => `<tr><td><b>${esc(MAPS[m].name)}</b><div class="fine">${esc(MAPS[m].description)}</div></td><td class="num">${MAPS[m].price} b</td><td class="btns"><button data-buymap="${m}" ${p.money < MAPS[m].price ? "disabled" : ""}>Buy</button></td></tr>`).join("")}</table>
+    ${p.combat.gear.length ? `<p class="fine">Sell gear: ${p.combat.gear.map((g) => `<button class="mini" data-sellgear="${g.uid}">${esc(gearDef(g).name)}</button>`).join(" ")}</p>` : ""}
+  </section>`;
+  }
+  function wireIsland(root2, hooks) {
+    const s = app.state;
+    if (!s?.player) return;
+    const p = s.player;
+    const svg = root2.querySelector("#island-svg");
+    if (svg) {
+      svg.onclick = (e) => {
+        const groupEl = e.target.closest("[data-group]");
+        if (groupEl) {
+          selectedGroup = Number(groupEl.dataset.group);
+          hooks.render();
+          return;
+        }
+        if (!p.map) return;
+        const r = svg.getBoundingClientRect();
+        const x = Math.floor((e.clientX - r.left) / r.width * s.island.w);
+        const y = Math.floor((e.clientY - r.top) / r.height * s.island.h);
+        const msg = setDestination(s, x, y);
+        app.mapMessages.push(msg);
+        if (p.map.path.length && app.speed === 0) app.setSpeed(2);
+        hooks.render();
+      };
+    }
+    const stop = root2.querySelector("#map-stop");
+    if (stop) stop.onclick = () => {
+      if (p.map) p.map.path = [];
+      app.setSpeed(0);
+      hooks.render();
+    };
+    const clear = root2.querySelector("#map-clear");
+    if (clear) clear.onclick = () => {
+      app.mapMessages = [];
+      hooks.render();
+    };
+    const leave2 = root2.querySelector("#leave-village");
+    const goOut = () => {
+      const out = app.doIt(() => [leaveVillage(s)]);
+      app.mapMessages = [];
+      hooks.message(out);
+    };
+    if (leave2) leave2.onclick = goOut;
+    onClickAll(root2, "[data-leave]", goOut);
+    onClickAll(root2, "[data-mapact]", (el) => {
+      const a = mapActions(s)[Number(el.dataset.mapact)];
+      if (!a) return;
+      app.setSpeed(0);
+      app.doIt(() => {
+        const r = performMapAction(s, app.rng, a);
+        app.mapMessages.push(...r.messages.filter(Boolean), ...r.lines);
+      });
+    });
+    onClickAll(root2, "[data-stalk]", (el) => {
+      app.setSpeed(0);
+      app.doIt(() => {
+        app.mapMessages.push(...stalk(s, app.rng, Number(el.dataset.stalk)));
+      });
+    });
+    onClickAll(root2, "[data-approach]", (el) => {
+      const g = s.island.groups.find((x) => x.id === Number(el.dataset.approach));
+      if (g && p.map) {
+        app.mapMessages.push(setDestination(s, Math.floor(g.x), Math.floor(g.y)));
+        if (app.speed === 0) app.setSpeed(1);
+        hooks.render();
+      }
+    });
+    onClickAll(root2, "[data-avoid]", (el) => {
+      const g = s.island.groups.find((x) => x.id === Number(el.dataset.avoid));
+      if (!g || !p.map) return;
+      const dx = p.map.x + 0.5 - g.x, dy = p.map.y + 0.5 - g.y;
+      const d = Math.hypot(dx, dy) || 1;
+      for (let k = 6; k >= 2; k--) {
+        const tx = Math.round(p.map.x + dx / d * k), ty = Math.round(p.map.y + dy / d * k);
+        if (findPath(s, p.map, { x: tx, y: ty })) {
+          app.mapMessages.push(setDestination(s, tx, ty));
+          break;
+        }
+      }
+      if (app.speed === 0) app.setSpeed(2);
+      hooks.render();
+    });
+    onClickAll(root2, "[data-raise]", (el) => app.change(() => {
+      hooks.message([raiseStyle(p, el.dataset.raise)]);
+    }));
+    onClickAll(root2, "[data-equip]", (el) => app.change(() => {
+      const uid = Number(el.dataset.equip);
+      const item = p.combat.gear.find((g) => g.uid === uid);
+      if (item) hooks.message([equip(p, uid, gearDef(item).slot === "armour" ? "armour" : "weapon")]);
+    }));
+    onClickAll(root2, "[data-unequip]", (el) => app.change(() => {
+      hooks.message([equip(p, null, el.dataset.unequip)]);
+    }));
+    root2.querySelectorAll("[data-load]").forEach((cb) => {
+      cb.onchange = () => app.change(() => {
+        const m = cb.dataset.load;
+        const next = cb.checked ? [...p.combat.loadout, m] : p.combat.loadout.filter((x) => x !== m);
+        setLoadout(p, next);
+      });
+    });
+    onClickAll(root2, "[data-buygear]", (el) => app.change(() => {
+      hooks.message([buyGear(s, p, el.dataset.buygear)]);
+    }));
+    onClickAll(root2, "[data-sellgear]", (el) => app.change(() => {
+      hooks.message([sellGear(s, p, Number(el.dataset.sellgear))]);
+    }));
+    onClickAll(root2, "[data-buymap]", (el) => app.change(() => {
+      hooks.message([buyMap(s, app.rng, el.dataset.buymap)]);
+    }));
+  }
+  function wireIslandOverlay(o, hooks) {
+    const s = app.state;
+    if (!s?.player) return;
+    const p = s.player;
+    onClickAll(o, "[data-enc]", (el) => {
+      app.doIt(() => {
+        app.mapMessages.push(...resolveEncounter(s, app.rng, el.dataset.enc));
+      });
+    });
+    onClickAll(o, "[data-target]", (el) => {
+      target = Number(el.dataset.target);
+      hooks.render();
+    });
+    onClickAll(o, "[data-fight]", (el) => {
+      const f = p.fight;
+      if (!f) return;
+      const opt = fightOptions(s, f)[Number(el.dataset.fight)];
+      if (!opt || opt.blocked) return;
+      app.doIt(() => {
+        act(s, app.rng, f, opt, target);
+        if (f.result) {
+          report = finishFight(s, app.rng, f);
+          report.lines.unshift(...f.log.slice(-3));
+          app.mapMessages.push(`${report.title}.`);
+        }
+      });
+      const log = maybeById("fight-log");
+      if (log) log.scrollTop = log.scrollHeight;
+    });
+    const ok = o.querySelector("#report-ok");
+    if (ok) ok.onclick = () => {
+      report = null;
+      hooks.render();
+    };
+    onClickAll(o, "[data-captive]", () => void 0);
+  }
+  function wireCaptive(root2, log, rerender) {
+    const s = app.state;
+    if (!s?.player) return;
+    onClickAll(root2, "[data-captive]", (el) => {
+      app.doIt(() => {
+        log.push(...captiveDay(s, app.rng, el.dataset.captive));
+      });
+      rerender();
+    });
+  }
+  function hasIslandOverlay(state) {
+    const p = state.player;
+    return !!p && (!!report || !!p.fight || !!p.encounter);
+  }
+
   // src/ui/player-panels.ts
   var money = (n) => `${Math.floor(n)} b`;
   function locName(s, id) {
@@ -6791,7 +9789,7 @@ ${e.stack ?? ""}` : String(e);
       <p class="fine">${ageYears(p, s.time)} years old \xB7 ${esc(BACKGROUNDS[p.background].name)}</p>
       <dl class="facts tight">
         <dt>Money</dt><dd><b>${money(p.money)}</b></dd>
-        <dt>Where</dt><dd>${esc(locName(s, p.location))}</dd>
+        <dt>Where</dt><dd>${p.map ? `Out on the island (${esc(TERRAIN[terrainAt(s.island, p.map.x, p.map.y)].name.toLowerCase())})` : esc(locName(s, p.location))}</dd>
         <dt>Health</dt><dd>${bar(hp, `${Math.round(hp * 100)}%`)}</dd>
         <dt>Blood</dt><dd>${bar(p.health.blood / 100, `${Math.round(p.health.blood)}`)}</dd>
         <dt>Hunger</dt><dd>${bar(p.needs.hunger / 100, `${Math.round(p.needs.hunger)} / 100 (100 = full)`)}</dd>
@@ -6859,7 +9857,7 @@ ${e.stack ?? ""}` : String(e);
       list.push(`<button class="go ${open ? "" : "dim"}" data-go="${l}" title="${esc(def.description)}">${esc(locName(s, l))}</button>`);
       byDistrict.set(def.district, list);
     }
-    return [...byDistrict.entries()].map(([d, btns]) => `<div class="go-row"><span class="fine">${esc(d)}</span>${btns.join("")}</div>`).join("");
+    return [...byDistrict.entries()].map(([d, btns]) => `<div class="go-row"><span class="fine">${esc(d)}</span>${btns.join("")}</div>`).join("") + `<div class="go-row"><span class="fine">Outside</span><button class="go" data-leave title="Walk out of the village onto the island">Out to the island</button></div>`;
   }
   function shopPanel(s, p, shop, open) {
     if (!open) return `<section class="panel"><h2>${esc(shop.name)}</h2><p class="fine">Closed. Come back during opening hours.</p></section>`;
@@ -6952,6 +9950,7 @@ ${e.stack ?? ""}` : String(e);
       <section class="panel">
         <h2>What led here</h2>
         <ol class="chain">${d.chain.map((c2) => `<li>${esc(c2)}</li>`).join("")}<li><b>${esc(d.cause)}</b></li></ol>
+        ${deathHintHtml(d.cause)}
       </section>
       <div class="row gap center">
         <button id="death-load" class="primary">Load your last save</button>
@@ -7091,7 +10090,7 @@ ${e.stack ?? ""}` : String(e);
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.3.0")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.4.0")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -7205,7 +10204,12 @@ ${e.stack ?? ""}` : String(e);
   }
   function aptitudeGrid() {
     const bg = BACKGROUNDS[c.background];
-    return SKILL_CATEGORIES.map((cat) => {
+    const styles = `<div class="apt-cat"><h3>Fighting styles</h3>${STYLE_IDS.map((st) => {
+      const apt = c.styleAptitudes?.[st] ?? "fair";
+      return `<div class="apt-row"><span title="${esc(STYLES[st].description)}">${esc(STYLES[st].name)}</span>
+      <div class="seg small">${APTITUDES.map((a) => `<button data-sapt="${st}" data-grade="${a}" class="${apt === a ? "active" : ""}" title="${esc(APTITUDE_INFO[a].name)}: \xD7${APTITUDE_INFO[a].growth} style XP, limit ${APTITUDE_INFO[a].ceiling}">${APT_SHORT[a]}</button>`).join("")}</div></div>`;
+    }).join("")}</div>`;
+    return styles + SKILL_CATEGORIES.map((cat) => {
       const ids = SKILL_IDS.filter((k) => SKILLS[k].category === cat);
       return `<div class="apt-cat"><h3>${esc(cat)}</h3>${ids.map((k) => {
         const apt = c.aptitudes[k] ?? "fair";
@@ -7254,9 +10258,19 @@ ${e.stack ?? ""}` : String(e);
       const next = { ...c.aptitudes };
       if (g === "fair") delete next[k];
       else next[k] = g;
-      const cost = Object.values(next).reduce((s, a) => s + aptitudeCost(a), 0);
-      if (cost > APTITUDE_POINTS) return;
+      if (pointsSpent({ ...c, aptitudes: next }).aptitudes > APTITUDE_POINTS) return;
       c.aptitudes = next;
+      render2();
+    });
+    onClickAll(root(), "[data-sapt]", (el) => {
+      const st = el.dataset.sapt;
+      const g = el.dataset.grade;
+      const next = { ...c.styleAptitudes ?? {} };
+      if (g === "fair") delete next[st];
+      else next[st] = g;
+      const trial = { ...c, styleAptitudes: next };
+      if (pointsSpent(trial).aptitudes > APTITUDE_POINTS) return;
+      c.styleAptitudes = next;
       render2();
     });
     byId("pc-begin").onclick = () => {
@@ -7300,8 +10314,9 @@ ${e.stack ?? ""}` : String(e);
   }
 
   // src/ui/main-screen.ts
-  var TABS = ["here", "you", "people", "village", "ledger", "market", "news"];
-  var talk = null;
+  var TABS = ["here", "you", "people", "map", "village", "ledger", "market", "news"];
+  var captiveLog = [];
+  var talk2 = null;
   var tab = "here";
   var lastMessages = [];
   var debugOpen = false;
@@ -7313,6 +10328,7 @@ ${e.stack ?? ""}` : String(e);
     if (!s) return showTitle();
     if (!s.player) return showPlayerCreation();
     if (s.player.dead) return renderDeath();
+    if (s.player.captive) return renderCaptive();
     root().innerHTML = `
     <header class="bar" id="topbar">${topBar()}</header>
     <nav class="controls">
@@ -7358,7 +10374,8 @@ ${e.stack ?? ""}` : String(e);
   function overlayHtml() {
     const s = app.state;
     if (!s?.player) return "";
-    if (talk) return conversationPanel(s, talk);
+    if (hasIslandOverlay(s)) return islandOverlay(s);
+    if (talk2) return conversationPanel(s, talk2);
     const e = s.people.events[0];
     if (e) {
       if (app.speed !== 0) app.setSpeed(0);
@@ -7376,6 +10393,7 @@ ${e.stack ?? ""}` : String(e);
     const o = maybeById("overlay");
     const s = app.state;
     if (!o || !s) return;
+    wireIslandOverlay(o, islandHooks);
     const ok = o.querySelector("#event-ok");
     if (ok) ok.onclick = () => {
       s.people.events.shift();
@@ -7388,22 +10406,22 @@ ${e.stack ?? ""}` : String(e);
       app.persist();
       refreshOverlay();
     };
-    if (!talk) return;
+    if (!talk2) return;
     const close = o.querySelector("#talk-close");
     if (close) close.onclick = () => {
-      talk = null;
+      talk2 = null;
       render3();
     };
     const say2 = (kind, arg) => {
-      if (!talk) return;
-      const id = talk.npcId;
+      if (!talk2) return;
+      const id = talk2.npcId;
       const out = app.talk(id, kind, arg);
-      if (out && talk) {
-        talk.transcript.push(...out.lines);
-        talk.sub = null;
+      if (out && talk2) {
+        talk2.transcript.push(...out.lines);
+        talk2.sub = null;
       }
       if (app.state?.player?.dead) {
-        talk = null;
+        talk2 = null;
         return;
       }
       render3();
@@ -7413,14 +10431,14 @@ ${e.stack ?? ""}` : String(e);
     onClickAll(o, "[data-say]", (el) => {
       const kind = el.dataset.say;
       if (kind === "gift" || kind === "other") {
-        talk.sub = kind;
+        talk2.sub = kind;
         refreshOverlay();
         return;
       }
       say2(kind);
     });
     onClickAll(o, "[data-sub]", () => {
-      talk.sub = null;
+      talk2.sub = null;
       refreshOverlay();
     });
     onClickAll(o, "[data-gift]", (el) => say2("gift", el.dataset.gift));
@@ -7430,6 +10448,7 @@ ${e.stack ?? ""}` : String(e);
     const s = app.state;
     const c2 = maybeById("tab-content");
     if (!s?.player || !c2) return;
+    wireIsland(c2, islandHooks);
     onClickAll(c2, "[data-act]", (el) => {
       const a = availableActions(s)[Number(el.dataset.act)];
       if (!a) return;
@@ -7447,7 +10466,7 @@ ${e.stack ?? ""}` : String(e);
     });
     onClickAll(c2, "[data-talk]", (el) => {
       app.setSpeed(0);
-      talk = { npcId: Number(el.dataset.talk), transcript: [], sub: null };
+      talk2 = { npcId: Number(el.dataset.talk), transcript: [], sub: null };
       refreshOverlay();
     });
     onClickAll(c2, "[data-buy]", (el) => trade("buy", el.dataset.buy, el.dataset.q ?? "1"));
@@ -7470,6 +10489,26 @@ ${e.stack ?? ""}` : String(e);
       c2.innerHTML = tabHtml();
       wireTab();
     } else render3();
+  }
+  var islandHooks = {
+    render: () => render3(),
+    message: (lines) => {
+      lastMessages = lines;
+      app.mapMessages.push(...lines);
+      render3();
+    }
+  };
+  function renderCaptive() {
+    const s = app.state;
+    app.setSpeed(0);
+    root().innerHTML = captiveScreen(s, captiveLog);
+    wireCaptive(root(), captiveLog, () => {
+      if (!app.state?.player?.captive) {
+        captiveLog.length = 0;
+        tab = "here";
+      }
+      render3();
+    });
   }
   function renderDeath() {
     const s = app.state;
@@ -7501,8 +10540,9 @@ ${e.stack ?? ""}` : String(e);
     if (bar2) bar2.innerHTML = topBar();
     const side = maybeById("side");
     if (side && s?.player) side.innerHTML = youSidebar(s);
-    if (s?.people.events.length && !talk && !maybeById("event-ok")) refreshOverlay();
-    const needs = daysPassed > 0 || hourChanged && (tab === "village" || tab === "here" || tab === "you");
+    if (s?.people.events.length && !talk2 && !maybeById("event-ok")) refreshOverlay();
+    const onMap = !!s?.player?.map && (tab === "here" || tab === "map");
+    const needs = onMap || daysPassed > 0 || hourChanged && (tab === "village" || tab === "here" || tab === "you");
     if (needs) {
       const c2 = maybeById("tab-content");
       if (c2) {
@@ -7538,11 +10578,13 @@ ${e.stack ?? ""}` : String(e);
     if (!s) return "";
     switch (tab) {
       case "here":
-        return s.player ? hereTab(s, lastMessages, peopleHere(s)) : "";
+        return s.player ? s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s) + gearShopPanel(s)) : "";
+      case "map":
+        return s.player ? mapTab(s) : "";
       case "people":
         return s.player ? peopleTab(s) : "";
       case "you":
-        return s.player ? characterTab(s) : "";
+        return s.player ? characterTab(s) + fightingSection(s) : "";
       case "village":
         return villageTab(s, !!s.player);
       case "ledger":
@@ -7554,7 +10596,7 @@ ${e.stack ?? ""}` : String(e);
     }
   }
   function tabLabel(t) {
-    return { here: "Here", you: "Character", people: "People", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
+    return { here: "Here", you: "Character", people: "People", map: "Map", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
   }
   function speedIcon(sp) {
     return ["\u23F8", "\u25B6", "\u25B6\u25B6", "\u25B6\u25B6\u25B6"][sp] ?? "";
@@ -7587,7 +10629,13 @@ ${e.stack ?? ""}` : String(e);
       <button id="dbg-meet">Meet everyone here (+20 closeness)</button>
       <button id="dbg-leaders">People in charge act now</button>
       <button id="dbg-festival">Festival today</button>
-      <button id="dbg-curfew">Curfew for 7 days</button>` : ""}
+      <button id="dbg-curfew">Curfew for 7 days</button>
+      <h3>Island and fighting</h3>
+      <button id="dbg-wolves">Wolves near me</button>
+      <button id="dbg-bandits">Bandits near me</button>
+      <button id="dbg-reveal">Reveal the whole island</button>
+      <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
+      <button id="dbg-xp">+500 style XP each</button>` : ""}
       <button id="dbg-reset" class="danger">Delete save &amp; restart</button>
     </aside>`;
   }
@@ -7641,6 +10689,36 @@ ${e.stack ?? ""}` : String(e);
       });
       byId("dbg-curfew").onclick = () => app.change(() => {
         s0.people.policy.curfewUntil = toDate(s0.time).dayIndex + 7;
+      });
+      const spawnNear = (id) => app.change(() => {
+        if (!p.map) leaveVillage(s0);
+        const g = makeGroup(s0, app.rng, id, { x: p.map.x, y: p.map.y }, { x: p.map.x, y: p.map.y, r: 4 });
+        if (g) {
+          g.x = p.map.x + 3.5;
+          g.y = p.map.y + 0.5;
+          g.seen = true;
+          s0.island.groups.push(g);
+          app.mapMessages.push(`Debug: ${g.hp.length} ${id === "wolf" ? "wolves" : "bandits"} nearby.`);
+        }
+        tab = "here";
+      });
+      byId("dbg-wolves").onclick = () => spawnNear("wolf");
+      byId("dbg-bandits").onclick = () => spawnNear("bandit");
+      byId("dbg-reveal").onclick = () => app.change(() => {
+        s0.island.known = "1".repeat(s0.island.w * s0.island.h);
+        for (const site of s0.island.sites) site.known = true;
+      });
+      byId("dbg-gear").onclick = () => app.change(() => {
+        const c2 = addGear(p.combat, "cutlass", 1);
+        const a = addGear(p.combat, "leatherJerkin", 1);
+        equip(p, c2.uid, "weapon");
+        equip(p, a.uid, "armour");
+        p.inventory.bandages = (p.inventory.bandages ?? 0) + 5;
+        p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
+      });
+      byId("dbg-xp").onclick = () => app.change(() => {
+        p.combat.styles.brawler.xp += 500;
+        p.combat.styles.swordsman.xp += 500;
       });
     }
     byId("dbg-reset").onclick = () => {

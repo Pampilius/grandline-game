@@ -7,7 +7,7 @@ import { ageYears } from "./progress";
 export function maxPartHp(p: Player, part: BodyPart, time: number): number {
   const age = ageYears(p, time);
   const ageFactor = Math.min(1.2, 0.85 + (age - 14) * 0.06);
-  const tough = 0.6 + p.attributes.toughness.level / 25;
+  const tough = 0.75 + p.attributes.toughness.level / 40;
   return Math.round(BASE_PART_HP[part] * ageFactor * tough);
 }
 
@@ -22,7 +22,45 @@ const INJURY_INFO: Record<Injury["kind"], { name: string; days: [number, number,
   sprain: { name: "Sprain", days: [3, 6, 10], parts: ["leftLeg", "rightLeg", "leftArm", "rightArm"], damage: [3, 6], bleed: [0, 0, 0] },
   crush: { name: "Crushed", days: [4, 12, 30], parts: ["leftArm", "rightArm", "leftLeg", "rightLeg", "chest"], damage: [6, 14], bleed: [0, 1, 2.5] },
   infection: { name: "Infection", days: [5, 8, 12], parts: ["chest"], damage: [0, 0], bleed: [0, 0, 0] },
+  venom: { name: "Venom", days: [1, 2, 3], parts: ["chest"], damage: [0, 0], bleed: [0, 0, 0] },
 };
+
+const VENOM_PER_HOUR = [0.3, 0.7, 1.3];
+
+/** A hit in a fight lands on a body part and may leave an injury. Returns a short description. */
+export function hit(p: Player, part: BodyPart, damage: number, kind: "cut" | "blunt", bleedBonus = 0): string {
+  p.health.parts[part] -= damage;
+  let inj: Injury | null = null;
+  if (kind === "cut" && damage >= 2.5) {
+    const severity: 1 | 2 | 3 = damage >= 14 ? 3 : damage >= 8 ? 2 : 1;
+    // A new cut where you're already cut makes that wound worse instead of adding another.
+    const old = p.health.injuries.find((i) => i.kind === "cut" && i.part === part && !i.treated);
+    if (old) {
+      old.severity = Math.min(3, Math.max(old.severity, severity) + (severity >= old.severity ? 1 : 0)) as 1 | 2 | 3;
+      old.bleeding = Math.max(old.bleeding, INJURY_INFO.cut.bleed[old.severity - 1] ?? 3);
+      old.daysLeft = Math.max(old.daysLeft, INJURY_INFO.cut.days[old.severity - 1] ?? 4);
+      return `${injuryName(old).toLowerCase()} (${BODY_PART_NAMES[part].toLowerCase()})`;
+    }
+    inj = { id: p.health.nextInjuryId++, kind: "cut", part, severity, daysLeft: INJURY_INFO.cut.days[severity - 1] ?? 4, bleeding: (INJURY_INFO.cut.bleed[severity - 1] ?? 0) * (1 + bleedBonus * 0.35), treated: false };
+  } else if (kind === "blunt" && damage >= 4) {
+    const severity: 1 | 2 | 3 = damage >= 15 ? 3 : damage >= 9 ? 2 : 1;
+    const k = severity === 3 && part !== "head" ? "crush" : "bruise";
+    inj = { id: p.health.nextInjuryId++, kind: k, part, severity, daysLeft: INJURY_INFO[k].days[severity - 1] ?? 4, bleeding: INJURY_INFO[k].bleed[severity - 1] ?? 0, treated: false };
+  }
+  if (!inj) return `a glancing blow (${BODY_PART_NAMES[part].toLowerCase()})`;
+  p.health.injuries.push(inj);
+  const text = `${injuryName(inj).toLowerCase()} (${BODY_PART_NAMES[part].toLowerCase()})`;
+  remember(p, `Hit: ${text}`);
+  return text;
+}
+
+/** A venomous bite. */
+export function poison(p: Player, severity: 1 | 2 | 3, from: string): void {
+  const old = p.health.injuries.find((i) => i.kind === "venom");
+  if (old) { old.severity = Math.max(old.severity, severity) as 1 | 2 | 3; old.daysLeft = Math.max(old.daysLeft, severity); old.treated = false; return; }
+  p.health.injuries.push({ id: p.health.nextInjuryId++, kind: "venom", part: "chest", severity, daysLeft: severity, bleeding: 0, treated: false });
+  remember(p, `Poisoned by ${from}`);
+}
 
 export function injuryName(i: Injury): string {
   if (i.kind === "crush" && i.severity === 3) return "Fracture";
@@ -62,7 +100,7 @@ export function healthTick(p: Player, hours: number, sleeping: boolean, time: nu
   for (const i of h.injuries) {
     if (i.bleeding <= 0) continue;
     bleed += i.bleeding * hours;
-    const close = i.severity === 1 ? 2 : i.severity === 2 ? 0.6 : 0;
+    const close = i.severity === 1 ? 2 : i.severity === 2 ? 0.6 : 0.25;
     i.bleeding = Math.max(0, i.bleeding - close * hours);
   }
   h.blood = Math.max(0, h.blood - bleed);
@@ -85,6 +123,8 @@ export function healthTick(p: Player, hours: number, sleeping: boolean, time: nu
   }
   // Untreated infection.
   if (h.injuries.some((i) => i.kind === "infection" && !i.treated)) h.parts.chest -= 0.08 * hours;
+  // Venom works fast; medicine (an antidote) stops it.
+  for (const v of h.injuries) if (v.kind === "venom" && !v.treated) h.parts.chest -= (VENOM_PER_HOUR[v.severity - 1] ?? 0.5) * hours;
 }
 
 /** Once a day: injuries heal, untreated wounds may get infected. */

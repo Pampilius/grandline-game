@@ -10,8 +10,9 @@ import type { ProfessionId, ResourceId, ServiceId } from "../data/professions";
 import type { WeatherState } from "../systems/weather";
 import type { Player } from "../systems/player/types";
 import type { PeopleState } from "../systems/people/types";
+import type { Island } from "../systems/island/types";
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -102,6 +103,8 @@ export interface GameState {
   player: Player | null;
   /** The village's interactable people, gossip, policies and your reputation. */
   people: PeopleState;
+  /** The island map outside the village (Milestone 4). */
+  island: Island;
   log: LogEntry[];
 }
 
@@ -186,6 +189,21 @@ export function validateState(state: GameState): string[] {
     const living = ppl.npcs.filter((n) => n.alive && !n.gone).length;
     if (living < 20) p.push(`too few people left: ${living}`);
     if (living > 100) p.push(`too many people: ${living}`);
+  }
+  const is = state.island;
+  if (!is || is.tiles.length !== is.w * is.h || is.known.length !== is.w * is.h) p.push("island map malformed");
+  else {
+    if (is.groups.length > 40) p.push(`too many groups on the island: ${is.groups.length}`);
+    for (const g of is.groups) {
+      if (bad(g.x) || bad(g.y) || g.x < -0.5 || g.y < -0.5 || g.x > is.w || g.y > is.h) p.push(`group ${g.id} off the map`);
+      if (!g.hp.length || g.hp.some((h) => bad(h))) p.push(`group ${g.id} has bad health`);
+    }
+    if (pl?.map && (pl.map.x < 0 || pl.map.y < 0 || pl.map.x >= is.w || pl.map.y >= is.h)) p.push("player off the island map");
+  }
+  if (pl) {
+    for (const g of pl.combat.gear) if (bad(g.quality) || bad(g.edge)) p.push(`gear ${g.id} invalid`);
+    for (const [k, st] of Object.entries(pl.combat.styles)) if (bad(st.level) || st.level < 1 || bad(st.xp) || st.xp < 0) p.push(`style ${k} invalid`);
+    if (pl.fight && pl.fight.foes.some((f) => bad(f.hp))) p.push("fight foe hp invalid");
   }
   return p;
 }

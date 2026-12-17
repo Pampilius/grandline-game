@@ -1,31 +1,30 @@
 # Handoff — current state
 
-_Last updated: 2026-12-17 (v0.3.0, Milestone 3 done)_
+_Last updated: 2026-12-17 (v0.4.0, Milestone 4 done)_
 
 ## Where things stand
-- **Milestones 1–3 are done:** a living village, you (creation, needs, health, jobs, shops,
-  training), and people (40–80 interactable villagers with routines, ties, dreams, conversations,
-  closeness with tier gaps, favours, gossip, reputation, people in charge with policies).
-- Code map: `src/systems/player/` (you), `src/systems/people/` (everyone else), `src/systems/`
-  (economy, simulation, traders, weather), `src/ui/` (screens). Numbers and tuning:
-  `docs/notes/economy-model.md`, `docs/notes/player-model.md`, `docs/notes/people-model.md`.
-- Dev tools: `npx tsx scripts/sim-report.ts`, `npx tsx scripts/people-report.ts`, the bot kid in
-  `tests/player.test.ts`.
+- **Milestones 1–4 are done:** a living village; you; people; and now the island map with
+  creatures, bandits, encounters, turn-based combat (Brawler, Swordsman), gear, losing outcomes,
+  captivity, and wild activities.
+- Code map: `src/systems/player/` (you), `src/systems/people/` (villagers), `src/systems/island/`
+  (map, travel, groups, encounters, activities), `src/systems/combat/` (gear, fights, outcomes),
+  `src/systems/` (economy, simulation, traders, weather), `src/ui/` (screens; island UI in
+  `island-ui.ts`). Numbers: `docs/notes/*-model.md`.
+- Dev tools: `scripts/sim-report.ts`, `scripts/people-report.ts`, `scripts/fight-report.ts`, the bot
+  kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Milestone 4 — The wilds and combat v1** (`docs/ROADMAP.md`). Read design 05, 11, 13, 14 first.
-Hooks M3 left for it: tier v1 (`src/systems/people/tier.ts`) should be replaced by a Power Rating
-that includes fighting styles, moves and gear; "tough" reputation and the head woodcutter /
-militia captain roles are natural sources of hunts and bandit news; "Spar/Challenge" is the
-missing conversation option.
+**Milestone 5 — Board and deeds** (`docs/ROADMAP.md`). Read design 12 (quests and events) first.
+Natural hooks from M4: the head woodcutter / militia captain can post beast and bandit contracts;
+"tough" reputation and fights won feed deeds; the bandit camp and smuggler cove are quest sites.
 
 ## Known issues / watch list
-- First-pass balance on closeness gains, favour rewards and leader decision rates (~10 pop-ups a
-  year). Watch Zohaib's feedback.
+- Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch
+  feedback. `scripts/fight-report.ts` shows the benchmark numbers.
+- No sub-proficiencies per weapon type yet; mastery per move only. No Sniper (M6).
+- Groups only simulate while you're on the island; they don't raid the village.
+- Gossip doesn't lie yet. No followers yet (M7).
 - `jobName` for people without a trade estimates age from birth relative to day 0.
-- Gossip doesn't lie yet (design says rumours can be wrong); exaggeration is only "heat".
-- No follower/recruiting yet (M7). Pirate willingness is generated but hidden and unused.
-- Balance from M2 still first-pass (food costs vs wages for orphans).
 - Debug skips don't tick the player (no eating/healing) but the player still ages.
 
 ## Key decisions (short; full log in docs/design/README.md)

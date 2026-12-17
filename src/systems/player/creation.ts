@@ -8,6 +8,8 @@ import { BODY_PARTS, type Player } from "./types";
 import { maxPartHp } from "./health";
 import { traitAttributeBonus } from "./progress";
 import { addPlayerFamily } from "../people/family";
+import { newCombatState } from "../combat/gear";
+import type { StyleId } from "../../data/moves";
 
 export const ATTRIBUTE_BASE = 5;
 export const ATTRIBUTE_POINTS = 35;
@@ -24,6 +26,8 @@ export interface CreationChoices {
   /** Aptitude grades you changed from the default "fair". */
   aptitudes: Partial<Record<SkillId, Aptitude>>;
   traits: [TraitId, TraitId];
+  /** Aptitude for the fighting styles (costs aptitude points like skills). */
+  styleAptitudes?: Partial<Record<StyleId, Aptitude>>;
 }
 
 /** Aptitude point cost relative to "fair" (poor gives a point back). */
@@ -33,7 +37,8 @@ export function aptitudeCost(a: Aptitude): number {
 
 export function pointsSpent(c: CreationChoices): { attributes: number; aptitudes: number } {
   const attributes = ATTRIBUTE_IDS.reduce((s, a) => s + (c.attributes[a] ?? 0), 0);
-  const aptitudes = Object.values(c.aptitudes).reduce((s, a) => s + aptitudeCost(a), 0);
+  const aptitudes = Object.values(c.aptitudes).reduce((s, a) => s + aptitudeCost(a), 0)
+    + Object.values(c.styleAptitudes ?? {}).reduce((s, a) => s + aptitudeCost(a), 0);
   return { attributes, aptitudes };
 }
 
@@ -148,6 +153,12 @@ export function createPlayer(state: GameState, c: CreationChoices, rng: Rng): Pl
     stats: { shiftsWorked: 0, moneyEarned: 0, daysAlive: 0 },
     dead: null,
     recent: [],
+    combat: newCombatState(c.background, c.styleAptitudes ?? {}),
+    map: null,
+    fight: null,
+    encounter: null,
+    captive: null,
+    camp: null,
   };
   for (const part of BODY_PARTS) player.health.parts[part] = maxPartHp(player, part, state.time);
   if (state.people) addPlayerFamily(state, player);

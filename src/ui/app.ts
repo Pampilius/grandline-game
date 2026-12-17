@@ -7,6 +7,7 @@ import { advance } from "../systems/simulation";
 import { perform, travel, type Action, type ActionOutcome } from "../systems/player/actions";
 import type { LocationId } from "../data/locations";
 import { advancePlayer } from "../systems/player/time";
+import { islandTick } from "../systems/island/map";
 import { converse, type ConverseOutcome, type TalkKind } from "../systems/people/conversation";
 import type { GoodId } from "../data/goods";
 import { showError, toast } from "./dom";
@@ -58,7 +59,25 @@ class App {
     const beforeHour = toDate(this.state.time).hour;
     const p = this.state.player;
     let days: number;
-    if (p && !p.dead) {
+    if (p && !p.dead && (p.fight || p.encounter || p.captive)) {
+      // A fight, an encounter or captivity: the clock waits for you.
+      this.setSpeed(0);
+      return;
+    }
+    if (p && !p.dead && p.map) {
+      const day0 = Math.floor(this.state.time / 1440);
+      const r = islandTick(this.state, this.rng, minutes);
+      days = Math.floor(this.state.time / 1440) - day0;
+      if (r.messages.length) this.mapMessages.push(...r.messages.filter(Boolean));
+      if (this.mapMessages.length > 12) this.mapMessages.splice(0, this.mapMessages.length - 12);
+      if (r.interrupt) {
+        this.setSpeed(0);
+        if (r.interrupt === "collapse" || r.interrupt === "dead") this.afterInterrupt(r.interrupt, r.messages[r.messages.length - 1] ?? null);
+        this.persist();
+        this.screen?.render();
+        return;
+      }
+    } else if (p && !p.dead) {
       const r = advancePlayer(this.state, this.rng, minutes, { kind: "idle", effort: 0.8 });
       days = r.days;
       if (r.interrupted) this.afterInterrupt(r.interrupted, r.message);
@@ -102,6 +121,26 @@ class App {
 
   goTo(loc: LocationId): ActionOutcome | null {
     return this.run(() => travel(this.state!, this.rng!, loc));
+  }
+
+  /** Messages from time passing on the island (shown on the map). */
+  mapMessages: string[] = [];
+
+  /** Run a game change that may take time or start a fight; persist and redraw. */
+  doIt(fn: () => string[] | void): string[] {
+    if (!this.state || !this.rng) return [];
+    try {
+      const out = fn() ?? [];
+      this.state.rngState = this.rng.getState();
+      if (this.state.player?.dead) this.setSpeed(0);
+      this.persist();
+      this.screen?.render();
+      return out;
+    } catch (e) {
+      this.setSpeed(0);
+      showError(e);
+      return [];
+    }
   }
 
   /** Run a quick player change (buying, selling) and redraw. */

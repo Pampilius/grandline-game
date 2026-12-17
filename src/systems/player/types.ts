@@ -5,6 +5,7 @@ import type { InjuryKind, JobId } from "../../data/jobs";
 import type { LocationId } from "../../data/locations";
 import type { PersonalityId } from "../../data/personalities";
 import type { Aptitude, AttributeId, SkillId } from "../../data/skills";
+import type { CaptiveState, CombatPlayerState, EncounterState, FightState, MapPos } from "../combat/types";
 
 export const BODY_PARTS = ["head", "chest", "stomach", "leftArm", "rightArm", "leftLeg", "rightLeg"] as const;
 export type BodyPart = (typeof BODY_PARTS)[number];
@@ -25,7 +26,7 @@ export interface SkillState extends Stat {
 
 export interface Injury {
   id: number;
-  kind: InjuryKind | "infection";
+  kind: InjuryKind | "infection" | "venom";
   part: BodyPart;
   severity: 1 | 2 | 3;
   daysLeft: number;
@@ -83,6 +84,14 @@ export interface Player {
   dead: null | { t: number; cause: string; chain: string[] };
   /** Recent things that happened to you, for the death recap. */
   recent: string[];
+  /** Fighting styles, moves, gear, maps (Milestone 4). */
+  combat: CombatPlayerState;
+  /** On the island map (null = in the village). */
+  map: MapPos | null;
+  fight: FightState | null;
+  encounter: EncounterState | null;
+  captive: CaptiveState | null;
+  camp: { x: number; y: number; fire: boolean } | null;
 }
 
 export type ActivityKind = "idle" | "sleep" | "work" | "train" | "travel" | "social" | "study" | "rest";

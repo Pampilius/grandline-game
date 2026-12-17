@@ -1,0 +1,235 @@
+// Island generation (design 02 §5, 11 §1): a coastal-forest island around the village, from
+// its own RNG stream so the village and people stay the same for a seed.
+import { SITES, type SiteKind, TERRAIN, TERRAIN_BY_CODE, type TerrainId } from "../../data/terrain";
+import { createRng, type Rng } from "../../core/rng";
+import type { GameState } from "../../core/state";
+import type { Island, Site } from "./types";
+
+export const ISLAND_W = 40;
+export const ISLAND_H = 28;
+
+export function terrainAt(is: Island, x: number, y: number): TerrainId {
+  if (x < 0 || y < 0 || x >= is.w || y >= is.h) return "sea";
+  return TERRAIN_BY_CODE[is.tiles[y * is.w + x] ?? "~"] ?? "sea";
+}
+
+export function isKnown(is: Island, x: number, y: number): boolean {
+  return is.known[y * is.w + x] === "1";
+}
+
+export function reveal(is: Island, x: number, y: number, r: number): number {
+  const arr = is.known.split("");
+  let n = 0;
+  for (let j = Math.floor(y - r); j <= Math.ceil(y + r); j++)
+    for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) {
+      if (i < 0 || j < 0 || i >= is.w || j >= is.h) continue;
+      if ((i - x) ** 2 + (j - y) ** 2 > r * r) continue;
+      const k = j * is.w + i;
+      if (arr[k] !== "1") { arr[k] = "1"; n++; }
+    }
+  if (n) is.known = arr.join("");
+  return n;
+}
+
+function valueNoise(rng: Rng, w: number, h: number, cell: number): (x: number, y: number) => number {
+  const gw = Math.ceil(w / cell) + 2;
+  const gh = Math.ceil(h / cell) + 2;
+  const g: number[] = [];
+  for (let i = 0; i < gw * gh; i++) g.push(rng.next());
+  const at = (i: number, j: number) => g[j * gw + i] ?? 0;
+  return (x, y) => {
+    const fx = x / cell, fy = y / cell;
+    const i = Math.floor(fx), j = Math.floor(fy);
+    const tx = fx - i, ty = fy - j;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const a = at(i, j) * (1 - sx) + at(i + 1, j) * sx;
+    const b = at(i, j + 1) * (1 - sx) + at(i + 1, j + 1) * sx;
+    return a * (1 - sy) + b * sy;
+  };
+}
+
+export function generateIsland(state: GameState): Island {
+  const rng = createRng((state.seed ^ 0x15_1a_9d) >>> 0);
+  const W = ISLAND_W, H = ISLAND_H;
+  const n1 = valueNoise(rng, W, H, 7);
+  const n2 = valueNoise(rng, W, H, 3);
+  const t: TerrainId[] = new Array(W * H).fill("sea");
+  const idx = (x: number, y: number) => y * W + x;
+  // 1. Land: a noisy ellipse.
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const dx = (x - W / 2 + 0.5) / (W * 0.46), dy = (y - H / 2 + 0.5) / (H * 0.44);
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 0.84 + (n1(x, y) - 0.5) * 0.3 + (n2(x, y) - 0.5) * 0.1) t[idx(x, y)] = "farmland";
+    }
+  // Keep only the biggest landmass.
+  keepLargest(t, W, H);
+  // 2. Distance from the sea.
+  const dist = coastDistance(t, W, H);
+  // 3. The village on the south coast.
+  let vx = Math.floor(W / 2), vy = 0;
+  {
+    const cands: [number, number][] = [];
+    for (let x = Math.floor(W * 0.3); x < W * 0.7; x++)
+      for (let y = H - 1; y > H / 2; y--) if (t[idx(x, y)] !== "sea" && dist[idx(x, y)] === 1) { cands.push([x, y]); break; }
+    if (cands.length) [vx, vy] = rng.pick(cands);
+  }
+  // 4. Cliffs on the far side of the coast, beaches elsewhere.
+  const cliffAngle = -Math.PI / 2 + (rng.next() - 0.5) * 1.6; // roughly north
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const k = idx(x, y);
+      if (t[k] === "sea") continue;
+      const a = Math.atan2(y - H / 2, x - W / 2);
+      const nearCliffSide = Math.abs(angleDiff(a, cliffAngle)) < 0.75;
+      if (dist[k] === 1) t[k] = nearCliffSide ? "cliffs" : "beach";
+      else if (dist[k] === 2 && nearCliffSide && rng.chance(0.4)) t[k] = "cliffs";
+    }
+  // 5. Interior: farmland near the village, forest edge, then deepwood.
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const k = idx(x, y);
+      if (t[k] !== "farmland") continue;
+      const dv = Math.hypot(x - vx, y - vy);
+      const n = n2(x, y);
+      if (dv < 6.5 + n * 3) t[k] = "farmland";
+      else if ((dist[k] ?? 0) >= 4 && dv > 10 && n1(x, y) > 0.42) t[k] = "deep";
+      else t[k] = "edge";
+    }
+  // 6. Shoals: sea next to the cliffs.
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const k = idx(x, y);
+      if (t[k] !== "sea") continue;
+      let nearCliff = false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (t[idx(clampI(x + dx, W), clampI(y + dy, H))] === "cliffs") nearCliff = true;
+      if (nearCliff && rng.chance(0.55)) t[k] = "shoals";
+    }
+  // 7. Village tiles.
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1]] as const) {
+    const x = vx + dx, y = vy + dy;
+    if (x >= 0 && y >= 0 && x < W && y < H && t[idx(x, y)] !== "sea") t[idx(x, y)] = "village";
+  }
+  const is: Island = { w: W, h: H, tiles: t.map((x) => TERRAIN[x].code).join(""), known: "0".repeat(W * H), vx, vy, sites: [], groups: [], nextId: 1, lastStorm: -99 };
+  // 8. Sites.
+  const place = (kind: SiteKind, minDist: number, maxDist = 99): Site | null => {
+    const def = SITES[kind];
+    const cands: [number, number][] = [];
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        if (!def.terrain.includes(terrainAt(is, x, y))) continue;
+        const d = Math.hypot(x - vx, y - vy);
+        if (d < minDist || d > maxDist) continue;
+        if (is.sites.some((s) => Math.hypot(s.x - x, s.y - y) < 3)) continue;
+        cands.push([x, y]);
+      }
+    if (!cands.length) return null;
+    const [x, y] = rng.pick(cands);
+    const s: Site = { id: is.nextId++, kind, x, y, known: def.known };
+    is.sites.push(s);
+    return s;
+  };
+  place("tidePools", 3, 10);
+  place("tidePools", 8);
+  const clearing = place("clearing", 5, 11);
+  place("herbGlade", 9);
+  place("beeTrees", 6);
+  if (rng.chance(0.6)) place("beeTrees", 8);
+  place("wolfDen", 12);
+  place("bearCave", 11);
+  place("banditCamp", 11);
+  place("smugglerCove", 9);
+  place("seaCave", 5);
+  if (rng.chance(0.5)) place("seaCave", 8);
+  place("wreck", 4);
+  if (rng.chance(0.5)) place("wreck", 6);
+  if (rng.chance(0.6)) place("hermitHut", 10);
+  if (state.village.features.legendaryBeast) place("beastLair", 12);
+  // 9. A road from the village to the clearing (or inland).
+  const end = clearing ?? { x: vx, y: Math.max(0, vy - 8) };
+  road(is, vx, vy - 1, end.x, end.y);
+  // 10. What a village kid knows: the village, the fields, the road and the nearby shore.
+  reveal(is, vx, vy, 5);
+  const known = is.known.split("");
+  for (let k = 0; k < W * H; k++) {
+    const tt = TERRAIN_BY_CODE[is.tiles[k]!];
+    if (tt === "farmland" || tt === "road" || tt === "village") known[k] = "1";
+  }
+  is.known = known.join("");
+  for (const s of is.sites) if (s.known) reveal(is, s.x, s.y, 1.5);
+  return is;
+}
+
+function road(is: Island, x0: number, y0: number, x1: number, y1: number): void {
+  let x = x0, y = y0;
+  const arr = is.tiles.split("");
+  for (let i = 0; i < 80 && (x !== x1 || y !== y1); i++) {
+    if (Math.abs(x1 - x) > Math.abs(y1 - y)) x += Math.sign(x1 - x);
+    else y += Math.sign(y1 - y);
+    const k = y * is.w + x;
+    const tt = TERRAIN_BY_CODE[arr[k]!];
+    if (tt === "farmland" || tt === "edge" || tt === "deep") arr[k] = TERRAIN.road.code;
+  }
+  is.tiles = arr.join("");
+}
+
+function clampI(v: number, n: number): number {
+  return Math.max(0, Math.min(n - 1, v));
+}
+
+function angleDiff(a: number, b: number): number {
+  let d = a - b;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+
+function keepLargest(t: TerrainId[], W: number, H: number): void {
+  const comp = new Array(W * H).fill(-1);
+  const sizes: number[] = [];
+  for (let k = 0; k < W * H; k++) {
+    if (t[k] === "sea" || comp[k] !== -1) continue;
+    const id = sizes.length;
+    let size = 0;
+    const q = [k];
+    comp[k] = id;
+    while (q.length) {
+      const c = q.pop()!;
+      size++;
+      const x = c % W, y = Math.floor(c / W);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const nk = ny * W + nx;
+        if (t[nk] !== "sea" && comp[nk] === -1) { comp[nk] = id; q.push(nk); }
+      }
+    }
+    sizes.push(size);
+  }
+  const best = sizes.indexOf(Math.max(...sizes));
+  for (let k = 0; k < W * H; k++) if (t[k] !== "sea" && comp[k] !== best) t[k] = "sea";
+}
+
+function coastDistance(t: TerrainId[], W: number, H: number): number[] {
+  const d = new Array(W * H).fill(Infinity);
+  const q: number[] = [];
+  for (let k = 0; k < W * H; k++) if (t[k] === "sea") { d[k] = 0; q.push(k); }
+  for (let qi = 0; qi < q.length; qi++) {
+    const c = q[qi]!;
+    const x = c % W, y = Math.floor(c / W);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const nk = ny * W + nx;
+      if (d[nk] > d[c] + 1) { d[nk] = d[c] + 1; q.push(nk); }
+    }
+  }
+  // Edges of the grid count as sea.
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d[y * W + x] = Math.min(d[y * W + x], x + 1, y + 1, W - x, H - y);
+  return d;
+}
+
+/** Island for saves made before Milestone 4. */
+export function emptyIsland(): Island {
+  return { w: 0, h: 0, tiles: "", known: "", vx: 0, vy: 0, sites: [], groups: [], nextId: 1, lastStorm: -99 };
+}

@@ -1,0 +1,107 @@
+// Fight, encounter and capture state (design 05 §4, 11 §4, 14 §1–2). JSON-serializable.
+import type { CreatureId } from "../../data/creatures";
+import type { GearId } from "../../data/gear";
+import type { MoveId, Range, StyleId } from "../../data/moves";
+import type { MapId } from "../../data/terrain";
+import type { Aptitude } from "../../data/skills";
+
+export interface GearItem {
+  uid: number;
+  id: GearId;
+  /** 0.6 (poor) … 1.2 (fine). */
+  quality: number;
+  /** Edge for blades, 0–100: dulls with use. */
+  edge: number;
+}
+
+export interface StyleState {
+  level: number;
+  xp: number;
+  aptitude: Aptitude;
+}
+
+export interface Foe {
+  name: string;
+  creature: CreatureId;
+  hp: number;
+  maxHp: number;
+  stamina: number;
+  momentum: number;
+  bleed: number;
+  stagger: number;
+  down: boolean;
+  slowed: boolean;
+  weapon: GearId | null;
+  out: null | "dead" | "ko" | "fled" | "surrendered";
+  /** Chokehold progress. */
+  choke: number;
+}
+
+export interface FightState {
+  groupId: number | null;
+  foes: Foe[];
+  range: Range;
+  turn: number;
+  stamina: number;
+  maxStamina: number;
+  momentum: number;
+  stance: MoveId | null;
+  defending: boolean;
+  /** You dodged or parried last enemy turn (counters). */
+  defended: boolean;
+  /** Index of the foe you're grappling. */
+  grappling: number | null;
+  down: boolean;
+  staggered: boolean;
+  /** You started it with a surprise / they ambushed you. */
+  opener: "you" | "them" | null;
+  log: string[];
+  /** Style XP earned so far. */
+  xp: Partial<Record<StyleId, number>>;
+  /** won = you beat them; escaped = they all got away; fled = you got away. */
+  result: null | "won" | "escaped" | "fled" | "lost" | "surrendered";
+  /** It's a hunt: prey runs instead of fighting. */
+  hunt: boolean;
+}
+
+export interface EncounterState {
+  groupId: number;
+  /** How it started. */
+  how: "spotted" | "ambush" | "met";
+  /** They're demanding something (robbers). */
+  demand: number | null;
+  text: string;
+}
+
+export interface CaptiveState {
+  by: CreatureId;
+  siteId: number | null;
+  since: number; // day
+  ransom: number;
+  escapes: number;
+  worked: number;
+}
+
+export interface MapPos {
+  x: number;
+  y: number;
+  /** Tiles still to walk (indexes y*w+x). */
+  path: number[];
+  /** Minutes walked toward the next tile. */
+  progress: number;
+  /** Explore/search mode: slower, reveals more. */
+  careful: boolean;
+}
+
+export interface CombatPlayerState {
+  styles: Record<StyleId, StyleState>;
+  moves: Partial<Record<MoveId, { mastery: number; uses: number }>>;
+  loadout: MoveId[];
+  gear: GearItem[];
+  nextGearId: number;
+  equipped: { weapon: number | null; armour: number | null };
+  counters: Record<string, number>;
+  maps: MapId[];
+  /** Kinds of creatures you've fought (better odds estimates). */
+  fought: CreatureId[];
+}

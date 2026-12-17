@@ -10,6 +10,7 @@ import { characterTab, deathScreen, hereTab, youSidebar } from "./player-panels"
 import { conversationPanel, eventModal, peopleHere, peopleTab, type TalkView } from "./people-panels";
 import type { TalkKind } from "../systems/people/conversation";
 import { showPlayerCreation } from "./player-creation";
+import { captiveScreen, fightingSection, gearShopPanel, hasIslandOverlay, islandOverlay, islandView, mapTab, wireCaptive, wireIsland, wireIslandOverlay } from "./island-ui";
 import { availableActions } from "../systems/player/actions";
 import { buy, sell } from "../systems/player/shop";
 import { injure } from "../systems/player/health";
@@ -18,13 +19,17 @@ import { BODY_PARTS } from "../systems/player/types";
 import { peopleAt } from "../systems/people/schedule";
 import { changeCloseness } from "../systems/people/talk";
 import { leadersMonthly } from "../systems/people/leaders";
+import { leaveVillage } from "../systems/island/travel";
+import { makeGroup } from "../systems/island/groups";
+import { addGear, equip } from "../systems/combat/gear";
 import type { GoodId } from "../data/goods";
 import type { LocationId } from "../data/locations";
 import { toast } from "./dom";
 import { showTitle } from "./title";
 
-type Tab = "here" | "you" | "people" | "village" | "ledger" | "market" | "news";
-const TABS: Tab[] = ["here", "you", "people", "village", "ledger", "market", "news"];
+type Tab = "here" | "you" | "people" | "map" | "village" | "ledger" | "market" | "news";
+const TABS: Tab[] = ["here", "you", "people", "map", "village", "ledger", "market", "news"];
+const captiveLog: string[] = [];
 let talk: TalkView | null = null;
 let tab: Tab = "here";
 let lastMessages: string[] = [];
@@ -39,6 +44,7 @@ function render(): void {
   if (!s) return showTitle();
   if (!s.player) return showPlayerCreation();
   if (s.player.dead) return renderDeath();
+  if (s.player.captive) return renderCaptive();
   root().innerHTML = `
     <header class="bar" id="topbar">${topBar()}</header>
     <nav class="controls">
@@ -76,6 +82,7 @@ function render(): void {
 function overlayHtml(): string {
   const s = app.state;
   if (!s?.player) return "";
+  if (hasIslandOverlay(s)) return islandOverlay(s);
   if (talk) return conversationPanel(s, talk);
   const e = s.people.events[0];
   if (e) {
@@ -96,6 +103,7 @@ function wireOverlay(): void {
   const o = maybeById("overlay");
   const s = app.state;
   if (!o || !s) return;
+  wireIslandOverlay(o, islandHooks);
   const ok = o.querySelector<HTMLElement>("#event-ok");
   if (ok) ok.onclick = () => { s.people.events.shift(); app.persist(); refreshOverlay(); };
   const all = o.querySelector<HTMLElement>("#event-all");
@@ -130,6 +138,7 @@ function wireTab(): void {
   const s = app.state;
   const c = maybeById("tab-content");
   if (!s?.player || !c) return;
+  wireIsland(c, islandHooks);
   onClickAll(c, "[data-act]", (el) => {
     const a = availableActions(s)[Number(el.dataset.act)];
     if (!a) return;
@@ -174,6 +183,21 @@ function showMessages(msgs: string[], extra: string | null): void {
   } else render();
 }
 
+const islandHooks = {
+  render: () => render(),
+  message: (lines: string[]) => { lastMessages = lines; app.mapMessages.push(...lines); render(); },
+};
+
+function renderCaptive(): void {
+  const s = app.state!;
+  app.setSpeed(0);
+  root().innerHTML = captiveScreen(s, captiveLog);
+  wireCaptive(root(), captiveLog, () => {
+    if (!app.state?.player?.captive) { captiveLog.length = 0; tab = "here"; }
+    render();
+  });
+}
+
 function renderDeath(): void {
   const s = app.state!;
   app.setSpeed(0);
@@ -204,7 +228,8 @@ function onTick(daysPassed: number, hourChanged: boolean): void {
   if (side && s?.player) side.innerHTML = youSidebar(s);
   if (s?.people.events.length && !talk && !maybeById("event-ok")) refreshOverlay();
   // Redraw tab content when something it shows may have changed.
-  const needs = daysPassed > 0 || (hourChanged && (tab === "village" || tab === "here" || tab === "you"));
+  const onMap = !!s?.player?.map && (tab === "here" || tab === "map");
+  const needs = onMap || daysPassed > 0 || (hourChanged && (tab === "village" || tab === "here" || tab === "you"));
   if (needs) {
     const c = maybeById("tab-content");
     if (c) {
@@ -241,9 +266,10 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "here": return s.player ? hereTab(s, lastMessages, peopleHere(s)) : "";
+    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s) + gearShopPanel(s))) : "";
+    case "map": return s.player ? mapTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";
-    case "you": return s.player ? characterTab(s) : "";
+    case "you": return s.player ? characterTab(s) + fightingSection(s) : "";
     case "village": return villageTab(s, !!s.player);
     case "ledger": return ledgerTab(s);
     case "market": return marketTab(s);
@@ -252,7 +278,7 @@ function tabHtml(): string {
 }
 
 function tabLabel(t: Tab): string {
-  return { here: "Here", you: "Character", people: "People", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
+  return { here: "Here", you: "Character", people: "People", map: "Map", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
 }
 
 function speedIcon(sp: Speed): string {
@@ -289,7 +315,13 @@ function debugPanel(): string {
       <button id="dbg-meet">Meet everyone here (+20 closeness)</button>
       <button id="dbg-leaders">People in charge act now</button>
       <button id="dbg-festival">Festival today</button>
-      <button id="dbg-curfew">Curfew for 7 days</button>` : ""}
+      <button id="dbg-curfew">Curfew for 7 days</button>
+      <h3>Island and fighting</h3>
+      <button id="dbg-wolves">Wolves near me</button>
+      <button id="dbg-bandits">Bandits near me</button>
+      <button id="dbg-reveal">Reveal the whole island</button>
+      <button id="dbg-gear">Cutlass, jerkin, bandages, medicine</button>
+      <button id="dbg-xp">+500 style XP each</button>` : ""}
       <button id="dbg-reset" class="danger">Delete save &amp; restart</button>
     </aside>`;
 }
@@ -334,6 +366,24 @@ function wireDebug(): void {
     byId("dbg-leaders").onclick = () => app.change(() => leadersMonthly(s0, app.rng!, toDate(s0.time).dayIndex));
     byId("dbg-festival").onclick = () => app.change(() => { s0.people.policy.festivalDay = toDate(s0.time).dayIndex; });
     byId("dbg-curfew").onclick = () => app.change(() => { s0.people.policy.curfewUntil = toDate(s0.time).dayIndex + 7; });
+    const spawnNear = (id: "wolf" | "bandit") => app.change(() => {
+      if (!p.map) leaveVillage(s0);
+      const g = makeGroup(s0, app.rng!, id, { x: p.map!.x, y: p.map!.y }, { x: p.map!.x, y: p.map!.y, r: 4 });
+      if (g) { g.x = p.map!.x + 3.5; g.y = p.map!.y + 0.5; g.seen = true; s0.island.groups.push(g); app.mapMessages.push(`Debug: ${g.hp.length} ${id === "wolf" ? "wolves" : "bandits"} nearby.`); }
+      tab = "here";
+    });
+    byId("dbg-wolves").onclick = () => spawnNear("wolf");
+    byId("dbg-bandits").onclick = () => spawnNear("bandit");
+    byId("dbg-reveal").onclick = () => app.change(() => { s0.island.known = "1".repeat(s0.island.w * s0.island.h); for (const site of s0.island.sites) site.known = true; });
+    byId("dbg-gear").onclick = () => app.change(() => {
+      const c = addGear(p.combat, "cutlass", 1);
+      const a = addGear(p.combat, "leatherJerkin", 1);
+      equip(p, c.uid, "weapon");
+      equip(p, a.uid, "armour");
+      p.inventory.bandages = (p.inventory.bandages ?? 0) + 5;
+      p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
+    });
+    byId("dbg-xp").onclick = () => app.change(() => { p.combat.styles.brawler.xp += 500; p.combat.styles.swordsman.xp += 500; });
   }
   byId("dbg-reset").onclick = () => {
     if (!window.confirm("Delete your save and go back to the title screen?")) return;

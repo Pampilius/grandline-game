@@ -18,6 +18,30 @@ def check(cond: bool, msg: str) -> None:
         raise AssertionError(msg)
 
 
+def settle(page) -> None:
+    """Deal with whatever the island threw at us (pop-ups, encounters, fights, capture, death)."""
+    for _ in range(200):
+        if page.locator("#event-all").count():
+            page.click("#event-all")
+        elif page.locator("#event-ok").count():
+            page.click("#event-ok")
+        elif page.locator("#report-ok").count():
+            page.click("#report-ok")
+        elif page.locator("[data-enc]").count():
+            page.locator("[data-enc]").first.click()
+        elif page.locator(".fight").count():
+            page.locator("[data-fight]:not([disabled])").first.click()
+        elif page.locator("[data-captive]").count():
+            page.click('[data-captive="work"]')
+        elif page.locator("#death-load").count():
+            page.click("#death-load")
+            page.wait_for_timeout(300)
+        else:
+            break
+    if page.locator('[data-speed="0"]').count() and not page.locator(".modal-back").count():
+        page.click('[data-speed="0"]')
+
+
 def dismiss_events(page) -> None:
     for _ in range(20):
         if page.locator("#event-all").count():
@@ -66,13 +90,19 @@ with sync_playwright() as p:
     check(page.inner_text(".clock") != clock0, "waiting didn't pass time")
     # People: introduce yourself to someone here (your family is at home at dawn).
     check("people here" in page.inner_text("#tab-content").lower(), "no People here panel")
-    page.click("[data-talk]")
-    page.wait_for_selector(".talk", timeout=5000)
-    page.click('[data-say="chat"]')
-    check(len(page.inner_text("#transcript").strip()) > 5, "conversation produced no lines")
-    page.click('[data-say="chat"]')
-    page.screenshot(path=str(shots / "2d-talk.png"), full_page=True)
-    page.click("#talk-close")
+    dismiss_events(page)
+    if not page.locator("[data-talk]").count():
+        # A random orphan or drifter may wake up alone: go where people are.
+        page.click('[data-go="square"]')
+        dismiss_events(page)
+    if page.locator("[data-talk]").count():
+        page.click("[data-talk]")
+        page.wait_for_selector(".talk", timeout=5000)
+        page.click('[data-say="chat"]')
+        check(len(page.inner_text("#transcript").strip()) > 5, "conversation produced no lines")
+        page.click('[data-say="chat"]')
+        page.screenshot(path=str(shots / "2d-talk.png"), full_page=True)
+        page.click("#talk-close")
     page.click('[data-tab="people"]')
     check("people in charge" in page.inner_text("#tab-content").lower(), "people tab missing people in charge")
     page.screenshot(path=str(shots / "2e-people.png"), full_page=True)
@@ -81,7 +111,11 @@ with sync_playwright() as p:
     check(name in page.inner_text("#topbar"), "top bar doesn't show the village name")
     check("school" in page.inner_text("#tab-content").lower(), "school missing from the village map")
     page.screenshot(path=str(shots / "2-village.png"), full_page=True)
-    page.click('[data-go="harbour"]')
+    dismiss_events(page)
+    if page.locator('[data-go="harbour"]').count():  # a drifter already starts at the harbour
+        page.click('[data-go="harbour"]')
+    else:
+        page.click('[data-tab="here"]')
     check("harbour" in page.inner_text("#side").lower(), "travel to the harbour failed")
     check("dockhand" in page.inner_text("#tab-content").lower(), "no dockhand job at the harbour")
     page.screenshot(path=str(shots / "2b-harbour.png"), full_page=True)
@@ -151,6 +185,65 @@ with sync_playwright() as p:
     page.click("#death-load")
     page.wait_for_selector("#topbar", timeout=15000)
     check("smoke" in page.inner_text("#side").lower(), "load after death failed")
+
+    # The island: map tab, head out, do something, then a fight with bandits.
+    dismiss_events(page)
+    page.click("#debug")
+    page.click("#dbg-heal")
+    page.click("#debug")
+    page.click('[data-tab="map"]')
+    check("the island" in page.inner_text("#tab-content").lower(), "map tab missing")
+    page.click("#leave-village")
+    page.click('[data-tab="here"]')
+    page.wait_for_selector("#island-svg", timeout=5000)
+    check("do something here" in page.inner_text("#tab-content").lower(), "island actions missing")
+    page.screenshot(path=str(shots / "8-island.png"), full_page=True)
+    box = page.locator("#island-svg").bounding_box()
+    page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.4)
+    page.wait_for_timeout(1500)
+    for _ in range(30):
+        settle(page)
+        if page.locator("[data-captive]").count():
+            # Captured on the way: try to escape until it works.
+            page.click('[data-captive="escape"]')
+            continue
+        if page.locator('[data-tab="you"]').count() and not page.locator(".modal-back").count():
+            break
+        page.wait_for_timeout(200)
+    page.click('[data-tab="you"]')
+    check("fighting" in page.inner_text("#tab-content").lower(), "fighting section missing")
+    page.click('[data-tab="here"]')
+    settle(page)
+    page.click("#debug")
+    page.click("#dbg-gear")
+    page.click("#dbg-bandits")
+    page.click("#debug")
+    for _ in range(40):
+        dismiss_events(page)
+        if page.locator("[data-enc], .fight, .captive, .death").count():
+            break
+        if page.locator(".group-card [data-approach]").count():
+            page.locator(".group-card [data-approach]").first.click()
+            page.wait_for_timeout(400)
+            if page.locator("[data-enc], .fight, .captive, .death").count():
+                break
+            page.click('[data-speed="0"]')
+        if page.locator(".action:has-text('Wait an hour')").count():
+            page.click(".action:has-text('Wait an hour')")
+    if page.locator('[data-enc="fight"]').count():
+        page.screenshot(path=str(shots / "9-encounter.png"), full_page=True)
+        page.click('[data-enc="fight"]')
+    fought = False
+    for _ in range(80):
+        if not page.locator(".fight").count():
+            break
+        fought = True
+        if _ == 2:
+            page.screenshot(path=str(shots / "9b-fight.png"), full_page=True)
+        page.locator("[data-fight]:not([disabled])").first.click()
+    check(fought or page.locator(".death, .captive").count() > 0, "never got into a fight with the debug bandits")
+    page.screenshot(path=str(shots / "9c-after-fight.png"), full_page=True)
+    settle(page)
 
     if page.locator(".error-box").count():
         errors.append("error box shown: " + page.inner_text(".error-box"))

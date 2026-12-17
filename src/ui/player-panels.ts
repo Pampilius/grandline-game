@@ -19,6 +19,9 @@ import { BODY_PART_NAMES, BODY_PARTS, type Player } from "../systems/player/type
 import { jobRank, rankName } from "../systems/player/work";
 import { bar, esc } from "./dom";
 import { reputationHtml } from "./people-panels";
+import { TERRAIN } from "../data/terrain";
+import { terrainAt } from "../systems/island/generate";
+import { deathHintHtml } from "./island-ui";
 
 const money = (n: number) => `${Math.floor(n)} b`;
 
@@ -37,7 +40,7 @@ export function youSidebar(s: GameState): string {
       <p class="fine">${ageYears(p, s.time)} years old · ${esc(BACKGROUNDS[p.background].name)}</p>
       <dl class="facts tight">
         <dt>Money</dt><dd><b>${money(p.money)}</b></dd>
-        <dt>Where</dt><dd>${esc(locName(s, p.location))}</dd>
+        <dt>Where</dt><dd>${p.map ? `Out on the island (${esc(TERRAIN[terrainAt(s.island, p.map.x, p.map.y)].name.toLowerCase())})` : esc(locName(s, p.location))}</dd>
         <dt>Health</dt><dd>${bar(hp, `${Math.round(hp * 100)}%`)}</dd>
         <dt>Blood</dt><dd>${bar(p.health.blood / 100, `${Math.round(p.health.blood)}`)}</dd>
         <dt>Hunger</dt><dd>${bar(p.needs.hunger / 100, `${Math.round(p.needs.hunger)} / 100 (100 = full)`)}</dd>
@@ -110,7 +113,8 @@ function travelList(s: GameState): string {
     list.push(`<button class="go ${open ? "" : "dim"}" data-go="${l}" title="${esc(def.description)}">${esc(locName(s, l))}</button>`);
     byDistrict.set(def.district, list);
   }
-  return [...byDistrict.entries()].map(([d, btns]) => `<div class="go-row"><span class="fine">${esc(d)}</span>${btns.join("")}</div>`).join("");
+  return [...byDistrict.entries()].map(([d, btns]) => `<div class="go-row"><span class="fine">${esc(d)}</span>${btns.join("")}</div>`).join("")
+    + `<div class="go-row"><span class="fine">Outside</span><button class="go" data-leave title="Walk out of the village onto the island">Out to the island</button></div>`;
 }
 
 function shopPanel(s: GameState, p: Player, shop: ShopDef, open: boolean): string {
@@ -209,6 +213,7 @@ export function deathScreen(s: GameState): string {
       <section class="panel">
         <h2>What led here</h2>
         <ol class="chain">${d.chain.map((c) => `<li>${esc(c)}</li>`).join("")}<li><b>${esc(d.cause)}</b></li></ol>
+        ${deathHintHtml(d.cause)}
       </section>
       <div class="row gap center">
         <button id="death-load" class="primary">Load your last save</button>

@@ -3,8 +3,9 @@
 import { BACKGROUND_IDS, BACKGROUNDS, type BackgroundDef, type BackgroundId, BAD_TRAITS, GOOD_TRAITS, TRAITS, type TraitDef, type TraitId } from "../data/backgrounds";
 import { type Aptitude, APTITUDE_INFO, APTITUDES, ATTRIBUTE_IDS, ATTRIBUTES, type AttributeId, SKILL_CATEGORIES, SKILL_IDS, SKILLS, type SkillId } from "../data/skills";
 import { createRng } from "../core/rng";
-import { APTITUDE_POINTS, ATTRIBUTE_BASE, ATTRIBUTE_MAX_AT_CREATION, ATTRIBUTE_POINTS, aptitudeCost, type CreationChoices, createPlayer, pointsSpent, validateChoices } from "../systems/player/creation";
+import { APTITUDE_POINTS, ATTRIBUTE_BASE, ATTRIBUTE_MAX_AT_CREATION, ATTRIBUTE_POINTS, type CreationChoices, createPlayer, pointsSpent, validateChoices } from "../systems/player/creation";
 import { traitAttributeBonus } from "../systems/player/progress";
+import { STYLE_IDS, STYLES, type StyleId } from "../data/moves";
 import { app } from "./app";
 import { byId, esc, onClickAll, root, showError } from "./dom";
 import { showMain } from "./main-screen";
@@ -119,7 +120,12 @@ function attrRow(a: AttributeId, extra: number): string {
 
 function aptitudeGrid(): string {
   const bg = BACKGROUNDS[c.background] as BackgroundDef;
-  return SKILL_CATEGORIES.map((cat) => {
+  const styles = `<div class="apt-cat"><h3>Fighting styles</h3>${STYLE_IDS.map((st) => {
+    const apt: Aptitude = c.styleAptitudes?.[st] ?? "fair";
+    return `<div class="apt-row"><span title="${esc(STYLES[st].description)}">${esc(STYLES[st].name)}</span>
+      <div class="seg small">${APTITUDES.map((a) => `<button data-sapt="${st}" data-grade="${a}" class="${apt === a ? "active" : ""}" title="${esc(APTITUDE_INFO[a].name)}: ×${APTITUDE_INFO[a].growth} style XP, limit ${APTITUDE_INFO[a].ceiling}">${APT_SHORT[a]}</button>`).join("")}</div></div>`;
+  }).join("")}</div>`;
+  return styles + SKILL_CATEGORIES.map((cat) => {
     const ids = SKILL_IDS.filter((k) => SKILLS[k].category === cat);
     return `<div class="apt-cat"><h3>${esc(cat)}</h3>${ids.map((k) => {
       const apt: Aptitude = c.aptitudes[k] ?? "fair";
@@ -155,9 +161,19 @@ function wire(): void {
     const next = { ...c.aptitudes };
     if (g === "fair") delete next[k];
     else next[k] = g;
-    const cost = Object.values(next).reduce((s, a) => s + aptitudeCost(a), 0);
-    if (cost > APTITUDE_POINTS) return;
+    if (pointsSpent({ ...c, aptitudes: next }).aptitudes > APTITUDE_POINTS) return;
     c.aptitudes = next;
+    render();
+  });
+  onClickAll(root(), "[data-sapt]", (el) => {
+    const st = el.dataset.sapt as StyleId;
+    const g = el.dataset.grade as Aptitude;
+    const next = { ...(c.styleAptitudes ?? {}) };
+    if (g === "fair") delete next[st];
+    else next[st] = g;
+    const trial = { ...c, styleAptitudes: next };
+    if (pointsSpent(trial).aptitudes > APTITUDE_POINTS) return;
+    c.styleAptitudes = next;
     render();
   });
   byId("pc-begin").onclick = () => {

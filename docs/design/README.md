@@ -34,6 +34,16 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-17 (Milestone 4 build, Claude's calls — Zohaib can overrule)**
+- The island map is a 40 × 28 tile grid (0.5 km a tile) generated from the seed; you click to walk, time runs and pauses itself when something happens.
+- Gossip stays truthful for now (Zohaib didn't answer the question about lies; easy to add later).
+- Nothing from the wilds enters the village tiles. The village is safe; the farmland at night is not.
+- Combat v1 uses one shared range for the whole fight (not per enemy); outnumbered = −5 defence per extra enemy.
+- You lose a fight at 35% overall health (pain), not only at head/chest 0, so being chewed on the legs counts.
+- Weapons and armour are items with quality and edge; sold at the smithy, carpenter, butcher, woodcutters, tailor, tannery, general store. Gear sub-proficiencies (knife/axe/sabre) come later.
+- Style aptitude is chosen at creation from the same aptitude points as skills.
+- Rescuers bind your wounds; bandits leave you after an hour; smugglers kill or drown witnesses.
+
 **2026-12-17 (Milestone 3 build, Claude's calls — Zohaib can overrule)**
 - 40–80 interactable people (40 + population/20). Children under 10 stay residents.
 - Your family (parent in your background's trade, maybe a second parent and a sibling) are real people you live with.

@@ -13,6 +13,7 @@ import { emptyNeedTable, type GameState, type GoodState, SAVE_VERSION, type Vill
 import { children, elders } from "./economy";
 import { endOfDay, startOfDay } from "./simulation";
 import { emptyPeople, generatePeople } from "./people/generate";
+import { emptyIsland, generateIsland } from "./island/generate";
 import { scheduleNextTrader } from "./traders";
 import { rollWeather } from "./weather";
 
@@ -101,6 +102,7 @@ export function generateGame(opts: VillageOptions): GameState {
     world: { outside, trader: null, nextTraderDay: 0 },
     player: null,
     people: emptyPeople(),
+    island: emptyIsland(),
     log: [],
   };
   void CLASS_IDS;
@@ -113,6 +115,7 @@ export function generateGame(opts: VillageOptions): GameState {
   }
   state.village.shortages = [];
   state.people = generatePeople(state);
+  state.island = generateIsland(state);
   // Day 0 begins.
   startOfDay(state, rng, 0, true);
   state.time = START_MINUTE;

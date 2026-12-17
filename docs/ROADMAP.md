@@ -35,12 +35,12 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] People in charge acting by personality (events and news)
 - [x] Gossip and reputation
 
-## Milestone 4 — The wilds and combat v1
-- [ ] Island map (real time with pause), zones, fog of war, maps to buy
-- [ ] Creatures and bandit groups moving on the map; detection, chases
-- [ ] Turn-based combat v1: Brawler and Swordsman, distance, stamina, momentum, basic moves
-- [ ] Knockout outcomes, capture, death recap
-- [ ] Hunting, foraging, camping
+## Milestone 4 — The wilds and combat v1 ✅ (v0.4.0)
+- [x] Island map (real time with pause), zones, fog of war, maps to buy
+- [x] Creatures and bandit groups moving on the map; detection, chases
+- [x] Turn-based combat v1: Brawler and Swordsman, distance, stamina, momentum, basic moves
+- [x] Knockout outcomes, capture, death recap
+- [x] Hunting, foraging, camping
 
 ## Milestone 5 — Board and deeds
 - [ ] Notice board: contracts with spawning and caps, announcements

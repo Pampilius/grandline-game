@@ -112,11 +112,11 @@ export function availableActions(state: GameState): Action[] {
       run: (s, r, pl) => [bandage(s, r, pl)],
     });
   }
-  if ((p.inventory.medicine ?? 0) >= 1 && p.health.injuries.some((i) => i.kind === "infection" && !i.treated)) {
+  if ((p.inventory.medicine ?? 0) >= 1 && p.health.injuries.some((i) => (i.kind === "infection" || i.kind === "venom") && !i.treated)) {
     add({ id: "medicine", label: "Take medicine", detail: "Fights infection.", minutes: 5, activity: REST, run: (_s, _r, pl) => {
       pl.inventory.medicine = (pl.inventory.medicine ?? 0) - 1;
-      for (const i of pl.health.injuries) if (i.kind === "infection") i.treated = true;
-      return ["You take the bitter medicine. The fever should break soon."];
+      for (const i of pl.health.injuries) if (i.kind === "infection" || i.kind === "venom") i.treated = true;
+      return ["You take the bitter medicine. It works against fever and venom alike."];
     } });
   }
 
@@ -364,7 +364,7 @@ function trainingAction(
   };
 }
 
-function eatFromBag(p: Player): string {
+export function eatFromBag(p: Player): string {
   const eaten: string[] = [];
   for (const g of edibleInInventory(p)) {
     while ((p.inventory[g] ?? 0) > 0.001 && p.needs.hunger < 95) {
@@ -380,7 +380,7 @@ function eatFromBag(p: Player): string {
   return eaten.length ? `You eat: ${eaten.join(", ")}.` : "You eat what you have.";
 }
 
-function bandage(state: GameState, rng: Rng, p: Player): string {
+export function bandage(state: GameState, rng: Rng, p: Player): string {
   p.inventory.bandages = (p.inventory.bandages ?? 0) - 1;
   if ((p.inventory.bandages ?? 0) < 0.01) delete p.inventory.bandages;
   const chance = 0.55 + p.skills.firstAid.level / 100;
@@ -417,7 +417,7 @@ function treatmentCost(state: GameState, p: Player): number {
   let c = 0;
   for (const i of p.health.injuries) {
     if (i.treated && i.kind !== "infection") continue;
-    c += i.kind === "infection" ? 120 : i.severity === 1 ? 15 : i.severity === 2 ? 45 : 250;
+    c += i.kind === "infection" || i.kind === "venom" ? 120 : i.severity === 1 ? 15 : i.severity === 2 ? 45 : 250;
   }
   return Math.round(c * state.people.policy.clinicPrice);
 }

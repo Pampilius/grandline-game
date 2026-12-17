@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.4.0 — 2026-12-17 — Milestone 4: The wilds and combat v1
+- **The island map:** every village now sits on a generated island: beaches, farmland, forest
+  edge, deepwood, cliffs and wreck shoals, with hidden places to find (wolf den, bear cave,
+  bandit camp, smuggler cove, sea caves, wrecks, herb glade, bee trees, a hermit…). Fog of war:
+  you know the fields and the nearby shore; explore or buy maps (some are wrong).
+- **Walking out there takes real time:** terrain, night, weather, load and leg wounds slow you.
+  Click the map to walk; the game pauses itself when you arrive or something happens.
+- **Things live out there:** rabbits, crabs, snakes, vipers, foxes, wild dog packs, deer, boars,
+  wolf packs, bears, forest bandits, smugglers, and (with the legendary beast feature) Old One-Tusk.
+  They keep to their hours and seasons, notice you (or not), stalk you, flee, or guard their ground.
+- **Encounters:** ambushes, demands, chases. Fight, run, pay, talk your way out, or give up.
+  Odds estimates get better with Perception and experience.
+- **Turn-based fights:** Brawler and Swordsman with 20 moves (8 basic, the rest worked out through
+  practice), four ranges, stamina, momentum, stances, grapples, chokes, bleeding, knockdowns,
+  morale. Hits land on your real body parts. Style XP from fights; raise styles to unlock moves.
+- **Gear:** knives, cleavers, hatchets, cutlasses, clubs, belaying pins, iron knuckles, a wooden
+  sword, padded vests, leather jerkins, bedrolls, tinderboxes and snares. Backgrounds start with
+  something. Blades dull with use.
+- **Losing:** mauled, rescued (and carried home), robbed, dragged to the bandit camp (escape,
+  work, or wait for a ransom), thrown into the sea, or killed. Death screens give a hint.
+- **Out in the wilds:** forage, look for game and stalk it, fish from the rocks, salvage wrecks
+  after storms, take honey, search sea caves, visit the hermit, make camp (with or without a fire),
+  sleep outdoors, eat, bandage, take medicine (now also an antidote for venom).
+- **Screens:** the Here tab becomes the island map when you're outside; a Map tab; fight,
+  encounter and captivity screens; a Fighting section on the Character tab (styles, moves and
+  loadout, gear); gear and maps in shops; style aptitudes at character creation.
+- **Debug:** wolves or bandits near you, reveal the whole island, a cutlass and armour, style XP.
+- Milestone 3 saves load and get their island generated from the seed.
+- Tested: typecheck; 50 unit tests (10 new: island generation, paths, maps, fight odds, losing
+  outcomes, captivity, styles and discoveries, a 60-day explorer bot in 3 villages, save migration);
+  3-year village soak; headless-Chrome click-through incl. the island, an ambush and a fight.
+
 ## v0.3.0 — 2026-12-17 — Milestone 3: People
 - **40–80 real people per village**, with families, a personality (30), a life dream (13),
   tastes, money, mood, a hidden willingness to go to sea, friends, rivals and sweethearts.

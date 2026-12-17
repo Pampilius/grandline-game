@@ -28,6 +28,7 @@ export function conditions(p: Player): Condition[] {
   const bad = p.health.injuries.filter((i) => i.severity >= 2).length;
   if (bad > 0) c.push({ name: "Injured", good: false, xp: 0.9, perf: Math.max(0.5, 1 - 0.15 * bad) });
   if (p.health.injuries.some((i) => i.kind === "infection")) c.push({ name: "Feverish", good: false, xp: 0.7, perf: 0.7 });
+  if (p.health.injuries.some((i) => i.kind === "venom" && !i.treated)) c.push({ name: "Poisoned", good: false, xp: 0.5, perf: 0.5 });
   return c;
 }
 
