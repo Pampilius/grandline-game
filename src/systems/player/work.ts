@@ -9,6 +9,8 @@ import type { Rng } from "../../core/rng";
 import type { GameState } from "../../core/state";
 import { dayIndexOf, toDate } from "../../core/time";
 import { incomeMultiplier } from "../economy";
+import { onStrike, payFactor } from "../people/leaders";
+import { coworkersBond } from "../people/talk";
 import { injure, remember } from "./health";
 import { performanceMultiplier } from "./needs";
 import { ageYears, skillFactor, trainAttribute, trainSkill } from "./progress";
@@ -73,6 +75,7 @@ export function shiftBlocker(state: GameState, p: Player, id: JobId): string | n
   const d = toDate(state.time);
   if (st.lastShiftDay === d.dayIndex && st.shifts > 0) return "You've already worked a shift today.";
   if (j.noWorkIn?.includes(state.weather.kind)) return `No work in this weather (${state.weather.kind.toLowerCase()}).`;
+  if (onStrike(state, j.profession)) return `The ${PROFESSIONS[j.profession].name.toLowerCase()}s are on strike. No work until it's over.`;
   if (p.needs.energy < 15) return "You're too exhausted to work. Sleep first.";
   const late = d.hour * 60 + d.minute - j.shiftStart * 60;
   if (late < -30) return `Your shift starts at ${j.shiftStart}:00.`;
@@ -96,7 +99,7 @@ export function finishShift(state: GameState, rng: Rng, p: Player, id: JobId, la
   const msgs: string[] = [];
 
   // Pay comes out of the village's coin.
-  let pay = j.pay[rank]! * incomeMultiplier(state.village) * (0.85 + 0.3 * Math.min(1, skillFactor(skill)) * perf);
+  let pay = j.pay[rank]! * incomeMultiplier(state.village) * (0.85 + 0.3 * Math.min(1, skillFactor(skill)) * perf) * payFactor(state, j.profession);
   if (lateMinutes > 20) {
     pay *= 0.8;
     msgs.push("You were late, and it came out of your pay.");
@@ -128,6 +131,7 @@ export function finishShift(state: GameState, rng: Rng, p: Player, id: JobId, la
     injured = true;
   }
 
+  msgs.push(...coworkersBond(state, rng, j.location));
   pay = Math.max(1, Math.round(Math.min(pay, state.village.coin)));
   state.village.coin -= pay;
   p.money += pay;

@@ -18,6 +18,7 @@ import { buyPrice, carryCapacity, carryWeight, sellPrice, shopCash } from "../sy
 import { BODY_PART_NAMES, BODY_PARTS, type Player } from "../systems/player/types";
 import { jobRank, rankName } from "../systems/player/work";
 import { bar, esc } from "./dom";
+import { reputationHtml } from "./people-panels";
 
 const money = (n: number) => `${Math.floor(n)} b`;
 
@@ -63,7 +64,7 @@ function jobsSummary(s: GameState, p: Player): string {
 }
 
 // ---------- Here ----------
-export function hereTab(s: GameState, lastMessages: string[]): string {
+export function hereTab(s: GameState, lastMessages: string[], peopleHtml = ""): string {
   const p = s.player!;
   const def = LOCATIONS[p.location] as LocationDef;
   const hour = toDate(s.time).hour;
@@ -81,6 +82,7 @@ export function hereTab(s: GameState, lastMessages: string[]): string {
             <b>${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span><span class="dur">${duration(a.minutes)}</span>
           </button>`).join("")}</div>
       </section>
+      ${peopleHtml}
       ${shop ? shopPanel(s, p, shop, open) : ""}
       <section class="panel">
         <h2>Go somewhere</h2>
@@ -183,6 +185,8 @@ export function characterTab(s: GameState): string {
         ${per ? `<p><b>${esc(per.name)}</b>: ${esc(per.short)}</p><p class="fine">${esc(per.bonus)}. Stress from: ${esc(per.stressFrom)}.</p>
           <p class="fine">Conqueror's spark: ${p.hidden.conquerorSpark ? "<b>YES</b>" : "no"}. Unlock event: ${esc(per.conquerorEvents[p.hidden.conquerorEvent] ?? "")}</p>`
           : `<p class="fine">Hidden. You'll learn who you are by what stresses and calms you.</p>`}
+        <h2 class="mt">Reputation</h2>
+        ${reputationHtml(s)}
         <h2 class="mt">Life so far</h2>
         <p class="fine">${p.stats.daysAlive} days · ${p.stats.shiftsWorked} shifts worked · ${money(p.stats.moneyEarned)} earned</p>
       </section>

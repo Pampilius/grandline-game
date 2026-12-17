@@ -167,3 +167,24 @@ td.btns button { padding: .15rem .5rem; font-size: .8rem; margin-left: .2rem; }
 .chain li:last-child { color: var(--text); }
 .row.center { justify-content: center; }
 .news-you { color: #b9e6c6; }
+
+/* ---------- Milestone 3: people ---------- */
+.good-text { color: var(--good); }
+.people-here { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .5rem; }
+.person { text-align: left; display: flex; flex-direction: column; gap: .2rem; }
+.person.dim { opacity: .6; }
+.person .tag { margin-left: 0; align-self: flex-start; }
+.modal-back { position: fixed; inset: 0; background: #0009; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.talk { width: min(760px, 100%); max-height: 90vh; display: flex; flex-direction: column; gap: .6rem; }
+.talk-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.talk-head p { margin: .2rem 0; }
+.transcript { background: #0e1822; border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; overflow: auto; min-height: 120px; max-height: 40vh; }
+.transcript p { margin: .3rem 0; }
+.say-you { color: #b9d7f0; }
+.say-note { color: var(--accent); font-size: .9rem; font-style: italic; }
+.talk-opts, .sub { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.event-pop { width: min(520px, 100%); border-color: var(--accent); }
+.people-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 1100px) { .people-grid { grid-template-columns: 1fr; } }
+.news-people { color: #d9c2f0; }
+.debug { max-height: calc(100vh - 7rem); overflow: auto; z-index: 30; }

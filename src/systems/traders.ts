@@ -25,6 +25,8 @@ export function scheduleNextTrader(state: GameState, rng: Rng, fromDay: number):
   const [lo, hi] = areaDef(state.village.area).traderInterval;
   let gap = rng.int(lo, hi);
   if (seasonOfDay(fromDay) === "Winter") gap += 3;
+  // High harbour fees keep traders away (harbourmaster's decision).
+  gap = Math.round(gap * (state.people?.policy.harbourFee ?? 1));
   state.world.nextTraderDay = fromDay + gap;
 }
 

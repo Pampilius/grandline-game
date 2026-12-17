@@ -18,6 +18,16 @@ def check(cond: bool, msg: str) -> None:
         raise AssertionError(msg)
 
 
+def dismiss_events(page) -> None:
+    for _ in range(20):
+        if page.locator("#event-all").count():
+            page.click("#event-all")
+        elif page.locator("#event-ok").count():
+            page.click("#event-ok")
+        else:
+            return
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     page = browser.new_page(viewport={"width": 1400, "height": 900})
@@ -54,6 +64,18 @@ with sync_playwright() as p:
     clock0 = page.inner_text(".clock")
     page.click(".action:has-text('Wait an hour')")
     check(page.inner_text(".clock") != clock0, "waiting didn't pass time")
+    # People: introduce yourself to someone here (your family is at home at dawn).
+    check("people here" in page.inner_text("#tab-content").lower(), "no People here panel")
+    page.click("[data-talk]")
+    page.wait_for_selector(".talk", timeout=5000)
+    page.click('[data-say="chat"]')
+    check(len(page.inner_text("#transcript").strip()) > 5, "conversation produced no lines")
+    page.click('[data-say="chat"]')
+    page.screenshot(path=str(shots / "2d-talk.png"), full_page=True)
+    page.click("#talk-close")
+    page.click('[data-tab="people"]')
+    check("people in charge" in page.inner_text("#tab-content").lower(), "people tab missing people in charge")
+    page.screenshot(path=str(shots / "2e-people.png"), full_page=True)
     # Travel to the harbour (every coastal village has one) and look for work.
     page.click('[data-tab="village"]')
     check(name in page.inner_text("#topbar"), "top bar doesn't show the village name")
@@ -83,13 +105,22 @@ with sync_playwright() as p:
     page.click("#debug")
     page.click("#dbg-120")
     page.wait_for_timeout(300)
+    dismiss_events(page)
     check("healthy" in page.inner_text("#debug-state"), "state not healthy after a year: " + page.inner_text("#debug-state"))
     page.click("#dbg-trader")
     page.click("#plus-day")
+    dismiss_events(page)
     page.click('[data-tab="market"]')
     check("trader in port" in page.inner_text("#tab-content").lower(), "debug trader did not arrive")
     page.screenshot(path=str(shots / "6-market-trader.png"), full_page=True)
 
+    # People in charge act: pop-up events appear and can be dismissed.
+    page.click("#dbg-leaders")
+    page.screenshot(path=str(shots / "6a-event.png"), full_page=True)
+    dismiss_events(page)
+    page.click("#dbg-festival")
+    page.click('[data-tab="here"]')
+    check(page.locator(".event-pop").count() == 0, "event pop-up didn't close")
     # Cheat reveal (debug panel is still open)
     page.click("#dbg-fate")
     check("conqueror's spark" in page.inner_text("#tab-content").lower(), "fate reveal didn't show")
@@ -110,6 +141,7 @@ with sync_playwright() as p:
         page.click("#dbg-hurt")
     page.click("#debug")
     for _ in range(60):
+        dismiss_events(page)
         if page.locator(".death").count():
             break
         page.click(".action:has-text('Wait an hour')")

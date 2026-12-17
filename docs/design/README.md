@@ -34,6 +34,15 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-17 (Milestone 3 build, Claude's calls — Zohaib can overrule)**
+- 40–80 interactable people (40 + population/20). Children under 10 stay residents.
+- Your family (parent in your background's trade, maybe a second parent and a sibling) are real people you live with.
+- Closeness is capped at Friend until you do their personal favour; Sworn Companion needs the deep quests of a later milestone.
+- Tier v1 comes from physical attributes and defence skills only, until combat (M4) adds styles, moves and gear.
+- People in charge act monthly by personality on concrete levers: taxes, harbour fees, curfews, patrols, clinic prices, school fees, festivals (one a season), guild pay and strikes. Big decisions pop up and pause the game.
+- Strangers show as "a man (fisher)" until you meet them; people in charge are known by name.
+- Loans to some personalities (cunning, greedy, reckless, lazy) may never come back.
+
 **2026-12-17 (Milestone 2 build, Claude's calls — Zohaib can overrule)**
 - Character creation: 35 attribute points (base 5, max 20 at 14), 6 aptitude points, 9 backgrounds, one good + one bad birth trait. Numbers in `docs/notes/player-model.md`.
 - Attribute limits grow with age (35 at 14, +10 a year) so a kid can't out-train an adult.

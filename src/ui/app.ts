@@ -7,6 +7,8 @@ import { advance } from "../systems/simulation";
 import { perform, travel, type Action, type ActionOutcome } from "../systems/player/actions";
 import type { LocationId } from "../data/locations";
 import { advancePlayer } from "../systems/player/time";
+import { converse, type ConverseOutcome, type TalkKind } from "../systems/people/conversation";
+import type { GoodId } from "../data/goods";
 import { showError, toast } from "./dom";
 
 export type Speed = 0 | 1 | 2 | 3;
@@ -80,6 +82,22 @@ class App {
   /** Do a player action (blocks the clock while it runs), then redraw everything. */
   doAction(action: Action): ActionOutcome | null {
     return this.run(() => perform(this.state!, this.rng!, action));
+  }
+
+  talk(npcId: number, kind: TalkKind, arg?: number | GoodId | "coin"): ConverseOutcome | null {
+    if (!this.state || !this.rng) return null;
+    try {
+      const out = converse(this.state, this.rng, npcId, kind, arg);
+      this.state.rngState = this.rng.getState();
+      if (out.advance?.interrupted) this.afterInterrupt(out.advance.interrupted, out.advance.message);
+      this.persist();
+      this.screen?.render();
+      return out;
+    } catch (e) {
+      this.setSpeed(0);
+      showError(e);
+      return null;
+    }
   }
 
   goTo(loc: LocationId): ActionOutcome | null {

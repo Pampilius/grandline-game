@@ -7,19 +7,25 @@ import { app, SPEED_LABELS, type Speed } from "./app";
 import { byId, esc, maybeById, onClickAll, root } from "./dom";
 import { ledgerTab, marketTab, newsTab, villageTab } from "./tabs";
 import { characterTab, deathScreen, hereTab, youSidebar } from "./player-panels";
+import { conversationPanel, eventModal, peopleHere, peopleTab, type TalkView } from "./people-panels";
+import type { TalkKind } from "../systems/people/conversation";
 import { showPlayerCreation } from "./player-creation";
 import { availableActions } from "../systems/player/actions";
 import { buy, sell } from "../systems/player/shop";
 import { injure } from "../systems/player/health";
 import { maxPartHp } from "../systems/player/health";
 import { BODY_PARTS } from "../systems/player/types";
+import { peopleAt } from "../systems/people/schedule";
+import { changeCloseness } from "../systems/people/talk";
+import { leadersMonthly } from "../systems/people/leaders";
 import type { GoodId } from "../data/goods";
 import type { LocationId } from "../data/locations";
 import { toast } from "./dom";
 import { showTitle } from "./title";
 
-type Tab = "here" | "you" | "village" | "ledger" | "market" | "news";
-const TABS: Tab[] = ["here", "you", "village", "ledger", "market", "news"];
+type Tab = "here" | "you" | "people" | "village" | "ledger" | "market" | "news";
+const TABS: Tab[] = ["here", "you", "people", "village", "ledger", "market", "news"];
+let talk: TalkView | null = null;
 let tab: Tab = "here";
 let lastMessages: string[] = [];
 let debugOpen = false;
@@ -52,7 +58,8 @@ function render(): void {
       <div id="side">${youSidebar(s)}</div>
       <main class="content" id="tab-content">${tabHtml()}</main>
     </div>
-    ${debugOpen ? debugPanel() : ""}`;
+    ${debugOpen ? debugPanel() : ""}
+    <div id="overlay">${overlayHtml()}</div>`;
 
   onClickAll(root(), "[data-speed]", (el) => { app.setSpeed(Number(el.dataset.speed) as Speed); render(); });
   onClickAll(root(), "[data-tab]", (el) => { tab = el.dataset.tab as Tab; render(); });
@@ -62,7 +69,61 @@ function render(): void {
   byId("menu").onclick = () => { app.setSpeed(0); showTitle(); };
   byId("debug").onclick = () => { debugOpen = !debugOpen; render(); };
   wireTab();
+  wireOverlay();
   if (debugOpen) wireDebug();
+}
+
+function overlayHtml(): string {
+  const s = app.state;
+  if (!s?.player) return "";
+  if (talk) return conversationPanel(s, talk);
+  const e = s.people.events[0];
+  if (e) {
+    if (app.speed !== 0) app.setSpeed(0);
+    return eventModal(e, s.people.events.length - 1);
+  }
+  return "";
+}
+
+function refreshOverlay(): void {
+  const o = maybeById("overlay");
+  if (!o) return;
+  o.innerHTML = overlayHtml();
+  wireOverlay();
+}
+
+function wireOverlay(): void {
+  const o = maybeById("overlay");
+  const s = app.state;
+  if (!o || !s) return;
+  const ok = o.querySelector<HTMLElement>("#event-ok");
+  if (ok) ok.onclick = () => { s.people.events.shift(); app.persist(); refreshOverlay(); };
+  const all = o.querySelector<HTMLElement>("#event-all");
+  if (all) all.onclick = () => { s.people.events = []; app.persist(); refreshOverlay(); };
+  if (!talk) return;
+  const close = o.querySelector<HTMLElement>("#talk-close");
+  if (close) close.onclick = () => { talk = null; render(); };
+  const say = (kind: TalkKind, arg?: number | GoodId | "coin") => {
+    if (!talk) return;
+    const id = talk.npcId;
+    const out = app.talk(id, kind, arg);
+    if (out && talk) {
+      talk.transcript.push(...out.lines);
+      talk.sub = null;
+    }
+    if (app.state?.player?.dead) { talk = null; return; }
+    render();
+    const tr = maybeById("transcript");
+    if (tr) tr.scrollTop = tr.scrollHeight;
+  };
+  onClickAll(o, "[data-say]", (el) => {
+    const kind = el.dataset.say as TalkKind;
+    if (kind === "gift" || kind === "other") { talk!.sub = kind; refreshOverlay(); return; }
+    say(kind);
+  });
+  onClickAll(o, "[data-sub]", () => { talk!.sub = null; refreshOverlay(); });
+  onClickAll(o, "[data-gift]", (el) => say("gift", el.dataset.gift as GoodId | "coin"));
+  onClickAll(o, "[data-ask]", (el) => say("other", Number(el.dataset.ask)));
 }
 
 function wireTab(): void {
@@ -83,6 +144,11 @@ function wireTab(): void {
       tab = "here";
       showMessages(out.messages, out.advance.message);
     }
+  });
+  onClickAll(c, "[data-talk]", (el) => {
+    app.setSpeed(0);
+    talk = { npcId: Number(el.dataset.talk), transcript: [], sub: null };
+    refreshOverlay();
   });
   onClickAll(c, "[data-buy]", (el) => trade("buy", el.dataset.buy as GoodId, el.dataset.q ?? "1"));
   onClickAll(c, "[data-sell]", (el) => trade("sell", el.dataset.sell as GoodId, el.dataset.q ?? "1"));
@@ -136,6 +202,7 @@ function onTick(daysPassed: number, hourChanged: boolean): void {
   if (bar) bar.innerHTML = topBar();
   const side = maybeById("side");
   if (side && s?.player) side.innerHTML = youSidebar(s);
+  if (s?.people.events.length && !talk && !maybeById("event-ok")) refreshOverlay();
   // Redraw tab content when something it shows may have changed.
   const needs = daysPassed > 0 || (hourChanged && (tab === "village" || tab === "here" || tab === "you"));
   if (needs) {
@@ -174,7 +241,8 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "here": return s.player ? hereTab(s, lastMessages) : "";
+    case "here": return s.player ? hereTab(s, lastMessages, peopleHere(s)) : "";
+    case "people": return s.player ? peopleTab(s) : "";
     case "you": return s.player ? characterTab(s) : "";
     case "village": return villageTab(s, !!s.player);
     case "ledger": return ledgerTab(s);
@@ -184,7 +252,7 @@ function tabHtml(): string {
 }
 
 function tabLabel(t: Tab): string {
-  return { here: "Here", you: "Character", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
+  return { here: "Here", you: "Character", people: "People", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
 }
 
 function speedIcon(sp: Speed): string {
@@ -216,7 +284,12 @@ function debugPanel(): string {
       <button id="dbg-fate">Reveal hidden fate (cheat)</button>
       <button id="dbg-money">+100 b</button>
       <button id="dbg-heal">Heal fully, fill needs</button>
-      <button id="dbg-hurt">Give yourself a bad cut</button>` : ""}
+      <button id="dbg-hurt">Give yourself a bad cut</button>
+      <h3>People</h3>
+      <button id="dbg-meet">Meet everyone here (+20 closeness)</button>
+      <button id="dbg-leaders">People in charge act now</button>
+      <button id="dbg-festival">Festival today</button>
+      <button id="dbg-curfew">Curfew for 7 days</button>` : ""}
       <button id="dbg-reset" class="danger">Delete save &amp; restart</button>
     </aside>`;
 }
@@ -255,6 +328,12 @@ function wireDebug(): void {
       p.needs = { hunger: 100, energy: 100, stress: 0 };
     });
     byId("dbg-hurt").onclick = () => app.change(() => { lastMessages = [`Debug: ${injure(p, app.rng!, "cut", 1)}`]; });
+    byId("dbg-meet").onclick = () => app.change(() => {
+      for (const { npc } of peopleAt(s0, p.location)) { npc.player.met = true; changeCloseness(npc, 20); }
+    });
+    byId("dbg-leaders").onclick = () => app.change(() => leadersMonthly(s0, app.rng!, toDate(s0.time).dayIndex));
+    byId("dbg-festival").onclick = () => app.change(() => { s0.people.policy.festivalDay = toDate(s0.time).dayIndex; });
+    byId("dbg-curfew").onclick = () => app.change(() => { s0.people.policy.curfewUntil = toDate(s0.time).dayIndex + 7; });
   }
   byId("dbg-reset").onclick = () => {
     if (!window.confirm("Delete your save and go back to the title screen?")) return;

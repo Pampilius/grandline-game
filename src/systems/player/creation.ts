@@ -7,6 +7,7 @@ import type { GameState } from "../../core/state";
 import { BODY_PARTS, type Player } from "./types";
 import { maxPartHp } from "./health";
 import { traitAttributeBonus } from "./progress";
+import { addPlayerFamily } from "../people/family";
 
 export const ATTRIBUTE_BASE = 5;
 export const ATTRIBUTE_POINTS = 35;
@@ -149,6 +150,7 @@ export function createPlayer(state: GameState, c: CreationChoices, rng: Rng): Pl
     recent: [],
   };
   for (const part of BODY_PARTS) player.health.parts[part] = maxPartHp(player, part, state.time);
+  if (state.people) addPlayerFamily(state, player);
   return player;
 }
 

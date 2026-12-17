@@ -1,5 +1,7 @@
 import { GOODS } from "../data/goods";
 import { type GameState, SAVE_VERSION, validateState } from "./state";
+import { generatePeople } from "../systems/people/generate";
+import { addPlayerFamily } from "../systems/people/family";
 
 const STORAGE_KEY = "grandline.save";
 
@@ -44,6 +46,13 @@ function migrate(raw: { saveVersion: number }): GameState {
       s.world.outside.bandages = 1;
     }
     raw.saveVersion = 3;
+  }
+  if (raw.saveVersion === 3) {
+    // v0.2.0 (Milestone 2): no interactable people yet. Generate them from the seed.
+    const s = raw as unknown as GameState;
+    s.people = generatePeople(s);
+    if (s.player && !s.player.dead) addPlayerFamily(s, s.player);
+    raw.saveVersion = 4;
   }
   return raw as GameState;
 }

@@ -96,10 +96,10 @@ function zeroGoods(): Record<GoodId, number> {
 
 const FOOD_GOODS = new Set<GoodId>(NEEDS.food.goods.map((x) => x.good));
 
-function runProduction(v: Village, season: Season, weather: WeatherState, flow: DayFlow): void {
+function runProduction(v: Village, season: Season, weather: WeatherState, flow: DayFlow, striking: Set<ProfessionId>): void {
   for (const p of PRODUCTION_ORDER) {
     const workers = v.workers[p] ?? 0;
-    if (workers <= 0) continue;
+    if (workers <= 0 || striking.has(p)) continue;
     const def = PROFESSIONS[p] as ProfessionDef;
     const capacity = workers * professionMultiplier(v, p, season, weather);
     let runs = capacity;
@@ -144,9 +144,10 @@ function runProduction(v: Village, season: Season, weather: WeatherState, flow: 
 }
 
 // ---------- Consumption ----------
-function runConsumption(v: Village, season: Season, flow: DayFlow): void {
+function runConsumption(v: Village, season: Season, flow: DayFlow, tax: number): void {
   const pops = classPopulation(v);
-  const incomeMult = incomeMultiplier(v);
+  // Taxes above the usual 8% leave people less to spend (below it, a little more).
+  const incomeMult = incomeMultiplier(v) * (1 - (tax - 0.08));
   for (const need of NEED_IDS) {
     const def = NEEDS[need];
     const seasonMult = def.season?.[season] ?? 1;
@@ -371,7 +372,9 @@ export function productionPhase(state: GameState, dayIndex: number): void {
   const flow: DayFlow = { supply: zeroGoods(), produced: zeroGoods(), used: zeroGoods(), wanted: zeroGoods(), eaten: zeroGoods() };
   const startStock = zeroGoods();
   for (const g of GOOD_IDS) startStock[g] = v.goods[g].stock;
-  runProduction(v, seasonOfDay(dayIndex), state.weather, flow);
+  const strikes = state.people?.policy.strikes ?? {};
+  const striking = new Set((Object.keys(strikes) as ProfessionId[]).filter((p) => (strikes[p] ?? -1) > dayIndex));
+  runProduction(v, seasonOfDay(dayIndex), state.weather, flow, striking);
   v.today = { startStock, produced: flow.produced, used: flow.used, wanted: flow.wanted };
 }
 
@@ -384,7 +387,7 @@ export function economyDay(state: GameState, dayIndex: number): DailyResult {
   const flow: DayFlow = { supply: zeroGoods(), produced: today.produced, used: today.used, wanted: today.wanted, eaten: zeroGoods() };
   for (const g of GOOD_IDS) flow.supply[g] = today.startStock[g] + flow.produced[g];
   v.today = null;
-  runConsumption(v, season, flow);
+  runConsumption(v, season, flow, state.people?.policy.tax ?? 0.08);
   updatePrices(v, flow);
   // Sailors bring in wages from outside.
   v.coin += (v.workers.sailor ?? 0) * 4;

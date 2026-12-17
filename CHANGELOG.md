@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.3.0 — 2026-12-17 — Milestone 3: People
+- **40–80 real people per village**, with families, a personality (30), a life dream (13),
+  tastes, money, mood, a hidden willingness to go to sea, friends, rivals and sweethearts.
+  **Your own family** lives with you.
+- **Routines:** people work, rest every 7th day, go to their favourite spots, sleep, get sick,
+  go to school, crowd the market, shelter from storms. Learn someone's routine to find them.
+- **Conversations:** introduce yourself, chat (lines change with their personality, the weather,
+  the time, your state and your reputation), ask about them, ask about people they know, hear
+  their gossip, give gifts (they like some things and hate others), ask friends for help, be rude.
+- **Closeness** from Stranger to Close Friend, slower with people stronger than you
+  (Scroll of Taiwu tier gaps). Coworkers get to know you on shifts.
+- **Personal favours:** friends ask for something tied to their dream (goods, a loan, learning
+  to read, finding out what their rival hates…). Doing it is the only way to become close friends;
+  forgetting it costs you. Some people don't repay loans.
+- **People in charge act by personality:** taxes, harbour fees, curfews and patrols, clinic and
+  school prices, festivals, guild pay deals and strikes. You feel all of it (pay, prices, closed
+  tavern, fines at night, no work during a strike). Big news pops up and pauses the game.
+- **Life goes on:** quarrels, new friendships, weddings, illness, accidents, deaths, kids starting
+  work, people leaving on trader ships, newcomers, new office holders.
+- **Gossip and reputation:** what you do in front of people spreads through their friends and
+  families. You get known as hard-working, idle, kind, generous, a drinker, studious, tough,
+  reliable, rude… and people react according to their values. The tavern's gossip is real now.
+- **Screens:** People here (Here tab), conversation panel, People tab (people you know, people in
+  charge, village rules, your reputation), reputation on the Character tab, event pop-ups.
+- **Debug:** meet everyone here, make the people in charge act, festival today, curfew.
+- Milestone 2 saves load and get people generated from their seed.
+- Tested: typecheck; 40 unit tests (11 new for people); 3-year soak across 16 villages with
+  people invariants; economy report unchanged; headless-Chrome click-through incl. talking,
+  the People tab, pop-ups and death.
+
 ## v0.2.0 — 2026-12-17 — Milestone 2: You
 - **Character creation:** name, 9 backgrounds (fisher, farmer, smith, orphan, merchant,
   doctor's apprentice, Marine officer's kid, hunter, drifter), 35 attribute points, 6 aptitude

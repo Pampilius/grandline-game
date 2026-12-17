@@ -8,6 +8,11 @@ import type { Rng } from "../../core/rng";
 import type { GameState } from "../../core/state";
 import { MINUTES_PER_DAY, toDate } from "../../core/time";
 import { addLog, isMarketDay } from "../simulation";
+import { fullName } from "../people/generate";
+import { hearRumour, living, pickRumour } from "../people/gossip";
+import { curfewNow, isFestival } from "../people/leaders";
+import { peopleAt, whereIs } from "../people/schedule";
+import { changeCloseness, curfewCheck, gapFactor, jobName, noticed } from "../people/talk";
 import { hasFamily } from "./creation";
 import { injure, isBleeding, remember } from "./health";
 import { eat, edibleInInventory, foodValue, PROTEIN_FOODS } from "./needs";
@@ -53,11 +58,15 @@ export function travel(state: GameState, rng: Rng, to: LocationId): ActionOutcom
   const p = state.player!;
   const minutes = travelMinutes(p, p.location, to);
   const adv = advancePlayer(state, rng, minutes, { kind: "travel", effort: 1.1 });
+  const messages: string[] = [];
   if (!adv.interrupted) {
     p.location = to;
     trainSkill(p, "athletics", minutes / 60, state.time, 5);
+    messages.push(`You walk to the ${LOCATIONS[to].name.toLowerCase()} (${minutes} min).`);
+    const caught = curfewCheck(state, rng);
+    if (caught) { messages.push(caught); addLog(state, "you", caught); }
   }
-  return { messages: adv.interrupted ? [] : [`You walk to the ${LOCATIONS[to].name.toLowerCase()} (${minutes} min).`], advance: adv };
+  return { messages, advance: adv };
 }
 
 // ---------- Running an action ----------
@@ -84,8 +93,10 @@ export function availableActions(state: GameState): Action[] {
   const closed = open ? null : `The ${def.name.toLowerCase()} is closed right now.`;
 
   // Anywhere
-  add({ id: "wait", label: "Wait an hour", detail: "Let time pass.", minutes: 60, activity: IDLE, run: (_s, _r, pl) => {
+  add({ id: "wait", label: "Wait an hour", detail: "Let time pass.", minutes: 60, activity: IDLE, run: (s, _r, pl) => {
     if (pl.hidden.personality === "diligent" || pl.hidden.personality === "ambitious") pl.needs.stress = Math.min(100, pl.needs.stress + 1);
+    const h = toDate(s.time).hour;
+    if (h >= 8 && h < 18 && pl.location !== "lanes") noticed(s, "lazy", 0.15);
     return [];
   } });
   const food = edibleInInventory(p);
@@ -145,26 +156,42 @@ export function availableActions(state: GameState): Action[] {
   }
 
   // Village square
+  if (loc === "square" && isFestival(state) && d.hour >= 11 && d.hour < 22) {
+    const done = p.recent.includes(`festival:${d.dayIndex}`);
+    add({ id: "festival", label: "Join the festival", detail: "Music, dancing, free food. Everyone's here.", minutes: 120, activity: { kind: "social", effort: 0.8 },
+      blocked: done ? "You've already had your fill of the festival today." : null, run: (s, r, pl) => {
+        pl.recent.push(`festival:${d.dayIndex}`);
+        if (pl.recent.length > 12) pl.recent.shift();
+        eat(pl, 0.8, true);
+        pl.needs.stress = Math.max(0, pl.needs.stress - 20);
+        trainSkill(pl, "music", 1, s.time, 20);
+        noticed(s, "sociable", 0.5);
+        return ["Lanterns, drums, grilled fish on sticks. For a few hours nobody worries about anything.", ...mingle(s, r)];
+      } });
+  }
   if (loc === "square") {
     add({ id: "water", label: "Carry water for neighbours", detail: "Buckets from the well. A few coins and sore arms.", minutes: 60, activity: { kind: "work", effort: 1.4 }, run: (s, r, pl) => {
       trainAttribute(pl, "strength", 1, s.time, 18);
       trainAttribute(pl, "endurance", 0.8, s.time, 18);
       const coins = r.int(1, 4);
       pl.money += coins;
+      noticed(s, "kind", 0.3);
       return [`You carried water all hour and earned ${coins} b.`];
     } });
     add(trainingAction("laps", "Run laps around the village", "Training for your legs and lungs.", 60, { endurance: 1, agility: 0.4 }, { athletics: 1.5 }, 22, p));
     add({ id: "watch", label: "Watch people", detail: "Sit by the well and notice things.", minutes: 60, activity: REST, run: (s, r, pl) => {
       trainAttribute(pl, "perception", 1, s.time, 20);
       pl.needs.stress = Math.max(0, pl.needs.stress - 2);
-      return [rumour(s, r)];
+      return [rumour(s, r, pl.location)];
     } });
   }
 
   // Tavern
   if (loc === "tavern") {
+    const curfewShut = curfewNow(state) ? "Curfew: the tavern is shut for the night." : null;
+    const closedT = curfewShut ?? closed;
     const meal = mealPrice(state);
-    add({ id: "meal", label: `Buy a hot meal (${meal} b)`, detail: "Stew and bread. Fills you up.", minutes: 30, activity: REST, blocked: closed ?? (p.money < meal ? "You can't afford it." : null), run: (s, _r, pl) => {
+    add({ id: "meal", label: `Buy a hot meal (${meal} b)`, detail: "Stew and bread. Fills you up.", minutes: 30, activity: REST, blocked: closedT ?? (p.money < meal ? "You can't afford it." : null), run: (s, _r, pl) => {
       pl.money -= meal;
       s.village.coin += meal;
       eat(pl, 0.7, true);
@@ -172,24 +199,26 @@ export function availableActions(state: GameState): Action[] {
       return ["A hot bowl of fish stew. You feel human again."];
     } });
     const ale = Math.max(2, Math.round(state.village.goods.ale.price * 1.3));
-    add({ id: "drink", label: `Have a drink (${ale} b)`, detail: "Ale takes the edge off.", minutes: 30, activity: REST, blocked: closed ?? (p.money < ale ? "You can't afford it." : null), run: (s, _r, pl) => {
+    add({ id: "drink", label: `Have a drink (${ale} b)`, detail: "Ale takes the edge off.", minutes: 30, activity: REST, blocked: closedT ?? (p.money < ale ? "You can't afford it." : null), run: (s, _r, pl) => {
       pl.money -= ale;
       s.village.coin += ale;
       pl.needs.stress = Math.max(0, pl.needs.stress - 10);
+      noticed(s, "drinker", 0.6);
       return ["The ale is thin, but it helps."];
     } });
-    add({ id: "gossip", label: "Listen to gossip", detail: "Sit in a corner and keep your ears open.", minutes: 60, activity: REST, blocked: closed, run: (s, r, pl) => {
+    add({ id: "gossip", label: "Listen to gossip", detail: "Sit in a corner and keep your ears open.", minutes: 60, activity: REST, blocked: closedT, run: (s, r, pl) => {
       trainAttribute(pl, "perception", 0.8, s.time, 25);
       trainSkill(pl, "persuasion", 0.5, s.time);
-      return [rumour(s, r)];
+      return [rumour(s, r, "tavern"), rumour(s, r, "tavern")].filter((x, i, a) => a.indexOf(x) === i);
     } });
-    add({ id: "socialize", label: "Talk with the regulars", detail: "Make yourself known.", minutes: 60, activity: { kind: "social", effort: 0.8 }, blocked: closed, run: (s, _r, pl) => {
+    add({ id: "socialize", label: "Talk with the regulars", detail: "Make yourself known.", minutes: 60, activity: { kind: "social", effort: 0.8 }, blocked: closedT, run: (s, r, pl) => {
       trainAttribute(pl, "charisma", 1, s.time, 25);
       trainSkill(pl, "persuasion", 1.2, s.time);
       const per = pl.hidden.personality;
       const relief = per === "gregarious" || per === "cheerful" ? 10 : per === "loner" || per === "timid" ? -4 : 4;
       pl.needs.stress = Math.max(0, Math.min(100, pl.needs.stress - relief));
-      return ["You trade stories with the regulars until the hour's gone."];
+      noticed(s, "sociable", 0.4);
+      return ["You trade stories with the regulars until the hour's gone.", ...mingle(s, r)];
     } });
     const room = Math.max(8, Math.round(12 * (state.village.goods.bread.price / GOODS.bread.base) ** 0.5));
     add({ id: "room", label: `Rent a room for the night (${room} b)`, detail: "A real bed, and a lock on the door.", minutes: sleepMinutes(state),
@@ -205,6 +234,7 @@ export function availableActions(state: GameState): Action[] {
       const bonus = per === "calm" || per === "traditional" || per === "idealist" ? 6 : per === "reckless" || per === "hotheaded" ? -4 : 0;
       pl.needs.stress = Math.max(0, pl.needs.stress - 15 - bonus);
       trainAttribute(pl, "perception", 0.3, s.time, 20);
+      noticed(s, "pious", 0.4);
       return ["Incense, silence, the sea far below. You feel calmer."];
     } });
     add({ id: "read", label: "Read in the shrine library", detail: "Old books about the island and the sea. Needs Literacy 10.", minutes: 90, activity: { kind: "study", effort: 0.8 },
@@ -212,13 +242,14 @@ export function availableActions(state: GameState): Action[] {
         trainSkill(pl, "literacy", 1.2, s.time, 40);
         trainSkill(pl, "history", 1.5, s.time, 40);
         trainSkill(pl, "geography", 0.8, s.time, 40);
+        noticed(s, "studious", 0.3);
         return ["You read about storms, shipwrecks and a pirate who once hid on this island."];
       } });
   }
 
   // Clinic
   if (loc === "clinic") {
-    const cost = treatmentCost(p);
+    const cost = treatmentCost(state, p);
     add({ id: "treat", label: cost ? `Get treated (${cost} b)` : "Get treated", detail: "The doctor cleans, stitches and splints.", minutes: 60, activity: REST,
       blocked: closed ?? (cost === 0 ? "You don't need treatment." : p.money < cost ? "You can't afford the treatment." : null), run: (s, _r, pl) => {
         pl.money -= cost;
@@ -231,15 +262,16 @@ export function availableActions(state: GameState): Action[] {
 
   // School
   if (loc === "school") {
-    const fee = 3;
+    const fee = state.people.policy.schoolFee;
     const lesson = d.hour >= 8 && d.hour < 11;
     for (const [subj, label] of [["literacy", "letters"], ["numeracy", "numbers"], ["commerce", "trade and money"], ["geography", "the world's seas"]] as [SkillId, string][]) {
-      add({ id: `school-${subj}`, label: `Lesson: ${label} (${fee} b)`, detail: "Lessons run 8:00–11:00. The best way to learn these.", minutes: 180, activity: { kind: "study", effort: 0.9 },
+      add({ id: `school-${subj}`, label: `Lesson: ${label} (${fee ? `${fee} b` : "free"})`, detail: "Lessons run 8:00–11:00. The best way to learn these.", minutes: 180, activity: { kind: "study", effort: 0.9 },
         blocked: closed ?? (!lesson ? "Lessons start between 8:00 and 11:00." : p.money < fee ? "You can't pay the fee." : null), run: (s, _r, pl) => {
           pl.money -= fee;
           s.village.coin += fee;
           trainSkill(pl, subj, 5, s.time, 60);
           trainAttribute(pl, "intelligence", 0.8, s.time, 40);
+          noticed(s, "studious", 0.5);
           const per = pl.hidden.personality;
           if (per === "curious") pl.needs.stress = Math.max(0, pl.needs.stress - 4);
           if (per === "freespirit" || per === "lazy") pl.needs.stress = Math.min(100, pl.needs.stress + 3);
@@ -259,6 +291,7 @@ export function availableActions(state: GameState): Action[] {
         trainSkill(pl, "parry", 2, s.time, 45);
         trainAttribute(pl, "agility", 1.5, s.time, 45);
         trainAttribute(pl, "endurance", 1, s.time, 45);
+        noticed(s, "tough", 0.4);
         const msgs = ["Two hours of drills. Everything aches."];
         if (r.chance(0.06)) msgs.push(`A senior student went too hard: ${injure(pl, r, "bruise")}.`);
         return msgs;
@@ -321,6 +354,7 @@ function trainingAction(
       if (per === "lazy") pl.needs.stress = Math.min(100, pl.needs.stress + 3);
       if (per === "ambitious" || per === "brave") pl.needs.stress = Math.max(0, pl.needs.stress - 2);
       const msgs = [`${label}: done.`];
+      if (id !== "pushups") noticed(s, "tough", 0.3);
       let danger = risk;
       if (pl.needs.energy < 25) danger = Math.max(danger, 0.05) * 2;
       if (danger > 0 && r.chance(danger)) msgs.push(`You pushed too hard: ${injure(pl, r, "sprain")}.`);
@@ -363,14 +397,13 @@ function sleepRough(state: GameState, rng: Rng, p: Player): string[] {
   const msgs = ["You wake up stiff and cold."];
   const per = p.hidden.personality;
   p.needs.stress = Math.min(100, p.needs.stress + (per === "proud" || per === "traditional" ? 8 : per === "freespirit" ? 0 : 4));
-  const theft = p.background === "orphan" ? 0.05 : 0.12;
+  const theft = (p.background === "orphan" ? 0.05 : 0.12) * (1.5 - 0.5 * state.people.policy.patrols);
   if (p.money > 5 && rng.chance(theft)) {
     const lost = Math.ceil(p.money * (0.2 + rng.next() * 0.3));
     p.money -= lost;
     msgs.push(`Someone went through your pockets while you slept. ${lost} b gone.`);
     remember(p, `Robbed while sleeping rough (${lost} b)`);
   }
-  void state;
   return msgs;
 }
 
@@ -380,23 +413,43 @@ function mealPrice(state: GameState): number {
   return Math.max(4, Math.round(perValue * 0.7 * 1.3));
 }
 
-function treatmentCost(p: Player): number {
+function treatmentCost(state: GameState, p: Player): number {
   let c = 0;
   for (const i of p.health.injuries) {
     if (i.treated && i.kind !== "infection") continue;
     c += i.kind === "infection" ? 120 : i.severity === 1 ? 15 : i.severity === 2 ? 45 : 250;
   }
-  return c;
+  return Math.round(c * state.people.policy.clinicPrice);
 }
 
-/** A piece of market gossip, true more often than not. */
-function rumour(state: GameState, rng: Rng): string {
+/** Gossip from the people around you; if they have nothing, market talk. */
+function rumour(state: GameState, rng: Rng, loc: LocationId): string {
+  const here = peopleAt(state, loc).map((x) => x.npc);
+  const g = pickRumour(state, rng, here.length ? here : living(state).filter((n) => n.haunts.includes(loc)));
+  if (g) return `You overhear: "${hearRumour(state, g)}"`;
   const goods = Object.keys(state.village.goods) as GoodId[];
-  const g = rng.pick(goods);
-  const ratio = state.village.goods[g].price / GOODS[g].base;
+  const gd = rng.pick(goods);
+  const ratio = state.village.goods[gd].price / GOODS[gd].base;
   const truthful = rng.chance(0.75);
   const sayExpensive = truthful ? ratio > 1.15 : ratio <= 1.15;
-  const name = GOODS[g].name.toLowerCase();
+  const name = GOODS[gd].name.toLowerCase();
   if (state.world.trader && rng.chance(0.3)) return `People are saying the trader's captain drives a hard bargain.`;
   return sayExpensive ? `You hear someone grumble that ${name} costs a fortune these days.` : `Someone mentions that ${name} is cheap right now.`;
+}
+
+/** Spending time with a crowd: you get to know one new face and warm up to a few others. */
+function mingle(state: GameState, rng: Rng): string[] {
+  const p = state.player!;
+  const here = peopleAt(state, p.location).map((x) => x.npc).filter((n) => whereIs(state, n)?.doing !== "sleeping");
+  if (!here.length) return [];
+  const msgs: string[] = [];
+  const strangers = here.filter((n) => !n.player.met);
+  if (strangers.length) {
+    const n = rng.pick(strangers);
+    n.player.met = true;
+    changeCloseness(n, 2 * Math.max(0.3, gapFactor(state, n)));
+    msgs.push(`You got talking with ${fullName(n)}, the ${jobName(n)}, who seems ${n.mood > 60 ? "friendly enough" : "a bit tired of everything"}.`);
+  }
+  for (const n of here.filter((x) => x.player.met).slice(0, 3)) changeCloseness(n, 0.6 * gapFactor(state, n));
+  return msgs;
 }

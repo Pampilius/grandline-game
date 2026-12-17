@@ -9,8 +9,9 @@ import type { SeaName } from "../data/names";
 import type { ProfessionId, ResourceId, ServiceId } from "../data/professions";
 import type { WeatherState } from "../systems/weather";
 import type { Player } from "../systems/player/types";
+import type { PeopleState } from "../systems/people/types";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -80,7 +81,7 @@ export interface Trader {
 
 export interface LogEntry {
   t: number; // game minutes
-  kind: "village" | "trade" | "economy" | "weather" | "world" | "you";
+  kind: "village" | "trade" | "economy" | "weather" | "world" | "you" | "people";
   text: string;
 }
 
@@ -99,6 +100,8 @@ export interface GameState {
   };
   /** null until the player has created their character. */
   player: Player | null;
+  /** The village's interactable people, gossip, policies and your reputation. */
+  people: PeopleState;
   log: LogEntry[];
 }
 
@@ -151,5 +154,40 @@ export function validateState(state: GameState): string[] {
     for (const [k, a] of Object.entries(pl.attributes)) if (bad(a.level) || a.level < 0) p.push(`attribute ${k} invalid`);
     for (const [k, sk] of Object.entries(pl.skills)) if (bad(sk.level) || sk.level < 0 || sk.level > 100) p.push(`skill ${k} invalid`);
   }
+  const ppl = state.people;
+  if (!ppl) p.push("people missing");
+  else {
+    const ids = new Set<number>();
+    for (const n of ppl.npcs) {
+      if (ids.has(n.id)) p.push(`duplicate person id ${n.id}`);
+      ids.add(n.id);
+      if (n.id >= ppl.nextId) p.push(`person id ${n.id} >= nextId`);
+      if (bad(n.money) || n.money < 0) p.push(`${n.first} money invalid: ${n.money}`);
+      if (bad(n.mood) || n.mood < 0 || n.mood > 100) p.push(`${n.first} mood invalid: ${n.mood}`);
+      if (bad(n.player.closeness) || n.player.closeness < -100 || n.player.closeness > 100) p.push(`${n.first} closeness invalid`);
+      for (const t of n.ties) {
+        if (bad(t.score) || t.score < -100 || t.score > 100) p.push(`${n.first} tie score invalid`);
+        if (t.id === n.id) p.push(`${n.first} tied to themselves`);
+      }
+      if (n.ties.length > 40) p.push(`${n.first} has too many ties`);
+    }
+    for (const n of ppl.npcs) for (const t of n.ties) if (!ids.has(t.id)) p.push(`${n.first} tied to missing person ${t.id}`);
+    for (const [r, id] of Object.entries(ppl.roles)) {
+      const holder = ppl.npcs.find((n) => n.id === id);
+      if (!holder) p.push(`role ${r} held by missing person`);
+      else if (!holder.alive || holder.gone) p.push(`role ${r} held by someone gone`);
+      else if (holder.role !== r) p.push(`role ${r} holder doesn't know it`);
+    }
+    if (ppl.gossip.length > GOSSIP_LIMIT) p.push(`too much gossip: ${ppl.gossip.length}`);
+    const pol = ppl.policy;
+    if (bad(pol.tax) || pol.tax < 0 || pol.tax > 0.3) p.push(`tax invalid: ${pol.tax}`);
+    if (bad(pol.clinicPrice) || pol.clinicPrice < 0.3 || pol.clinicPrice > 3) p.push(`clinic price invalid`);
+    if (bad(pol.harbourFee) || pol.harbourFee < 0.3 || pol.harbourFee > 3) p.push(`harbour fee invalid`);
+    const living = ppl.npcs.filter((n) => n.alive && !n.gone).length;
+    if (living < 20) p.push(`too few people left: ${living}`);
+    if (living > 100) p.push(`too many people: ${living}`);
+  }
   return p;
 }
+
+export const GOSSIP_LIMIT = 80;

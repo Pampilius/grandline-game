@@ -1,32 +1,31 @@
 # Handoff — current state
 
-_Last updated: 2026-12-17 (v0.2.0, Milestone 2 done)_
+_Last updated: 2026-12-17 (v0.3.0, Milestone 3 done)_
 
 ## Where things stand
-- **Milestone 1 (a living village)** and **Milestone 2 (You)** are done.
-- You create a village, then a 14-year-old (background, attribute/aptitude points, traits;
-  hidden personality and Conqueror's spark rolled). You live in the village: walk between
-  places, eat, sleep, work shifts at 20 jobs, buy and sell, train, get hurt, heal, die.
-- Player rules: `src/systems/player/` (types, creation, progress, needs, health, time, shop,
-  work, actions). Every action goes through `advancePlayer`, which ticks the village too.
-  Numbers and tuning: `docs/notes/player-model.md`. Economy: `docs/notes/economy-model.md`.
-- Dev tools: `npx tsx scripts/sim-report.ts [seeds] [days]` (economy); the bot kid in
-  `tests/player.test.ts` (survivability benchmark).
+- **Milestones 1–3 are done:** a living village, you (creation, needs, health, jobs, shops,
+  training), and people (40–80 interactable villagers with routines, ties, dreams, conversations,
+  closeness with tier gaps, favours, gossip, reputation, people in charge with policies).
+- Code map: `src/systems/player/` (you), `src/systems/people/` (everyone else), `src/systems/`
+  (economy, simulation, traders, weather), `src/ui/` (screens). Numbers and tuning:
+  `docs/notes/economy-model.md`, `docs/notes/player-model.md`, `docs/notes/people-model.md`.
+- Dev tools: `npx tsx scripts/sim-report.ts`, `npx tsx scripts/people-report.ts`, the bot kid in
+  `tests/player.test.ts`.
 
 ## Next step
-**Milestone 3 — People** (`docs/ROADMAP.md`). Read the M3 design files first. Things M2 left
-ready for it: the tavern "talk with the regulars" and "gossip" actions are placeholders for
-real NPCs; jobs have a boss/foreman in flavour text only; relationships, friends and rivals
-don't exist yet.
+**Milestone 4 — The wilds and combat v1** (`docs/ROADMAP.md`). Read design 05, 11, 13, 14 first.
+Hooks M3 left for it: tier v1 (`src/systems/people/tier.ts`) should be replaced by a Power Rating
+that includes fighting styles, moves and gear; "tough" reputation and the head woodcutter /
+militia captain roles are natural sources of hunts and bandit news; "Spar/Challenge" is the
+missing conversation option.
 
 ## Known issues / watch list
-- Balance is first-pass. A family kid working the docks daily saves ~10–15 b a day and never
-  goes hungry; an orphan on the same wage spends most of it on food. Watch Zohaib's feedback.
-- Personality effects are only stress tweaks so far (work, social, shrine, sleeping rough).
-- The Here tab's action list is rebuilt every click; action indexes are positional (same
-  state → same order), keep it that way or switch to ids.
-- Fruit and eggs are often scarce (price 2–3.5×) in late winter/spring (intended).
-- Craft goods (rope, leather, timber) usually sit in a glut at 30% price.
+- First-pass balance on closeness gains, favour rewards and leader decision rates (~10 pop-ups a
+  year). Watch Zohaib's feedback.
+- `jobName` for people without a trade estimates age from birth relative to day 0.
+- Gossip doesn't lie yet (design says rumours can be wrong); exaggeration is only "heat".
+- No follower/recruiting yet (M7). Pirate willingness is generated but hidden and unused.
+- Balance from M2 still first-pass (food costs vs wages for orphans).
 - Debug skips don't tick the player (no eating/healing) but the player still ages.
 
 ## Key decisions (short; full log in docs/design/README.md)

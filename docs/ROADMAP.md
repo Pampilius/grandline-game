@@ -28,12 +28,12 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Jobs and work shifts; shops; buying and selling with the spread and cash limits
 - [x] Food and eating; sleep
 
-## Milestone 3 — People
-- [ ] Interactable characters: personalities, schedules, needs, goals, relationships
-- [ ] Dialogue panel with line pools
-- [ ] Closeness (with tier gaps), gifts, personal quest hooks
-- [ ] People in charge acting by personality (events and news)
-- [ ] Gossip and reputation
+## Milestone 3 — People ✅ (v0.3.0)
+- [x] Interactable characters: personalities, schedules, needs, goals, relationships
+- [x] Dialogue panel with line pools
+- [x] Closeness (with tier gaps), gifts, personal quest hooks
+- [x] People in charge acting by personality (events and news)
+- [x] Gossip and reputation
 
 ## Milestone 4 — The wilds and combat v1
 - [ ] Island map (real time with pause), zones, fog of war, maps to buy
