@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.0.1</title>
+<title>Grand Line v0.1.0</title>
 <style>:root {
   --bg: #0f1a24;
   --panel: #172636;
@@ -34,7 +34,7 @@ input { background: #0b141c; color: var(--text); border: 1px solid var(--line); 
 .title .sub { color: var(--muted); margin: 0 0 1rem; }
 .title label { display: flex; flex-direction: column; gap: .3rem; text-align: left; color: var(--muted); }
 
-.bar { display: flex; gap: 1.2rem; align-items: center; padding: .6rem 1rem; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header.bar { display: flex; gap: 1.2rem; align-items: center; padding: .6rem 1rem; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .bar .spacer { flex: 1; }
 .layout { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; padding: 1rem; }
 @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
@@ -46,25 +46,81 @@ input { background: #0b141c; color: var(--text); border: 1px solid var(--line); 
   position: fixed; inset: 1rem; z-index: 99; margin: 0; padding: 1rem; overflow: auto; white-space: pre-wrap;
   background: #2a0f0f; color: #ffd7d7; border: 2px solid var(--danger); border-radius: 8px; cursor: pointer;
 }
+
+/* ---------- Milestone 1 ---------- */
+:root { --good: #5fb878; --ok: #b8c45f; --warn: #e0a64a; --bad: #d9534f; --cheap: #6fa8dc; }
+select { background: #0b141c; color: var(--text); border: 1px solid var(--line); padding: .4rem; border-radius: 6px; font: inherit; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.title .notice { color: var(--warn); font-size: .9rem; }
+.fine { color: var(--muted); font-size: .85rem; }
+.row { display: flex; align-items: center; }
+.gap { gap: .5rem; }
+.mt { margin-top: 1.2rem; }
+.tag { display: inline-block; font-size: .75rem; padding: .05rem .45rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-left: .4rem; }
+.tag.good { border-color: var(--good); color: var(--good); }
+.tag.trade { border-color: var(--accent); color: var(--accent); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.active { background: var(--accent); color: #1a1205; border-color: var(--accent); }
+
+.creation { max-width: 1200px; margin: 0 auto; padding: 1rem; }
+.creation-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.creation-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 860px) { .creation-grid { grid-template-columns: 1fr; } }
+.creation label { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .7rem; color: var(--muted); }
+.features { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .6rem; }
+.feature { border: 1px solid var(--line); border-radius: 8px; padding: .6rem; display: flex; flex-direction: column; gap: .35rem; }
+.feature .seg button { padding: .25rem .5rem; font-size: .8rem; }
+.feature-name { font-weight: 600; }
+.preview { position: sticky; top: 1rem; }
+.village-name { font-size: 1.8rem; color: var(--accent); margin: .2rem 0; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .9rem; margin: .8rem 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+
+header.bar .village-title { font-weight: 700; color: var(--accent); }
+header.bar .clock { font-variant-numeric: tabular-nums; }
+.controls { display: flex; gap: .5rem; align-items: center; padding: .5rem 1rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.controls .spacer { flex: 1; }
+.content { padding: 1rem; }
+
+.village-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; align-items: start; }
+.district { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .8rem; display: flex; flex-direction: column; gap: .5rem; }
+.loc { border-left: 3px solid var(--line); padding: .35rem .6rem; background: #132131; border-radius: 0 6px 6px 0; }
+.loc.open { border-left-color: var(--good); }
+.loc.closed { opacity: .7; }
+.loc-head { display: flex; justify-content: space-between; align-items: center; }
+
+.ledger-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.ledger-grid .wide, .market .wide { grid-column: 1 / -1; }
+@media (max-width: 900px) { .ledger-grid { grid-template-columns: 1fr; } }
+.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.table th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: .3rem .4rem; }
+.table td { border-bottom: 1px solid #1d3044; padding: .3rem .4rem; vertical-align: middle; }
+.table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table tr.group td { color: var(--accent); font-weight: 600; padding-top: .7rem; border-bottom: 1px solid var(--line); }
+td.good, .num.good { color: var(--good); } td.ok { color: var(--ok); } td.warn, .num.warn { color: var(--warn); } td.bad, .num.bad { color: var(--bad); } .num.cheap { color: var(--cheap); }
+.meter { display: inline-block; width: 90px; height: 8px; background: #0b141c; border-radius: 4px; overflow: hidden; vertical-align: middle; border: 1px solid var(--line); }
+.meter > span { display: block; height: 100%; }
+.meter.good > span { background: var(--good); } .meter.ok > span { background: var(--ok); } .meter.warn > span { background: var(--warn); } .meter.bad > span { background: var(--bad); }
+.spark { width: 60px; height: 18px; }
+.spark-line { fill: none; stroke: var(--accent); stroke-width: 1.2; }
+.spark-base { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 2; }
+.market { display: grid; gap: 1rem; }
+.news-panel { max-width: 900px; }
+.news-day { color: var(--accent); font-size: .95rem; margin: 1rem 0 .3rem; }
+.news { margin: 0; padding-left: 1.1rem; }
+.news li { margin-bottom: .25rem; }
+.news-trade { color: #f0c987; } .news-economy { color: #e8b4b4; } .news-weather { color: #9fc5e8; } .news-village { color: var(--text); }
+.toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--accent); padding: .5rem 1rem; border-radius: 8px; z-index: 50; }
 </style>
 </head>
 <body>
 <div id="app"><noscript>This game needs JavaScript enabled.</noscript></div>
 <script>"use strict";
 (() => {
-  // src/core/actions.ts
-  var MAX_LOG = 200;
-  function addLog(state2, line) {
-    state2.log.push(`Day ${state2.day}: ${line}`);
-    if (state2.log.length > MAX_LOG) state2.log.splice(0, state2.log.length - MAX_LOG);
-  }
-  function endDay(state2, rng2) {
-    state2.day += 1;
-    const found = rng2.int(0, 20);
-    state2.player.berries += found;
-    addLog(state2, found > 0 ? `You scrounged ${found} berries around the village.` : "A quiet day.");
-  }
-
   // src/core/rng.ts
   function createRng(seed) {
     let s = seed >>> 0;
@@ -94,34 +150,168 @@ input { background: #0b141c; color: var(--text); border: 1px solid var(--line); 
     };
   }
 
+  // src/data/classes.ts
+  var CLASS_IDS = ["poor", "working", "middle", "wealthy"];
+  var CLASS_INFO = {
+    // income = bronze per person per day (household income spread over members)
+    poor: { name: "Poor", income: 11 },
+    working: { name: "Working", income: 22 },
+    middle: { name: "Middle", income: 50 },
+    wealthy: { name: "Wealthy", income: 160 }
+  };
+  var NEED_IDS = ["food", "fuel", "drink", "clothing", "tools", "medicine", "luxury"];
+  var all = (v) => ({ poor: v, working: v, middle: v, wealthy: v });
+  var NEEDS = {
+    food: {
+      name: "Food",
+      perCapita: all(1),
+      budget: { poor: 0.6, working: 0.45, middle: 0.3, wealthy: 0.15 },
+      weight: 8,
+      goods: [
+        { good: "bread", value: 0.45, pref: { poor: 3, working: 2, middle: 1.2, wealthy: 0.6 } },
+        { good: "fish", value: 0.9, pref: { poor: 2, working: 2, middle: 1.5, wealthy: 1 } },
+        { good: "salted_fish", value: 1, pref: { poor: 0.8, working: 1, middle: 0.8, wealthy: 0.4 } },
+        { good: "meat", value: 1.1, pref: { poor: 0.3, working: 0.8, middle: 1.5, wealthy: 2.5 } },
+        { good: "vegetables", value: 1.6, pref: { poor: 1.2, working: 1.2, middle: 1.2, wealthy: 1 } },
+        { good: "fruit", value: 1.2, pref: { poor: 0.4, working: 0.7, middle: 1.2, wealthy: 1.8 } },
+        { good: "eggs", value: 1, pref: { poor: 0.3, working: 0.5, middle: 0.8, wealthy: 0.8 } }
+      ]
+    },
+    fuel: {
+      name: "Firewood",
+      perCapita: { poor: 0.15, working: 0.18, middle: 0.25, wealthy: 0.4 },
+      season: { Spring: 1, Summer: 0.6, Autumn: 1.4, Winter: 2.4 },
+      budget: { poor: 0.08, working: 0.06, middle: 0.04, wealthy: 0.03 },
+      weight: 3,
+      goods: [{ good: "firewood", value: 1, pref: all(1) }]
+    },
+    drink: {
+      name: "Drink",
+      perCapita: { poor: 0.08, working: 0.15, middle: 0.2, wealthy: 0.25 },
+      budget: { poor: 0.08, working: 0.08, middle: 0.07, wealthy: 0.05 },
+      weight: 1,
+      goods: [
+        { good: "ale", value: 1, pref: { poor: 3, working: 3, middle: 1.5, wealthy: 0.5 } },
+        { good: "rum", value: 1.5, pref: { poor: 0.2, working: 0.5, middle: 1, wealthy: 2 } }
+      ]
+    },
+    clothing: {
+      name: "Clothing",
+      perCapita: { poor: 15e-4, working: 25e-4, middle: 5e-3, wealthy: 0.012 },
+      budget: { poor: 0.05, working: 0.06, middle: 0.08, wealthy: 0.1 },
+      weight: 1,
+      goods: [{ good: "clothing", value: 1, pref: all(1) }]
+    },
+    tools: {
+      name: "Tools",
+      perCapita: { poor: 4e-4, working: 12e-4, middle: 8e-4, wealthy: 5e-4 },
+      budget: { poor: 0.03, working: 0.04, middle: 0.03, wealthy: 0.01 },
+      weight: 1,
+      goods: [{ good: "tools", value: 1, pref: all(1) }]
+    },
+    medicine: {
+      name: "Medicine",
+      perCapita: { poor: 15e-4, working: 2e-3, middle: 25e-4, wealthy: 4e-3 },
+      season: { Winter: 1.6, Autumn: 1.2 },
+      budget: { poor: 0.04, working: 0.04, middle: 0.04, wealthy: 0.03 },
+      weight: 1.5,
+      goods: [{ good: "medicine", value: 1, pref: all(1) }]
+    },
+    luxury: {
+      name: "Luxuries",
+      perCapita: { poor: 0, working: 2e-3, middle: 0.012, wealthy: 0.05 },
+      budget: { poor: 0, working: 0.02, middle: 0.08, wealthy: 0.25 },
+      weight: 1,
+      goods: [
+        { good: "spices", value: 1, pref: all(1) },
+        { good: "honey", value: 0.5, pref: { poor: 1, working: 1.5, middle: 1, wealthy: 0.6 } }
+      ]
+    }
+  };
+
+  // src/data/goods.ts
+  var GOODS = {
+    grain: { name: "Grain", unit: "sack", category: "Raw", base: 40, weight: 10, spoil: 2e-3, importable: true, stockDays: 30 },
+    flour: { name: "Flour", unit: "sack", category: "Raw", base: 60, weight: 10, spoil: 5e-3, importable: true, stockDays: 10 },
+    bread: { name: "Bread", unit: "loaf", category: "Food", base: 2, weight: 0.5, spoil: 0.3, importable: false, stockDays: 0.5 },
+    fish: { name: "Fresh fish", unit: "kg", category: "Food", base: 6, weight: 1, spoil: 0.45, importable: false, stockDays: 0.5 },
+    salted_fish: { name: "Salted fish", unit: "kg", category: "Food", base: 14, weight: 1, spoil: 0.01, importable: true, stockDays: 0.5 },
+    meat: { name: "Meat", unit: "kg", category: "Food", base: 15, weight: 1, spoil: 0.35, importable: false, stockDays: 0.7 },
+    vegetables: { name: "Vegetables", unit: "basket", category: "Food", base: 6, weight: 4, spoil: 0.12, importable: false, stockDays: 2 },
+    fruit: { name: "Fruit", unit: "basket", category: "Food", base: 8, weight: 4, spoil: 0.1, importable: false, stockDays: 2 },
+    eggs: { name: "Eggs", unit: "dozen", category: "Food", base: 8, weight: 1, spoil: 0.05, importable: false, stockDays: 3 },
+    honey: { name: "Honey", unit: "jar", category: "Luxury", base: 35, weight: 1, spoil: 0, importable: true, stockDays: 20 },
+    salt: { name: "Salt", unit: "sack", category: "Raw", base: 30, weight: 5, spoil: 0, importable: true, stockDays: 20 },
+    ale: { name: "Ale", unit: "jug", category: "Drink", base: 6, weight: 2, spoil: 0.01, importable: false, stockDays: 7 },
+    rum: { name: "Rum", unit: "bottle", category: "Drink", base: 30, weight: 1, spoil: 0, importable: true, stockDays: 20 },
+    firewood: { name: "Firewood", unit: "bundle", category: "Fuel", base: 3, weight: 5, spoil: 0, importable: false, stockDays: 20 },
+    timber: { name: "Timber", unit: "log", category: "Raw", base: 20, weight: 30, spoil: 0, importable: true, stockDays: 20 },
+    hemp: { name: "Hemp", unit: "bale", category: "Raw", base: 25, weight: 10, spoil: 0, importable: true, stockDays: 20 },
+    rope: { name: "Rope", unit: "coil", category: "Crafted", base: 30, weight: 3, spoil: 0, importable: true, stockDays: 30 },
+    hides: { name: "Hides", unit: "hide", category: "Raw", base: 20, weight: 3, spoil: 0.01, importable: true, stockDays: 20 },
+    leather: { name: "Leather", unit: "sheet", category: "Crafted", base: 45, weight: 2, spoil: 0, importable: true, stockDays: 30 },
+    cloth: { name: "Cloth", unit: "bolt", category: "Raw", base: 60, weight: 3, spoil: 0, importable: true, stockDays: 30 },
+    clothing: { name: "Clothing", unit: "set", category: "Crafted", base: 40, weight: 1.5, spoil: 0, importable: true, stockDays: 40 },
+    iron: { name: "Iron", unit: "ingot", category: "Raw", base: 50, weight: 5, spoil: 0, importable: true, stockDays: 30 },
+    tools: { name: "Tools", unit: "tool", category: "Crafted", base: 60, weight: 2, spoil: 0, importable: true, stockDays: 40 },
+    medicine: { name: "Medicine", unit: "bottle", category: "Medicine", base: 30, weight: 0.5, spoil: 3e-3, importable: true, stockDays: 30 },
+    spices: { name: "Spices", unit: "pouch", category: "Luxury", base: 80, weight: 0.2, spoil: 0, importable: true, stockDays: 30 }
+  };
+  var GOOD_IDS = Object.keys(GOODS);
+
   // src/core/state.ts
-  var SAVE_VERSION = 1;
-  function newGame(playerName, seed) {
-    return {
-      saveVersion: SAVE_VERSION,
-      seed,
-      rngState: seed >>> 0,
-      day: 1,
-      player: { name: playerName.trim() || "Nameless", berries: 100, bounty: 0 },
-      log: [`Day 1: ${playerName.trim() || "Nameless"} dreams of the sea.`]
-    };
+  var SAVE_VERSION = 2;
+  var PRICE_MIN_FACTOR = 0.3;
+  var PRICE_MAX_FACTOR = 3.5;
+  var LOG_LIMIT = 400;
+  function emptyNeedTable(fill) {
+    const t = {};
+    for (const n of NEED_IDS) {
+      t[n] = {};
+      for (const c of CLASS_IDS) t[n][c] = fill;
+    }
+    return t;
   }
-  function validateState(state2) {
-    const problems = [];
-    const isBadNumber = (n) => !Number.isFinite(n);
-    if (!Number.isInteger(state2.day) || state2.day < 1) problems.push(`day is invalid: ${state2.day}`);
-    if (isBadNumber(state2.player.berries) || state2.player.berries < 0)
-      problems.push(`berries invalid: ${state2.player.berries}`);
-    if (isBadNumber(state2.player.bounty) || state2.player.bounty < 0)
-      problems.push(`bounty invalid: ${state2.player.bounty}`);
-    if (!state2.player.name) problems.push("player has no name");
-    return problems;
+  function validateState(state) {
+    const p = [];
+    const bad = (n) => !Number.isFinite(n);
+    const v = state.village;
+    if (!Number.isInteger(state.time) || state.time < 0) p.push(`time invalid: ${state.time}`);
+    if (bad(v.population) || v.population < 50 || v.population > 1e3) p.push(`population out of range: ${v.population}`);
+    if (bad(v.coin) || v.coin < 0) p.push(`coin invalid: ${v.coin}`);
+    if (bad(v.prosperity) || v.prosperity < 0 || v.prosperity > 100) p.push(`prosperity invalid: ${v.prosperity}`);
+    if (v.level < 1 || v.level > 5) p.push(`level invalid: ${v.level}`);
+    for (const g of GOOD_IDS) {
+      const s = v.goods[g];
+      if (!s) {
+        p.push(`missing good ${g}`);
+        continue;
+      }
+      if (bad(s.stock) || s.stock < 0) p.push(`${g} stock invalid: ${s.stock}`);
+      const base = GOODS[g].base;
+      if (bad(s.price) || s.price < base * PRICE_MIN_FACTOR - 1e-6 || s.price > base * PRICE_MAX_FACTOR + 1e-6)
+        p.push(`${g} price out of range: ${s.price}`);
+      if (bad(s.demand) || s.demand < 0) p.push(`${g} demand invalid: ${s.demand}`);
+    }
+    for (const n of NEED_IDS)
+      for (const c of CLASS_IDS) {
+        const x = v.needSatisfaction[n][c];
+        if (bad(x) || x < 0 || x > 1.0001) p.push(`satisfaction ${n}/${c} invalid: ${x}`);
+      }
+    let workers = 0;
+    for (const [prof, n] of Object.entries(v.workers)) {
+      if (bad(n) || n < 0 || !Number.isInteger(n)) p.push(`workers ${prof} invalid: ${n}`);
+      workers += n;
+    }
+    if (workers > v.population) p.push(`more workers (${workers}) than people (${v.population})`);
+    if (state.log.length > LOG_LIMIT) p.push(`log too long: ${state.log.length}`);
+    return p;
   }
 
   // src/core/save.ts
-  var STORAGE_KEY = "grandline.save.v1";
-  function serialize(state2) {
-    return JSON.stringify(state2);
+  var STORAGE_KEY = "grandline.save";
+  function serialize(state) {
+    return JSON.stringify(state);
   }
   function deserialize(text) {
     let raw;
@@ -133,20 +323,23 @@ input { background: #0b141c; color: var(--text); border: 1px solid var(--line); 
     if (typeof raw !== "object" || raw === null || !("saveVersion" in raw)) {
       throw new Error("This doesn't look like a Grand Line save.");
     }
-    const state2 = migrate(raw);
-    const problems = validateState(state2);
+    const state = migrate(raw);
+    const problems = validateState(state);
     if (problems.length > 0) throw new Error("Save is damaged: " + problems.join("; "));
-    return state2;
+    return state;
   }
   function migrate(raw) {
     if (raw.saveVersion > SAVE_VERSION) {
       throw new Error(`Save is from a newer version (v${raw.saveVersion}) of the game.`);
     }
+    if (raw.saveVersion < 2) {
+      throw new Error("This save is from the v0.0.1 test skeleton and can't be loaded. Please start a new village.");
+    }
     return raw;
   }
-  function saveToBrowser(state2) {
+  function saveToBrowser(state) {
     try {
-      localStorage.setItem(STORAGE_KEY, serialize(state2));
+      localStorage.setItem(STORAGE_KEY, serialize(state));
       return true;
     } catch {
       return false;
@@ -154,156 +347,874 @@ input { background: #0b141c; color: var(--text); border: 1px solid var(--line); 
   }
   function loadFromBrowser() {
     try {
-      const text = localStorage.getItem(STORAGE_KEY);
-      return text ? deserialize(text) : null;
+      const text = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem("grandline.save.v1");
+      if (!text) return { state: null, error: null };
+      return { state: deserialize(text), error: null };
+    } catch (e) {
+      return { state: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  function clearBrowserSave() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem("grandline.save.v1");
     } catch {
-      return null;
     }
   }
 
-  // src/ui/render.ts
-  var state = null;
-  var rng = null;
-  var debugOpen = false;
-  var esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
-  function root() {
-    const el = document.getElementById("app");
-    if (!el) throw new Error("#app element missing");
-    return el;
+  // src/core/time.ts
+  var MINUTES_PER_HOUR = 60;
+  var MINUTES_PER_DAY = 24 * 60;
+  var DAYS_PER_SEASON = 30;
+  var SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+  var DAYS_PER_YEAR = DAYS_PER_SEASON * SEASONS.length;
+  var START_MINUTE = 6 * MINUTES_PER_HOUR;
+  function dayIndexOf(minutes) {
+    return Math.floor(minutes / MINUTES_PER_DAY);
   }
-  function startGame(s) {
-    state = s;
-    rng = createRng(s.rngState);
-    draw();
+  function seasonOfDay(dayIndex) {
+    const s = Math.floor((dayIndex % DAYS_PER_YEAR + DAYS_PER_YEAR) % DAYS_PER_YEAR / DAYS_PER_SEASON);
+    return SEASONS[s] ?? "Spring";
   }
-  function persist() {
-    if (state && rng) {
-      state.rngState = rng.getState();
-      saveToBrowser(state);
+  function phaseOfHour(hour) {
+    if (hour >= 5 && hour < 7) return "Dawn";
+    if (hour >= 7 && hour < 12) return "Morning";
+    if (hour >= 12 && hour < 17) return "Afternoon";
+    if (hour >= 17 && hour < 21) return "Evening";
+    if (hour >= 21 || hour < 1) return "Night";
+    return "Deep Night";
+  }
+  function toDate(minutes) {
+    const dayIndex = dayIndexOf(minutes);
+    const inDay = minutes - dayIndex * MINUTES_PER_DAY;
+    const hour = Math.floor(inDay / MINUTES_PER_HOUR);
+    const minute = inDay % MINUTES_PER_HOUR;
+    return {
+      dayIndex,
+      year: Math.floor(dayIndex / DAYS_PER_YEAR) + 1,
+      season: seasonOfDay(dayIndex),
+      dayOfSeason: dayIndex % DAYS_PER_SEASON + 1,
+      hour,
+      minute,
+      phase: phaseOfHour(hour)
+    };
+  }
+  function formatClock(minutes) {
+    const d = toDate(minutes);
+    return `${String(d.hour).padStart(2, "0")}:${String(d.minute).padStart(2, "0")}`;
+  }
+  function formatDate(minutes) {
+    const d = toDate(minutes);
+    return `${d.season} ${d.dayOfSeason}, Year ${d.year}`;
+  }
+  var TIDE_PERIOD_MIN = 745;
+  function tideHeight(minutes, offset) {
+    return Math.cos((minutes + offset) / TIDE_PERIOD_MIN * 2 * Math.PI);
+  }
+  function tideState(minutes, offset) {
+    const h = tideHeight(minutes, offset);
+    const next = tideHeight(minutes + 10, offset);
+    if (h > 0.7) return "High";
+    if (h < -0.7) return "Low";
+    return next > h ? "Rising" : "Falling";
+  }
+  function minutesToNextHigh(minutes, offset) {
+    const phase = ((minutes + offset) % TIDE_PERIOD_MIN + TIDE_PERIOD_MIN) % TIDE_PERIOD_MIN;
+    return phase === 0 ? 0 : TIDE_PERIOD_MIN - phase;
+  }
+
+  // src/data/professions.ts
+  var SERVICE_IDS = ["healthcare", "safety", "worship", "entertainment", "education", "trade", "transport"];
+  var SERVICE_INFO = {
+    healthcare: { name: "Healthcare", peoplePerWorker: 120 },
+    safety: { name: "Safety", peoplePerWorker: 30 },
+    worship: { name: "Worship", peoplePerWorker: 180 },
+    entertainment: { name: "Entertainment", peoplePerWorker: 70 },
+    education: { name: "Education", peoplePerWorker: 30 },
+    // children per teacher
+    trade: { name: "Trade", peoplePerWorker: 40 },
+    transport: { name: "Transport", peoplePerWorker: 40 }
+  };
+  var PROFESSIONS = {
+    fisher: {
+      name: "Fisher",
+      cls: "working",
+      outputs: { fish: 10 },
+      resource: "fish",
+      season: { Winter: 0.6, Summer: 1.1 },
+      weather: { Storm: 0, Rain: 0.6, Fog: 0.5, Windy: 0.75 }
+    },
+    fish_salter: { name: "Fish salter", cls: "working", inputs: { fish: 7, salt: 0.7 }, outputs: { salted_fish: 6 } },
+    saltworker: {
+      name: "Saltworker",
+      cls: "poor",
+      outputs: { salt: 3.5 },
+      resource: "salt",
+      season: { Summer: 1.4, Winter: 0.3, Autumn: 0.8 },
+      weather: { Rain: 0.1, Storm: 0, Cloudy: 0.6, Fog: 0.5 }
+    },
+    farmer: {
+      name: "Grain farmer",
+      cls: "working",
+      outputs: { grain: 2.4, hemp: 0.25 },
+      resource: "soil",
+      season: { Spring: 0.5, Summer: 0.9, Autumn: 1.9, Winter: 0.1 }
+    },
+    gardener: {
+      name: "Market gardener",
+      cls: "working",
+      outputs: { vegetables: 2.4, eggs: 0.6 },
+      resource: "soil",
+      season: { Spring: 0.8, Summer: 1.2, Autumn: 1.1, Winter: 0.4 }
+    },
+    orchardist: {
+      name: "Orchard keeper",
+      cls: "working",
+      outputs: { fruit: 2.2, honey: 0.12 },
+      resource: "soil",
+      season: { Spring: 0.3, Summer: 1.2, Autumn: 1.5, Winter: 0 }
+    },
+    butcher: { name: "Butcher / herder", cls: "working", outputs: { meat: 3, hides: 0.4 }, resource: "game" },
+    miller: { name: "Miller", cls: "working", inputs: { grain: 8 }, outputs: { flour: 7 } },
+    baker: { name: "Baker", cls: "working", inputs: { flour: 3, firewood: 1 }, outputs: { bread: 48 } },
+    woodcutter: {
+      name: "Woodcutter",
+      cls: "poor",
+      outputs: { firewood: 9, timber: 0.5 },
+      resource: "timber",
+      weather: { Storm: 0.2, Rain: 0.7 }
+    },
+    brewer: { name: "Brewer", cls: "working", inputs: { grain: 3 }, outputs: { ale: 16 } },
+    ropemaker: { name: "Ropemaker", cls: "working", inputs: { hemp: 1.5 }, outputs: { rope: 2 } },
+    tanner: { name: "Tanner", cls: "working", inputs: { hides: 1.2 }, outputs: { leather: 1 } },
+    tailor: { name: "Tailor", cls: "working", inputs: { cloth: 0.6 }, outputs: { clothing: 0.6 } },
+    smith: { name: "Smith", cls: "middle", inputs: { iron: 0.5, firewood: 1.5 }, outputs: { tools: 0.5 } },
+    herbalist: { name: "Herbalist", cls: "working", outputs: { medicine: 0.35 }, resource: "herbs", season: { Winter: 0.4 } },
+    carpenter: { name: "Carpenter", cls: "working", inputs: { timber: 0.4 } },
+    boatwright: { name: "Boatwright", cls: "working", inputs: { timber: 0.3, rope: 0.1 } },
+    labourer: { name: "Labourer", cls: "poor" },
+    dockhand: { name: "Dockhand", cls: "poor", service: "transport" },
+    servant: { name: "Servant", cls: "poor" },
+    sailor: { name: "Sailor", cls: "working" },
+    shopkeeper: { name: "Shopkeeper", cls: "middle", service: "trade" },
+    merchant: { name: "Merchant", cls: "wealthy", service: "trade" },
+    innkeeper: { name: "Innkeeper", cls: "middle", service: "entertainment" },
+    guard: { name: "Militia guard", cls: "working", service: "safety", fighter: true },
+    hunter: { name: "Hunter", cls: "working", outputs: { meat: 1.5, hides: 0.5 }, resource: "game", fighter: true, weather: { Storm: 0, Rain: 0.6 } },
+    marine: { name: "Marine", cls: "working", service: "safety", fighter: true },
+    clergy: { name: "Shrine keeper", cls: "middle", service: "worship" },
+    doctor: { name: "Doctor", cls: "middle", service: "healthcare" },
+    teacher: { name: "Teacher", cls: "middle", service: "education" },
+    official: { name: "Official", cls: "middle" },
+    landowner: { name: "Landowner", cls: "wealthy" }
+  };
+  var PROFESSION_IDS = Object.keys(PROFESSIONS);
+
+  // src/systems/economy.ts
+  var PRODUCTION_ORDER = [
+    "fisher",
+    "saltworker",
+    "farmer",
+    "gardener",
+    "orchardist",
+    "butcher",
+    "hunter",
+    "woodcutter",
+    "herbalist",
+    "miller",
+    "fish_salter",
+    "brewer",
+    "ropemaker",
+    "tanner",
+    "tailor",
+    "smith",
+    "baker",
+    "carpenter",
+    "boatwright"
+  ];
+  var PROCESSOR_SHARE_OF_FOOD = 0.5;
+  var PRICE_SMOOTHING = 0.35;
+  var DEMAND_ELASTICITY = 1.5;
+  var STORAGE_LOSS = 3e-3;
+  var DEMAND_SMOOTHING = 0.2;
+  var PROSPERITY_SMOOTHING = 0.04;
+  var TARGET_COIN_PER_CAPITA = 150;
+  var CHILD_SHARE = 0.14;
+  var ELDER_SHARE = 0.07;
+  function totalWorkers(v) {
+    let n = 0;
+    for (const c of Object.values(v.workers)) n += c ?? 0;
+    return n;
+  }
+  function children(v) {
+    return Math.round(v.population * CHILD_SHARE);
+  }
+  function elders(v) {
+    return Math.round(v.population * ELDER_SHARE);
+  }
+  function unemployed(v) {
+    return Math.max(0, v.population - children(v) - elders(v) - totalWorkers(v));
+  }
+  function classPopulation(v) {
+    const earners = { poor: unemployed(v), working: 0, middle: 0, wealthy: 0 };
+    for (const p of PROFESSION_IDS) earners[PROFESSIONS[p].cls] += v.workers[p] ?? 0;
+    const totalEarners = CLASS_IDS.reduce((s, c) => s + earners[c], 0) || 1;
+    const out = {};
+    for (const c of CLASS_IDS) out[c] = v.population * earners[c] / totalEarners;
+    return out;
+  }
+  function fighters(v) {
+    let n = 0;
+    for (const p of PROFESSION_IDS) if (PROFESSIONS[p].fighter) n += v.workers[p] ?? 0;
+    return n;
+  }
+  function incomeMultiplier(v) {
+    const perCapita = v.coin / Math.max(1, v.population);
+    return clamp(0.6 + 0.4 * (perCapita / TARGET_COIN_PER_CAPITA), 0.6, 1.2);
+  }
+  function professionMultiplier(v, p, season, weather) {
+    const def = PROFESSIONS[p];
+    let m = 1;
+    if (def.resource) m *= v.resources[def.resource];
+    m *= def.season?.[season] ?? 1;
+    m *= def.weather?.[weather.kind] ?? 1;
+    const toolSat = v.needSatisfaction.tools.working;
+    m *= 0.85 + 0.15 * toolSat;
+    return m;
+  }
+  function zeroGoods() {
+    const r = {};
+    for (const g of GOOD_IDS) r[g] = 0;
+    return r;
+  }
+  var FOOD_GOODS = new Set(NEEDS.food.goods.map((x) => x.good));
+  function runProduction(v, season, weather, flow) {
+    for (const p of PRODUCTION_ORDER) {
+      const workers = v.workers[p] ?? 0;
+      if (workers <= 0) continue;
+      const def = PROFESSIONS[p];
+      const capacity = workers * professionMultiplier(v, p, season, weather);
+      let runs = capacity;
+      const inputs = Object.entries(def.inputs ?? {});
+      const outputs = Object.entries(def.outputs ?? {});
+      for (const [g, per] of inputs) flow.wanted[g] += per * capacity;
+      if (outputs.length > 0) {
+        const val = outputs.reduce((s, [g, q]) => s + q * v.goods[g].price, 0);
+        const baseVal = outputs.reduce((s, [g, q]) => s + q * GOODS[g].base, 0);
+        runs *= clamp((val / baseVal - 0.3) / 0.35, 0.1, 1);
+      }
+      if (inputs.length > 0 && outputs.length > 0) {
+        const outValue = outputs.reduce((s, [g, q]) => s + q * v.goods[g].price, 0);
+        const inValue = inputs.reduce((s, [g, q]) => s + q * v.goods[g].price, 0);
+        if (outValue < inValue * 0.9) runs = 0;
+      }
+      for (const [g, per] of inputs) {
+        if (FOOD_GOODS.has(g) && v.goods[g].price > GOODS[g].base * 1.25) runs = 0;
+        const available = FOOD_GOODS.has(g) ? v.goods[g].stock * PROCESSOR_SHARE_OF_FOOD : v.goods[g].stock;
+        runs = Math.min(runs, available / per);
+      }
+      runs = Math.max(0, runs);
+      const used = capacity > 0 ? runs / capacity : 0;
+      v.utilization[p] = (v.utilization[p] ?? 1) * 0.9 + used * 0.1;
+      for (const [g, per] of inputs) {
+        const q = per * runs;
+        v.goods[g].stock = Math.max(0, v.goods[g].stock - q);
+        flow.used[g] += q;
+      }
+      for (const [g, per] of outputs) {
+        const q = per * runs;
+        v.goods[g].stock += q;
+        flow.produced[g] += q;
+      }
     }
   }
-  function boot() {
-    const existing = loadFromBrowser();
-    if (existing) startGame(existing);
-    else drawTitle();
-  }
-  function drawTitle() {
-    root().innerHTML = `
-    <main class="title">
-      <h1>Grand Line</h1>
-      <p class="sub">A life at sea \u2014 v${esc("0.0.1")}</p>
-      <label>Your name <input id="name" maxlength="24" placeholder="Nameless"></label>
-      <button id="start" class="primary">Set out</button>
-      <button id="import">Import save</button>
-    </main>`;
-    byId("start").onclick = () => {
-      const name = byId("name").value;
-      startGame(newGame(name, Math.random() * 2 ** 32 >>> 0));
-      persist();
-    };
-    byId("import").onclick = importSave;
-  }
-  function draw() {
-    if (!state) return drawTitle();
-    const s = state;
-    const problems = validateState(s);
-    root().innerHTML = `
-    <header class="bar">
-      <span><b>${esc(s.player.name)}</b></span>
-      <span>Day ${s.day}</span>
-      <span>\u0E3F ${s.player.berries.toLocaleString()}</span>
-      <span>Bounty \u0E3F ${s.player.bounty.toLocaleString()}</span>
-      <span class="spacer"></span>
-      <button id="export">Export save</button>
-      <button id="debug">Debug</button>
-    </header>
-    <main class="layout">
-      <section class="panel">
-        <h2>Home village</h2>
-        <p>The real game starts here soon. For now: a day counter, so we know the engine, saving and testing all work.</p>
-        <button id="end-day" class="primary">End day</button>
-      </section>
-      <section class="panel log">
-        <h2>Log</h2>
-        <ul>${s.log.slice(-30).reverse().map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
-      </section>
-    </main>
-    ${debugOpen ? debugPanel(problems) : ""}`;
-    byId("end-day").onclick = () => {
-      if (state && rng) endDay(state, rng);
-      persist();
-      draw();
-    };
-    byId("export").onclick = exportSave;
-    byId("debug").onclick = () => {
-      debugOpen = !debugOpen;
-      draw();
-    };
-    if (debugOpen) wireDebug();
-  }
-  function debugPanel(problems) {
-    return `
-    <aside class="panel debug">
-      <h2>Debug</h2>
-      <p>State check: ${problems.length === 0 ? "\u2705 healthy" : "\u274C " + esc(problems.join("; "))}</p>
-      <button id="dbg-money">+10,000 berries</button>
-      <button id="dbg-skip">Skip 10 days</button>
-      <button id="dbg-reset" class="danger">Delete save &amp; restart</button>
-    </aside>`;
-  }
-  function wireDebug() {
-    byId("dbg-money").onclick = () => {
-      if (state) state.player.berries += 1e4;
-      persist();
-      draw();
-    };
-    byId("dbg-skip").onclick = () => {
-      if (state && rng) for (let i = 0; i < 10; i++) endDay(state, rng);
-      persist();
-      draw();
-    };
-    byId("dbg-reset").onclick = () => {
-      if (!window.confirm("Delete your save and restart?")) return;
-      try {
-        localStorage.clear();
-      } catch {
+  function runConsumption(v, season, flow) {
+    const pops = classPopulation(v);
+    const incomeMult = incomeMultiplier(v);
+    for (const need of NEED_IDS) {
+      const def = NEEDS[need];
+      const seasonMult = def.season?.[season] ?? 1;
+      const required = {};
+      const budget = {};
+      const supplied = {};
+      for (const c of CLASS_IDS) {
+        required[c] = pops[c] * def.perCapita[c] * seasonMult;
+        budget[c] = pops[c] * CLASS_INFO[c].income * incomeMult * def.budget[c];
+        supplied[c] = 0;
+        if (required[c] > 1e-9) {
+          const sum = def.goods.reduce((s, o) => s + appeal(v, o, c), 0);
+          if (sum > 0) for (const o of def.goods) flow.wanted[o.good] += required[c] * appeal(v, o, c) / sum / o.value;
+        }
       }
-      state = null;
-      rng = null;
-      debugOpen = false;
-      drawTitle();
-    };
+      for (const c of ["poor", "working", "middle", "wealthy"])
+        buy(v, def, c, required[c] * SUBSISTENCE_SHARE, budget, supplied, flow);
+      for (const c of ["wealthy", "middle", "working", "poor"])
+        buy(v, def, c, required[c], budget, supplied, flow);
+      for (const c of CLASS_IDS)
+        v.needSatisfaction[need][c] = required[c] > 1e-9 ? clamp(supplied[c] / required[c], 0, 1) : 1;
+    }
   }
-  function exportSave() {
-    if (!state) return;
-    persist();
-    const blob = new Blob([serialize(state)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `grandline-day${state.day}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  var SUBSISTENCE_SHARE = 0.6;
+  function appeal(v, o, c) {
+    return o.pref[c] * Math.pow(GOODS[o.good].base / v.goods[o.good].price, DEMAND_ELASTICITY);
   }
-  function importSave() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json,application/json";
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      try {
-        startGame(deserialize(await file.text()));
-        persist();
-      } catch (e) {
-        showError(e);
+  function buy(v, def, c, target, budget, supplied, flow) {
+    for (let pass = 0; pass < 2 && supplied[c] < target - 1e-9 && budget[c] > 1e-9; pass++) {
+      const remainingNeed = target - supplied[c];
+      const options = def.goods.map((o) => ({ ...o, availValue: v.goods[o.good].stock * o.value })).filter((o) => o.availValue > 1e-9 && o.pref[c] > 0);
+      const w = (o) => appeal(v, o, c) * Math.sqrt(o.availValue);
+      const weightSum = options.reduce((s, o) => s + w(o), 0);
+      if (weightSum <= 0) return;
+      const plan = options.map((o) => {
+        const shareValue = remainingNeed * w(o) / weightSum;
+        return { good: o.good, value: o.value, units: Math.min(shareValue / o.value, v.goods[o.good].stock) };
+      });
+      const cost = plan.reduce((s, x) => s + x.units * v.goods[x.good].price, 0);
+      const scale = cost > budget[c] ? budget[c] / cost : 1;
+      for (const x of plan) {
+        const u = x.units * scale;
+        v.goods[x.good].stock = Math.max(0, v.goods[x.good].stock - u);
+        flow.eaten[x.good] += u;
+        supplied[c] += u * x.value;
+        budget[c] -= u * v.goods[x.good].price;
       }
-    };
-    input.click();
+    }
   }
+  function targetPrice(good, supply, demand) {
+    const def = GOODS[good];
+    const wanted = Math.max(0.5, demand * (1 + def.stockDays));
+    const ratio = wanted / Math.max(supply, wanted * 0.02);
+    return def.base * clamp(Math.pow(ratio, 0.8), PRICE_MIN_FACTOR, PRICE_MAX_FACTOR);
+  }
+  function desiredStock(good, demand) {
+    return Math.max(1, demand * GOODS[good].stockDays);
+  }
+  function updatePrices(v, flow) {
+    for (const g of GOOD_IDS) {
+      const s = v.goods[g];
+      const def = GOODS[g];
+      s.produced = flow.produced[g];
+      s.consumed = flow.used[g] + flow.eaten[g];
+      s.demand = s.demand * (1 - DEMAND_SMOOTHING) + flow.wanted[g] * DEMAND_SMOOTHING;
+      const target = targetPrice(g, flow.supply[g], s.demand);
+      s.price = clamp(s.price + PRICE_SMOOTHING * (target - s.price), def.base * PRICE_MIN_FACTOR, def.base * PRICE_MAX_FACTOR);
+      s.stock = Math.max(0, s.stock * (1 - Math.max(def.spoil, STORAGE_LOSS)));
+      s.history.push(round2(s.price));
+      if (s.history.length > 60) s.history.shift();
+    }
+  }
+  function updateWellbeing(v) {
+    const pops = classPopulation(v);
+    let weightTotal = 0;
+    for (const n of NEED_IDS) weightTotal += NEEDS[n].weight;
+    for (const c of CLASS_IDS) {
+      let s = 0;
+      for (const n of NEED_IDS) s += NEEDS[n].weight * Math.pow(v.needSatisfaction[n][c], 1.5);
+      v.classSatisfaction[c] = s / weightTotal;
+    }
+    const kids = children(v);
+    for (const sv of SERVICE_IDS) {
+      let workers = 0;
+      for (const p of PROFESSION_IDS) if (PROFESSIONS[p].service === sv) workers += v.workers[p] ?? 0;
+      const demandPeople = sv === "education" ? kids : v.population;
+      v.serviceSatisfaction[sv] = clamp(workers * SERVICE_INFO[sv].peoplePerWorker / Math.max(1, demandPeople), 0, 1);
+    }
+    const popTotal = CLASS_IDS.reduce((s, c) => s + pops[c], 0) || 1;
+    const needsScore = CLASS_IDS.reduce((s, c) => s + Math.pow(v.classSatisfaction[c], 1.5) * pops[c], 0) / popTotal;
+    const services = Object.values(v.serviceSatisfaction);
+    const servicesScore = services.length ? services.reduce((s, x) => s + (x ?? 0), 0) / services.length : 0;
+    const wealthScore = clamp(v.coin / Math.max(1, v.population) / (TARGET_COIN_PER_CAPITA * 2), 0, 1);
+    const marketScore = GOOD_IDS.filter((g) => v.goods[g].price < GOODS[g].base * 2).length / GOOD_IDS.length;
+    const target = 100 * (0.5 * needsScore * needsScore + 0.2 * servicesScore + 0.15 * wealthScore + 0.15 * marketScore) - 8;
+    v.prosperity = clamp(v.prosperity + PROSPERITY_SMOOTHING * (clamp(target, 0, 100) - v.prosperity), 0, 100);
+  }
+  function professionPressure(v, p) {
+    const def = PROFESSIONS[p];
+    const outs = Object.entries(def.outputs ?? {});
+    if (outs.length === 0) return 1;
+    const value = outs.reduce((s, [g, q]) => s + q * v.goods[g].price, 0);
+    const baseValue = outs.reduce((s, [g, q]) => s + q * GOODS[g].base, 0);
+    const ins = Object.entries(def.inputs ?? {});
+    const inValue = ins.reduce((s, [g, q]) => s + q * v.goods[g].price, 0);
+    const inBase = ins.reduce((s, [g, q]) => s + q * GOODS[g].base, 0);
+    return (value - inValue) / Math.max(1, baseValue - inBase);
+  }
+  var LEVEL_THRESHOLDS = [0, 250, 400, 600, 800];
+  function levelForPopulation(pop) {
+    let lvl = 1;
+    for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) if (pop >= LEVEL_THRESHOLDS[i]) lvl = i + 1;
+    return lvl;
+  }
+  function monthlyUpdate(v, rng) {
+    const report = { populationChange: 0, moved: [], levelChange: 0, outflow: 0 };
+    report.outflow = Math.round(v.coin * v.outflowRate);
+    v.coin -= report.outflow;
+    const producers = PRODUCTION_ORDER.filter((p) => (v.workers[p] ?? 0) > 0 && Object.keys(PROFESSIONS[p].outputs ?? {}).length > 0);
+    const ranked = producers.map((p) => ({ p, pr: professionPressure(v, p) })).sort((a, b) => a.pr - b.pr);
+    const low = ranked.filter((x) => x.pr < 0.75);
+    const high = ranked.filter((x) => x.pr > 1.25 && (v.utilization[x.p] ?? 1) > 0.75).reverse();
+    for (let i = 0; i < Math.min(low.length, high.length, 4); i++) {
+      const from = low[i].p;
+      const to = high[i].p;
+      const n = Math.min(Math.floor((v.workers[from] ?? 0) * 0.12), Math.max(1, Math.ceil((v.workers[to] ?? 0) * 0.25)));
+      if (n <= 0 || (v.workers[from] ?? 0) - n < 1) continue;
+      v.workers[from] = (v.workers[from] ?? 0) - n;
+      v.workers[to] = (v.workers[to] ?? 0) + n;
+      report.moved.push({ from, to, n });
+    }
+    const rate = clamp((v.prosperity - 58) / 40 * 0.015, -0.02, 0.015) + (rng.next() - 0.5) * 4e-3;
+    const delta = Math.round(v.population * rate);
+    const newPop = clamp(v.population + delta, 100, 950);
+    const change = newPop - v.population;
+    v.population = newPop;
+    report.populationChange = change;
+    const workingAge = v.population - children(v) - elders(v);
+    const targetWorkers = Math.round(workingAge * 0.92);
+    let diff = targetWorkers - totalWorkers(v);
+    if (diff > 0) {
+      const best = high[0]?.p ?? "labourer";
+      v.workers[best] = (v.workers[best] ?? 0) + Math.ceil(diff / 2);
+      v.workers.labourer = (v.workers.labourer ?? 0) + Math.floor(diff / 2);
+    } else {
+      const leaveOrder = ["labourer", "servant", ...low.map((x) => x.p), "dockhand", "sailor"];
+      for (const p of leaveOrder) {
+        while (diff < 0 && (v.workers[p] ?? 0) > 1) {
+          v.workers[p] = (v.workers[p] ?? 0) - 1;
+          diff++;
+        }
+        if (diff >= 0) break;
+      }
+    }
+    const lvl = levelForPopulation(v.population);
+    if (lvl > v.level && v.prosperity > 55) {
+      report.levelChange = lvl - v.level;
+      v.level = lvl;
+    } else if (lvl < v.level && v.prosperity < 45) {
+      report.levelChange = lvl - v.level;
+      v.level = lvl;
+    }
+    return report;
+  }
+  var WATCHED_SHORTAGES = ["bread", "fish", "firewood", "vegetables", "salted_fish", "medicine", "tools", "clothing"];
+  function economyDay(state, dayIndex) {
+    const v = state.village;
+    const season = seasonOfDay(dayIndex);
+    const flow = { supply: zeroGoods(), produced: zeroGoods(), used: zeroGoods(), wanted: zeroGoods(), eaten: zeroGoods() };
+    const startStock = zeroGoods();
+    for (const g of GOOD_IDS) startStock[g] = v.goods[g].stock;
+    runProduction(v, season, state.weather, flow);
+    for (const g of GOOD_IDS) flow.supply[g] = startStock[g] + flow.produced[g];
+    runConsumption(v, season, flow);
+    updatePrices(v, flow);
+    v.coin += (v.workers.sailor ?? 0) * 4;
+    updateWellbeing(v);
+    const result = { newShortages: [], endedShortages: [] };
+    for (const g of WATCHED_SHORTAGES) {
+      const ratio = v.goods[g].price / GOODS[g].base;
+      const flagged = v.shortages.includes(g);
+      if (!flagged && ratio > 2.2) {
+        v.shortages.push(g);
+        result.newShortages.push(g);
+      } else if (flagged && ratio < 1.4) {
+        v.shortages = v.shortages.filter((x) => x !== g);
+        result.endedShortages.push(g);
+      }
+    }
+    return result;
+  }
+  function clamp(x, lo, hi) {
+    return x < lo ? lo : x > hi ? hi : x;
+  }
+  function round2(x) {
+    return Math.round(x * 100) / 100;
+  }
+
+  // src/data/areaTypes.ts
+  var AREA_TYPES = {
+    coastalForest: {
+      name: "Coastal Forest",
+      available: true,
+      description: "A fishing island with farmland, deep woods, cliffs and wreck-strewn shoals.",
+      weather: {
+        Spring: { kinds: { Clear: 3, Cloudy: 3, Windy: 2, Rain: 3, Storm: 0.4, Fog: 1.5 }, temperature: { Cool: 3, Mild: 5, Warm: 1 } },
+        Summer: { kinds: { Clear: 6, Cloudy: 2, Windy: 2, Rain: 1.5, Storm: 0.8, Fog: 0.5 }, temperature: { Mild: 2, Warm: 5, Hot: 2 } },
+        Autumn: { kinds: { Clear: 2.5, Cloudy: 3, Windy: 3, Rain: 3, Storm: 1.2, Fog: 2 }, temperature: { Cool: 4, Mild: 4, Cold: 1 } },
+        Winter: { kinds: { Clear: 2, Cloudy: 4, Windy: 3, Rain: 3, Storm: 1, Fog: 1.5 }, temperature: { Cold: 5, Cool: 4, Mild: 0.5 } }
+      },
+      professions: {
+        fisher: 15,
+        fish_salter: 3,
+        saltworker: 3,
+        farmer: 9,
+        gardener: 8,
+        orchardist: 3,
+        butcher: 2.2,
+        hunter: 1.5,
+        miller: 1.2,
+        baker: 2,
+        woodcutter: 6,
+        brewer: 1,
+        ropemaker: 1,
+        tanner: 1,
+        tailor: 1.6,
+        smith: 1.2,
+        herbalist: 1,
+        carpenter: 2,
+        boatwright: 1,
+        labourer: 9,
+        dockhand: 4,
+        servant: 3.5,
+        sailor: 3,
+        shopkeeper: 4,
+        merchant: 1.3,
+        innkeeper: 1.4,
+        guard: 4,
+        official: 1,
+        landowner: 1
+      },
+      resources: { fish: [0.55, 1.35], soil: [0.55, 1.3], timber: [0.75, 1.3], salt: [0.6, 1.3], game: [0.6, 1.2], herbs: [0.6, 1.3] },
+      wildZones: [
+        { name: "Beach and coves", danger: "Low", note: "Beachcombing, shellfish; smugglers at night" },
+        { name: "Forest edge", danger: "Low\u2013Medium", note: "Gathering, small game, woodcutting" },
+        { name: "Deepwood", danger: "High", note: "Big game, rare herbs, getting lost" },
+        { name: "Cliffs and sea caves", danger: "Medium\u2013High", note: "Nests; caves flood at high tide" },
+        { name: "Wreck shoals", danger: "High", note: "Salvage after storms" }
+      ],
+      traderInterval: [7, 20]
+    },
+    mountainHighland: {
+      name: "Mountain Highland",
+      available: false,
+      description: "Coming in Milestone 6.",
+      weather: {
+        Spring: { kinds: { Clear: 1 }, temperature: { Cool: 1 } },
+        Summer: { kinds: { Clear: 1 }, temperature: { Mild: 1 } },
+        Autumn: { kinds: { Clear: 1 }, temperature: { Cool: 1 } },
+        Winter: { kinds: { Clear: 1 }, temperature: { Cold: 1 } }
+      },
+      professions: {},
+      resources: { fish: [1, 1], soil: [1, 1], timber: [1, 1], salt: [1, 1], game: [1, 1], herbs: [1, 1] },
+      wildZones: [],
+      traderInterval: [10, 25]
+    },
+    desertSteppe: {
+      name: "Desert Steppe",
+      available: false,
+      description: "Coming in Milestone 6.",
+      weather: {
+        Spring: { kinds: { Clear: 1 }, temperature: { Warm: 1 } },
+        Summer: { kinds: { Clear: 1 }, temperature: { Hot: 1 } },
+        Autumn: { kinds: { Clear: 1 }, temperature: { Warm: 1 } },
+        Winter: { kinds: { Clear: 1 }, temperature: { Mild: 1 } }
+      },
+      professions: {},
+      resources: { fish: [1, 1], soil: [1, 1], timber: [1, 1], salt: [1, 1], game: [1, 1], herbs: [1, 1] },
+      wildZones: [],
+      traderInterval: [10, 25]
+    }
+  };
+  var AREA_TYPE_IDS = Object.keys(AREA_TYPES);
+  function areaDef(id) {
+    return AREA_TYPES[id];
+  }
+
+  // src/data/names.ts
+  var VILLAGE_PREFIX = [
+    "Salt",
+    "Gull",
+    "Drift",
+    "Kelp",
+    "Tide",
+    "Brine",
+    "Mist",
+    "Pebble",
+    "Shell",
+    "Gale",
+    "Reed",
+    "Fern",
+    "Oar",
+    "Anchor",
+    "Heron",
+    "Cormorant",
+    "Foam",
+    "Coral",
+    "Weed",
+    "Wreck",
+    "Shoal",
+    "Lantern",
+    "Pine",
+    "Moss"
+  ];
+  var VILLAGE_SUFFIX = ["mere", "haven", "wick", "port", "bay", "holm", "cove", "ford", "stead", "by", "sand", "hollow"];
+  var TAVERN_NAMES = [
+    "The Salted Gull",
+    "The Drowned Anchor",
+    "The Lucky Mackerel",
+    "The Crooked Oar",
+    "The Sleeping Kraken",
+    "The Three Herrings",
+    "The Rusty Hook",
+    "The Broken Mast",
+    "The Grinning Eel",
+    "The Tidewater Inn"
+  ];
+  var TRADER_SHIPS = [
+    "Fair Wind",
+    "Silver Herring",
+    "Mother's Promise",
+    "Old Barnacle",
+    "Merry Gale",
+    "Golden Bushel",
+    "Steady Keel",
+    "Blue Heron",
+    "Coin Purse",
+    "Patient Tortoise"
+  ];
+  var CAPTAIN_NAMES = [
+    "Captain Dorran",
+    "Captain Mils",
+    "Captain Hesketh",
+    "Captain Yara",
+    "Captain Bolt",
+    "Captain Fennick",
+    "Captain Oda-Rhee",
+    "Captain Lusk",
+    "Captain Prell",
+    "Captain Wenna"
+  ];
+  var SEAS = ["East Blue", "West Blue", "North Blue", "South Blue"];
+
+  // src/systems/traders.ts
+  function outsidePrice(state, g) {
+    return GOODS[g].base * state.world.outside[g];
+  }
+  function driftOutsidePrices(state, rng) {
+    for (const g of GOOD_IDS) {
+      const f = state.world.outside[g];
+      const shock = (rng.next() - 0.5) * 0.06;
+      state.world.outside[g] = clamp(f + shock + (1 - f) * 0.03, 0.6, 1.6);
+    }
+  }
+  function scheduleNextTrader(state, rng, fromDay) {
+    const [lo, hi] = areaDef(state.village.area).traderInterval;
+    let gap = rng.int(lo, hi);
+    if (seasonOfDay(fromDay) === "Winter") gap += 3;
+    state.world.nextTraderDay = fromDay + gap;
+  }
+  function createTrader(state, rng) {
+    const cargo = {};
+    for (const g of GOOD_IDS) {
+      if (!GOODS[g].importable) continue;
+      const want = desiredStock(g, state.village.goods[g].demand);
+      const amount = Math.round(want * (0.4 + rng.next() * 1.4));
+      if (amount > 0) cargo[g] = amount;
+    }
+    return {
+      ship: rng.pick(TRADER_SHIPS),
+      captain: rng.pick(CAPTAIN_NAMES),
+      margin: 0.1 + rng.next() * 0.15,
+      daysLeft: rng.int(2, 4),
+      exportSpaceKg: rng.int(3e3, 7e3),
+      cargo,
+      boughtValue: 0,
+      soldValue: 0
+    };
+  }
+  function tradeDay(state) {
+    const t = state.world.trader;
+    if (!t) return;
+    const v = state.village;
+    for (const g of GOOD_IDS) {
+      const s = v.goods[g];
+      const def = GOODS[g];
+      if (def.spoil > 0.05) continue;
+      const pay = outsidePrice(state, g) * (1 - t.margin);
+      const desired = desiredStock(g, s.demand);
+      if (s.stock > desired * 1.1 && s.price <= pay) {
+        const qty = Math.floor(Math.min(s.stock - desired, t.exportSpaceKg / def.weight));
+        if (qty <= 0) continue;
+        s.stock -= qty;
+        t.exportSpaceKg -= qty * def.weight;
+        v.coin += qty * pay;
+        t.boughtValue += qty * pay;
+      }
+    }
+    for (const g of GOOD_IDS) {
+      const have = t.cargo[g] ?? 0;
+      if (have <= 0) continue;
+      const s = v.goods[g];
+      const sell = outsidePrice(state, g) * (1 + t.margin);
+      const desired = desiredStock(g, s.demand);
+      if (s.stock < desired * 0.9 || s.price > sell * 1.05) {
+        const budget = v.coin * 0.25;
+        const qty = Math.floor(Math.min(desired * 1.2 - s.stock, have, budget / sell));
+        if (qty <= 0) continue;
+        s.stock += qty;
+        t.cargo[g] = have - qty;
+        v.coin -= qty * sell;
+        t.soldValue += qty * sell;
+      }
+    }
+    v.coin = Math.max(0, v.coin);
+  }
+
+  // src/systems/weather.ts
+  var PERSISTENCE = 0.4;
+  function rollWeather(rng, area, season, yesterday) {
+    const table = AREA_TYPES[area].weather[season];
+    let kind;
+    if (yesterday && yesterday.kind !== "Storm" && rng.chance(PERSISTENCE)) {
+      kind = yesterday.kind;
+    } else {
+      kind = weightedPick(rng, table.kinds);
+    }
+    const temperature = weightedPick(rng, table.temperature);
+    return { kind, temperature };
+  }
+  function weightedPick(rng, weights) {
+    const entries = Object.entries(weights);
+    const total = entries.reduce((s, [, w]) => s + w, 0);
+    if (total <= 0) throw new Error("weightedPick: no positive weights");
+    let roll = rng.next() * total;
+    for (const [k, w] of entries) {
+      roll -= w;
+      if (roll < 0) return k;
+    }
+    return entries[entries.length - 1][0];
+  }
+  function describeWeather(w) {
+    return `${w.kind}, ${w.temperature.toLowerCase()}`;
+  }
+
+  // src/systems/simulation.ts
+  function addLog(state, kind, text, t = state.time) {
+    state.log.push({ t, kind, text });
+    if (state.log.length > LOG_LIMIT) state.log.splice(0, state.log.length - LOG_LIMIT);
+  }
+  function isMarketDay(state, dayIndex = dayIndexOf(state.time)) {
+    return dayIndex % 7 === state.village.marketDay;
+  }
+  function advance(state, rng, minutes) {
+    let remaining = Math.max(0, Math.floor(minutes));
+    let days = 0;
+    while (remaining > 0) {
+      const toMidnight = MINUTES_PER_DAY - state.time % MINUTES_PER_DAY;
+      if (remaining >= toMidnight) {
+        state.time += toMidnight;
+        remaining -= toMidnight;
+        const finishedDay = dayIndexOf(state.time) - 1;
+        endOfDay(state, rng, finishedDay);
+        startOfDay(state, rng, finishedDay + 1);
+        days++;
+      } else {
+        state.time += remaining;
+        remaining = 0;
+      }
+    }
+    return days;
+  }
+  function endOfDay(state, rng, dayIndex, quiet = false) {
+    const v = state.village;
+    const log = (kind, text) => {
+      if (!quiet) addLog(state, kind, text);
+    };
+    if (state.world.trader) {
+      tradeDay(state);
+      state.world.trader.daysLeft--;
+      if (state.world.trader.daysLeft <= 0) {
+        const t = state.world.trader;
+        log("trade", `The ${t.ship} sails away. It bought goods worth ${fmtCoin(t.boughtValue)} and sold ${fmtCoin(t.soldValue)}.`);
+        state.world.trader = null;
+        scheduleNextTrader(state, rng, dayIndex);
+      }
+    }
+    const res = economyDay(state, dayIndex);
+    for (const g of res.newShortages)
+      log("economy", `${GOODS[g].name} is running short. The price has jumped to ${v.goods[g].price.toFixed(1)} b.`);
+    for (const g of res.endedShortages) log("economy", `${GOODS[g].name} prices have calmed down.`);
+    driftOutsidePrices(state, rng);
+    if ((dayIndex + 1) % DAYS_PER_SEASON === 0) {
+      const r = monthlyUpdate(v, rng);
+      if (r.populationChange > 0) log("village", `${r.populationChange} people settled in the village this month.`);
+      if (r.populationChange < 0) log("village", `${-r.populationChange} people left the village this month.`);
+      for (const m of r.moved)
+        log("economy", `${m.n} ${PROFESSIONS[m.from].name.toLowerCase()}s turned to work as ${PROFESSIONS[m.to].name.toLowerCase()}s.`);
+      if (r.levelChange > 0) log("village", `${v.name} has grown. It is now a level ${v.level} settlement.`);
+      if (r.levelChange < 0) log("village", `${v.name} has shrunk to a level ${v.level} settlement.`);
+    }
+  }
+  function startOfDay(state, rng, dayIndex, quiet = false) {
+    const season = seasonOfDay(dayIndex);
+    const prev = state.weather;
+    state.weather = rollWeather(rng, state.village.area, season, prev);
+    const log = (kind, text) => {
+      if (!quiet) addLog(state, kind, text, dayIndex * MINUTES_PER_DAY);
+    };
+    if (dayIndex % DAYS_PER_SEASON === 0 && dayIndex > 0) log("weather", `${season} has begun.`);
+    if (state.weather.kind === "Storm") log("weather", "A storm batters the island. The boats stay in.");
+    if (!state.world.trader && dayIndex >= state.world.nextTraderDay) {
+      if (state.weather.kind === "Storm") {
+        state.world.nextTraderDay = dayIndex + 1;
+        log("trade", "The trader ship everyone expected hasn't come. Probably sheltering from the storm.");
+      } else {
+        const t = createTrader(state, rng);
+        state.world.trader = t;
+        log("trade", `The trader ship ${t.ship} (${t.captain}) has docked. It will stay ${t.daysLeft} days.`);
+      }
+    }
+    if (isMarketDay(state, dayIndex)) log("village", "It's market day. The square is full of stalls.");
+  }
+  function fmtCoin(bronze) {
+    const b = Math.round(bronze);
+    const g = Math.floor(b / 1e4);
+    const s = Math.floor(b % 1e4 / 100);
+    const r = b % 100;
+    const parts = [];
+    if (g) parts.push(`${g} g`);
+    if (s) parts.push(`${s} s`);
+    if (r || parts.length === 0) parts.push(`${r} b`);
+    return parts.join(" ");
+  }
+
+  // src/ui/dom.ts
+  var esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
   function byId(id) {
     const el = document.getElementById(id);
     if (!el) throw new Error(`UI element #${id} missing`);
     return el;
+  }
+  function maybeById(id) {
+    return document.getElementById(id);
+  }
+  function root() {
+    return byId("app");
+  }
+  function onClickAll(container, selector, fn) {
+    container.querySelectorAll(selector).forEach((el) => {
+      el.onclick = () => fn(el);
+    });
+  }
+  function pct(x) {
+    return `${Math.round(x * 100)}%`;
+  }
+  function satClass(x) {
+    return x >= 0.85 ? "good" : x >= 0.6 ? "ok" : x >= 0.35 ? "warn" : "bad";
+  }
+  function bar(x, label) {
+    const w = Math.max(0, Math.min(100, x * 100));
+    return `<span class="meter ${satClass(x)}" title="${esc(label ?? pct(x))}"><span style="width:${w.toFixed(0)}%"></span></span>`;
+  }
+  function sparkline(values, base) {
+    if (values.length < 2) return `<svg class="spark" viewBox="0 0 60 18"></svg>`;
+    const vals = values.slice(-30);
+    const lo = Math.min(base * 0.5, ...vals);
+    const hi = Math.max(base * 1.5, ...vals);
+    const x = (i) => i / (vals.length - 1) * 60;
+    const y = (v) => 17 - (v - lo) / (hi - lo || 1) * 16;
+    const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    return `<svg class="spark" viewBox="0 0 60 18" preserveAspectRatio="none">
+    <line x1="0" x2="60" y1="${y(base).toFixed(1)}" y2="${y(base).toFixed(1)}" class="spark-base"/>
+    <polyline points="${pts}" class="spark-line"/></svg>`;
   }
   function showError(e) {
     const msg = e instanceof Error ? `${e.message}
@@ -312,16 +1223,781 @@ ${e.stack ?? ""}` : String(e);
     console.error(e);
     const box = document.createElement("pre");
     box.className = "error-box";
-    box.textContent = "Something went wrong \u2014 screenshot this for Claude:\n\n" + msg;
+    box.textContent = "Something went wrong. Screenshot this for Claude (click to close):\n\n" + msg;
     box.onclick = () => box.remove();
     document.body.appendChild(box);
+  }
+  function toast(text) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  // src/ui/app.ts
+  var MINUTES_PER_TICK = { 0: 0, 1: 2, 2: 10, 3: 60 };
+  var SPEED_LABELS = { 0: "Paused", 1: "Slow", 2: "Normal", 3: "Fast" };
+  var App = class {
+    constructor() {
+      this.state = null;
+      this.rng = null;
+      this.speed = 0;
+      this.timer = null;
+      this.screen = null;
+    }
+    start(s) {
+      this.state = s;
+      this.rng = createRng(s.rngState);
+      this.speed = 0;
+      this.persist();
+    }
+    show(screen) {
+      this.screen = screen;
+      screen.render();
+    }
+    setSpeed(speed) {
+      this.speed = speed;
+      if (speed === 0) {
+        this.stopTimer();
+        this.persist();
+      } else if (this.timer === null) {
+        this.timer = window.setInterval(() => this.tick(), 100);
+      }
+    }
+    /** Advance by a fixed number of minutes (buttons and debug), then redraw. */
+    advanceBy(minutes) {
+      if (!this.state || !this.rng) return;
+      const beforeHour = toDate(this.state.time).hour;
+      const days = advance(this.state, this.rng, minutes);
+      this.state.rngState = this.rng.getState();
+      if (days > 0) this.persist();
+      this.screen?.onTick?.(days, toDate(this.state.time).hour !== beforeHour);
+    }
+    tick() {
+      try {
+        this.advanceBy(MINUTES_PER_TICK[this.speed]);
+      } catch (e) {
+        this.setSpeed(0);
+        showError(e);
+      }
+    }
+    stopTimer() {
+      if (this.timer !== null) window.clearInterval(this.timer);
+      this.timer = null;
+    }
+    persist() {
+      if (this.state && this.rng) {
+        this.state.rngState = this.rng.getState();
+        saveToBrowser(this.state);
+      }
+    }
+    loadSaved() {
+      const { state, error } = loadFromBrowser();
+      if (state) {
+        this.start(state);
+        return { ok: true, error: null };
+      }
+      return { ok: false, error };
+    }
+    quitToTitle(deleteSave) {
+      this.setSpeed(0);
+      if (deleteSave) clearBrowserSave();
+      this.state = null;
+      this.rng = null;
+    }
+    exportSave() {
+      if (!this.state) return;
+      this.persist();
+      const blob = new Blob([serialize(this.state)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      const day = dayIndexOf(this.state.time) + 1;
+      a.download = `grandline-${this.state.village.name}-day${day}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast("Save exported.");
+    }
+    importSave(onLoaded) {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".json,application/json";
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          this.start(deserialize(await file.text()));
+          onLoaded();
+        } catch (e) {
+          showError(e);
+        }
+      };
+      input.click();
+    }
+  };
+  var app = new App();
+
+  // src/data/features.ts
+  var FEATURES = {
+    school: { name: "School", minLevel: 2, chance: 0.5, description: "Education: the best way to learn Literacy, Numeracy, Commerce.", professions: { teacher: 0.6 } },
+    marinePost: { name: "Marine post", minLevel: 1, chance: 0.35, description: "5\u201315 Marines and an officer. Order, inspections, suspicion.", professions: { marine: 3 } },
+    dojo: { name: "Dojo", minLevel: 1, chance: 0.4, description: "Paid training and a master for Swordsman or Brawler." },
+    clinic: { name: "Doctor's clinic", minLevel: 1, chance: 0.8, description: "Healing and medicine.", professions: { doctor: 0.6 } },
+    shrine: { name: "Shrine", minLevel: 1, chance: 0.85, description: "Rest, worship, books and village history.", professions: { clergy: 0.6 } },
+    bank: { name: "Bank / moneylender", minLevel: 2, chance: 0.5, description: "Deposits and loans." },
+    auctionHouse: { name: "Auction house", minLevel: 2, chance: 0.5, description: "A weekly auction (smaller villages use the square)." },
+    shipyard: { name: "Shipyard", minLevel: 2, chance: 0.25, description: "Can build real ships, not just small boats.", professions: { boatwright: 2 } },
+    lighthouse: { name: "Lighthouse", minLevel: 1, chance: 0.5, description: "Spots ships early; a keeper lives there." },
+    blackMarket: { name: "Black market", minLevel: 2, chance: 0.4, description: "Fences and contraband." },
+    banditStronghold: { name: "Bandit stronghold", minLevel: 1, chance: 0.3, description: "A large bandit base in the wilds. A harder start." },
+    legendaryBeast: { name: "Legendary beast", minLevel: 1, chance: 0.35, description: "The island's famous beast roams the wilds." },
+    retiredLegend: { name: "Retired legend", minLevel: 1, chance: 0.2, description: "A former high-tier fighter lives here quietly." }
+  };
+  var FEATURE_IDS = Object.keys(FEATURES);
+
+  // src/data/locations.ts
+  var DISTRICTS = ["Village Center", "Harbour", "Residential", "Farmland", "Outskirts"];
+  var LOCATIONS = {
+    square: { name: "Village square", district: "Village Center", hours: null, requires: "core", description: "The well, the old anchor monument, and the notice board." },
+    market: { name: "Market street", district: "Village Center", hours: [6, 18], requires: "core", workers: ["shopkeeper"], description: "Stalls of food, cloth, tools and junk." },
+    generalStore: { name: "General store", district: "Village Center", hours: [7, 19], requires: "core", workers: ["shopkeeper", "merchant"], description: "Basic goods, rope, lamp oil. Buys most things, cheaply." },
+    tavern: { name: "Tavern", district: "Village Center", hours: [11, 2], requires: "core", workers: ["innkeeper", "brewer"], description: "Drink, food, rumours, gambling, rooms upstairs." },
+    mayorsHall: { name: "Mayor's hall", district: "Village Center", hours: [8, 17], requires: "core", workers: ["official"], description: "Taxes, petitions, records and the small treasury." },
+    militiaYard: { name: "Militia yard", district: "Village Center", hours: [6, 20], requires: "core", workers: ["guard"], description: "Barracks, training dummies, the armoury shed." },
+    smithy: { name: "Smithy", district: "Village Center", hours: [6, 18], requires: { profession: "smith" }, workers: ["smith"], description: "Forge, anvil, weapon rack. Repairs and sharpening." },
+    bakery: { name: "Bakery", district: "Village Center", hours: [2, 14], requires: { profession: "baker" }, workers: ["baker"], description: "Bread from before dawn." },
+    butcher: { name: "Butcher", district: "Village Center", hours: [6, 15], requires: { profession: "butcher" }, workers: ["butcher"], description: "Hanging meat, hides, the smell of salt." },
+    tailor: { name: "Tailor", district: "Village Center", hours: [8, 18], requires: { profession: "tailor" }, workers: ["tailor"], description: "Clothes, repairs, bolts of imported cloth." },
+    harbour: { name: "Docks", district: "Harbour", hours: null, requires: "core", workers: ["dockhand", "sailor"], description: "Fishing boats, the trader berth, cargo." },
+    fishMarket: { name: "Fish market", district: "Harbour", hours: [4, 11], requires: { profession: "fisher" }, workers: ["fisher"], description: "The dawn fish auction. Cheapest fish in the morning." },
+    saltingShed: { name: "Salting shed", district: "Harbour", hours: [6, 18], requires: { profession: "fish_salter" }, workers: ["fish_salter"], description: "Barrels of salted fish for export." },
+    saltworks: { name: "Saltworks", district: "Harbour", hours: [6, 18], requires: { profession: "saltworker" }, workers: ["saltworker"], description: "Shallow pans drying seawater in the sun." },
+    ropewalk: { name: "Ropewalk", district: "Harbour", hours: [7, 18], requires: { profession: "ropemaker" }, workers: ["ropemaker"], description: "A long shed where hemp becomes rope." },
+    warehouses: { name: "Warehouses", district: "Harbour", hours: [6, 20], requires: "core", workers: ["labourer"], description: "Merchants' storage. Rentable corners." },
+    boatShed: { name: "Boat shed", district: "Harbour", hours: [7, 18], requires: { profession: "boatwright" }, workers: ["boatwright"], description: "Rowboats and sloops built and repaired." },
+    shipyard: { name: "Shipyard", district: "Harbour", hours: [6, 19], requires: { feature: "shipyard" }, description: "A slipway that can build real ships." },
+    lighthouse: { name: "Lighthouse", district: "Harbour", hours: null, requires: { feature: "lighthouse" }, description: "Its keeper sees ships long before anyone else." },
+    lanes: { name: "Residential lanes", district: "Residential", hours: null, requires: "core", workers: ["servant"], description: "Houses, yards, washing lines, gossip." },
+    backAlleys: { name: "Back alleys", district: "Residential", hours: null, requires: "core", description: "Behind the tavern and warehouses. Not safe at night." },
+    carpenter: { name: "Carpenter's workshop", district: "Residential", hours: [7, 18], requires: { profession: "carpenter" }, workers: ["carpenter"], description: "Furniture, beams, repairs." },
+    herbalist: { name: "Herbalist", district: "Residential", hours: [8, 18], requires: { profession: "herbalist" }, workers: ["herbalist"], description: "Dried plants, remedies, odd smells." },
+    dojo: { name: "Dojo", district: "Residential", hours: [6, 20], requires: { feature: "dojo" }, description: "A training floor and a strict master." },
+    blackMarket: { name: "Black market", district: "Residential", hours: [22, 4], requires: { feature: "blackMarket" }, description: "Fences and contraband, if you know the knock." },
+    school: { name: "School", district: "Village Center", hours: [8, 14], requires: { feature: "school" }, workers: ["teacher"], description: "Lessons in letters, numbers and the wider world." },
+    clinic: { name: "Clinic", district: "Village Center", hours: [7, 19], requires: { feature: "clinic" }, workers: ["doctor"], description: "Two cots and a medicine cabinet." },
+    bank: { name: "Moneylender", district: "Village Center", hours: [9, 16], requires: { feature: "bank" }, description: "Deposits, loans, and a very strong door." },
+    auctionHouse: { name: "Auction house", district: "Village Center", hours: [10, 16], requires: { feature: "auctionHouse" }, marketDayOnly: true, description: "The weekly auction on market day." },
+    farms: { name: "Farms", district: "Farmland", hours: [5, 20], requires: { profession: "farmer" }, workers: ["farmer", "gardener"], description: "Fields of grain and vegetables, hens, hemp." },
+    mill: { name: "Windmill", district: "Farmland", hours: [6, 18], requires: { profession: "miller" }, workers: ["miller"], description: "Grain becomes flour." },
+    granary: { name: "Granary", district: "Farmland", hours: [7, 17], requires: "core", description: "The village's grain reserve." },
+    orchard: { name: "Orchard and beehives", district: "Farmland", hours: [6, 19], requires: { profession: "orchardist" }, workers: ["orchardist"], description: "Fruit trees and humming hives." },
+    shrine: { name: "Shrine", district: "Outskirts", hours: [5, 20], requires: { feature: "shrine" }, workers: ["clergy"], description: "Quiet, incense, a small library." },
+    graveyard: { name: "Graveyard", district: "Outskirts", hours: null, requires: "core", description: "The village's dead, and a few old pirate graves." },
+    tannery: { name: "Tannery", district: "Outskirts", hours: [7, 17], requires: { profession: "tanner" }, workers: ["tanner"], description: "Kept downwind for a reason." },
+    woodcutters: { name: "Woodcutters' camp", district: "Outskirts", hours: [6, 18], requires: { profession: "woodcutter" }, workers: ["woodcutter"], description: "Stumps, logs, and the path into the forest." },
+    marinePost: { name: "Marine post", district: "Outskirts", hours: null, requires: { feature: "marinePost" }, workers: ["marine"], description: "A small fort above the harbour. Wanted posters on the gate." }
+  };
+  var LOCATION_IDS = Object.keys(LOCATIONS);
+  function isOpen(def, hour, isMarketDay2) {
+    if (def.marketDayOnly && !isMarketDay2) return false;
+    if (def.hours === null) return true;
+    const [open, close] = def.hours;
+    return open <= close ? hour >= open && hour < close : hour >= open || hour < close;
+  }
+
+  // src/systems/generator.ts
+  var POPULATION_BY_LEVEL = { 1: [150, 249], 2: [250, 399], 3: [400, 599] };
+  var WARMUP_DAYS = 45;
+  function randomSeed() {
+    return Math.floor(Math.random() * 2 ** 31);
+  }
+  function generateGame(opts2) {
+    const rng = createRng(opts2.seed);
+    const area = AREA_TYPES[opts2.area];
+    if (!area.available) throw new Error(`${area.name} villages aren't available yet.`);
+    let level = opts2.level === "random" ? weighted(rng, { 1: 0.4, 2: 0.4, 3: 0.2 }) : opts2.level;
+    for (const f of FEATURE_IDS) if (opts2.features[f] === "include") level = Math.max(level, FEATURES[f].minLevel);
+    const features = {};
+    for (const f of FEATURE_IDS) {
+      const def = FEATURES[f];
+      const choice = opts2.features[f] ?? "random";
+      features[f] = choice === "include" ? true : choice === "exclude" ? false : level >= def.minLevel && rng.chance(def.chance);
+    }
+    const [popLo, popHi] = POPULATION_BY_LEVEL[level] ?? [150, 249];
+    const population = rng.int(popLo, popHi);
+    const resources = {};
+    for (const [r, [lo, hi]] of Object.entries(area.resources))
+      resources[r] = round22(lo + rng.next() * (hi - lo));
+    const village = {
+      name: rng.pick(VILLAGE_PREFIX) + rng.pick(VILLAGE_SUFFIX),
+      sea: opts2.sea === "random" ? rng.pick(SEAS) : opts2.sea,
+      area: opts2.area,
+      level,
+      features,
+      resources,
+      population,
+      workers: {},
+      utilization: {},
+      locations: [],
+      tavernName: rng.pick(TAVERN_NAMES),
+      goods: {},
+      coin: population * (110 + rng.int(0, 80)),
+      outflowRate: 0.06 + rng.int(0, 8) / 100,
+      prosperity: 50,
+      needSatisfaction: emptyNeedTable(1),
+      serviceSatisfaction: {},
+      classSatisfaction: { poor: 1, working: 1, middle: 1, wealthy: 1 },
+      tideOffset: rng.int(0, 744),
+      marketDay: rng.int(0, 6),
+      shortages: []
+    };
+    assignWorkers(village, area, rng);
+    village.locations = pickLocations(village);
+    for (const g of GOOD_IDS) village.goods[g] = initialGood(village, g, rng);
+    const outside = {};
+    for (const g of GOOD_IDS) outside[g] = round22(0.85 + rng.next() * 0.3);
+    const state = {
+      saveVersion: SAVE_VERSION,
+      seed: opts2.seed,
+      rngState: 0,
+      time: 0,
+      village,
+      weather: rollWeather(rng, opts2.area, "Winter", null),
+      world: { outside, trader: null, nextTraderDay: 0 },
+      log: []
+    };
+    void CLASS_IDS;
+    scheduleNextTrader(state, rng, -WARMUP_DAYS);
+    for (let d = -WARMUP_DAYS; d < 0; d++) {
+      startOfDay(state, rng, d, true);
+      endOfDay(state, rng, d, true);
+    }
+    state.village.shortages = [];
+    startOfDay(state, rng, 0, true);
+    state.time = START_MINUTE;
+    state.log = [{ t: START_MINUTE, kind: "village", text: `You wake up in ${village.name}, ${describeVillage(village)}` }];
+    state.rngState = rng.getState();
+    return state;
+  }
+  function assignWorkers(v, area, rng) {
+    const workingAge = v.population - children(v) - elders(v);
+    const employed = Math.round(workingAge * 0.92);
+    const weights = { ...area.professions };
+    for (const f of FEATURE_IDS) {
+      if (!v.features[f]) continue;
+      const def = FEATURES[f];
+      for (const [p, w] of Object.entries(def.professions ?? {})) weights[p] = (weights[p] ?? 0) + w;
+    }
+    const tradeBoost = 1 + (v.level - 1) * 0.25;
+    for (const p of ["merchant", "shopkeeper", "landowner", "innkeeper"]) weights[p] = (weights[p] ?? 0) * tradeBoost;
+    for (const p of Object.keys(weights)) weights[p] = (weights[p] ?? 0) * (0.75 + rng.next() * 0.5);
+    const total = Object.values(weights).reduce((s, w) => s + (w ?? 0), 0);
+    const exact = Object.entries(weights).map(([p, w]) => ({ p, x: employed * w / total }));
+    let assigned = 0;
+    for (const e of exact) {
+      const n = Math.floor(e.x);
+      if (n > 0) v.workers[e.p] = n;
+      assigned += n;
+    }
+    exact.sort((a, b) => b.x % 1 - a.x % 1);
+    for (let i = 0; assigned < employed && i < exact.length; i++, assigned++) {
+      const p = exact[i].p;
+      v.workers[p] = (v.workers[p] ?? 0) + 1;
+    }
+    for (const p of ["guard", "official"]) if (!v.workers[p]) v.workers[p] = 1;
+    void PROFESSIONS;
+  }
+  function pickLocations(v) {
+    return LOCATION_IDS.filter((id) => {
+      const def = LOCATIONS[id];
+      if (def.requires === "core") return true;
+      if ("feature" in def.requires) return v.features[def.requires.feature];
+      return (v.workers[def.requires.profession] ?? 0) > 0;
+    });
+  }
+  function initialGood(v, g, rng) {
+    const def = GOODS[g];
+    const demand = Math.max(0.5, v.population * 0.01 * (def.category === "Food" ? 30 / def.base : 1));
+    const stock = demand * def.stockDays * (0.6 + rng.next() * 0.8);
+    return { stock, price: def.base, demand, produced: 0, consumed: 0, history: [] };
+  }
+  function describeVillage(v) {
+    const size = ["", "a small hamlet", "a village", "a town", "a port town", "a busy city"][v.level] ?? "a village";
+    const main = mainIndustries(v).slice(0, 2).join(" and ").toLowerCase();
+    const extras = [];
+    if (v.features.marinePost) extras.push("under the eye of a Marine post");
+    if (v.features.banditStronghold) extras.push("with a bandit stronghold in the hills");
+    if (v.features.legendaryBeast) extras.push("where parents still warn their kids about the beast of the woods");
+    const mood = v.prosperity > 65 ? "thriving" : v.prosperity > 45 ? "getting by" : "struggling";
+    return `${size} of ${v.population} people in the ${v.sea}, living on ${main}. Folk say it's ${mood}${extras.length ? ", " + extras.join(", ") : ""}.`;
+  }
+  function mainIndustries(v) {
+    const producers = [
+      ["Fishing", v.workers.fisher ?? 0],
+      ["Farming", (v.workers.farmer ?? 0) + (v.workers.orchardist ?? 0)],
+      ["Salt", (v.workers.saltworker ?? 0) + (v.workers.fish_salter ?? 0)],
+      ["Timber", v.workers.woodcutter ?? 0],
+      ["Trade", (v.workers.merchant ?? 0) * 4 + (v.workers.shopkeeper ?? 0) + (v.workers.sailor ?? 0)],
+      ["Crafts", (v.workers.smith ?? 0) + (v.workers.tailor ?? 0) + (v.workers.ropemaker ?? 0) + (v.workers.tanner ?? 0) + (v.workers.carpenter ?? 0)]
+    ];
+    return producers.sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  }
+  function weighted(rng, w) {
+    const entries = Object.entries(w).map(([k, v]) => [Number(k), v]);
+    const total = entries.reduce((s, [, x]) => s + x, 0);
+    let r = rng.next() * total;
+    for (const [k, x] of entries) {
+      r -= x;
+      if (r < 0) return k;
+    }
+    return entries[entries.length - 1][0];
+  }
+  function round22(x) {
+    return Math.round(x * 100) / 100;
+  }
+
+  // src/ui/tabs.ts
+  var LEVEL_NAMES = ["", "Hamlet", "Village", "Town", "Port town", "City"];
+  function villageTab(s) {
+    const v = s.village;
+    const hour = toDate(s.time).hour;
+    const market = isMarketDay(s);
+    const districts = DISTRICTS.map((d) => {
+      const locs = v.locations.filter((l) => LOCATIONS[l].district === d);
+      if (locs.length === 0) return "";
+      return `<section class="district">
+      <h2>${esc(d)}</h2>
+      ${locs.map((l) => {
+        const def = LOCATIONS[l];
+        const open = isOpen(def, hour, market);
+        const name = l === "tavern" ? `${v.tavernName} (tavern)` : def.name;
+        const workers = (def.workers ?? []).map((p) => (v.workers[p] ?? 0) > 0 ? `${v.workers[p]} ${PROFESSIONS[p].name.toLowerCase()}${v.workers[p] === 1 ? "" : "s"}` : "").filter(Boolean);
+        const hours = def.hours === null ? "Always open" : `${def.hours[0]}:00\u2013${def.hours[1]}:00${def.marketDayOnly ? ", market day" : ""}`;
+        return `<div class="loc ${open ? "open" : "closed"}">
+          <div class="loc-head"><b>${esc(name)}</b><span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></div>
+          <div class="fine">${esc(def.description)}</div>
+          <div class="fine">${esc(hours)}${workers.length ? " \xB7 " + esc(workers.join(", ")) : ""}</div>
+        </div>`;
+      }).join("")}
+    </section>`;
+    }).join("");
+    const wild = AREA_TYPES[v.area].wildZones.map((z) => `<div class="loc closed"><div class="loc-head"><b>${esc(z.name)}</b><span class="tag">${esc(z.danger)} danger</span></div><div class="fine">${esc(z.note)}</div></div>`).join("");
+    return `<div class="village-grid">${districts}
+    <section class="district"><h2>The wilds</h2><p class="fine">Exploring the island comes in Milestone 4.</p>${wild}</section>
+  </div>`;
+  }
+  function ledgerTab(s) {
+    const v = s.village;
+    const pops = classPopulation(v);
+    const feats = FEATURE_IDS.filter((f) => v.features[f]).map((f) => FEATURES[f].name);
+    const overview = `
+    <section class="panel">
+      <h2>${esc(v.name)}</h2>
+      <dl class="facts">
+        <dt>Settlement</dt><dd>${esc(LEVEL_NAMES[v.level] ?? "")} (level ${v.level}) \xB7 ${esc(AREA_TYPES[v.area].name)} \xB7 ${esc(v.sea)}</dd>
+        <dt>Population</dt><dd>${v.population} (${children(v)} children, ${elders(v)} elders, ${unemployed(v)} without work)</dd>
+        <dt>Prosperity</dt><dd>${bar(v.prosperity / 100, `${v.prosperity.toFixed(0)} / 100`)} ${v.prosperity.toFixed(0)} / 100 \xB7 ${prosperityWord(v.prosperity)}</dd>
+        <dt>Coin in the village</dt><dd>${fmtCoin(v.coin)} (${fmtCoin(v.coin / v.population)} per person)</dd>
+        <dt>Wages</dt><dd>${pct(incomeMultiplier(v))} of normal (depends on how much coin is circulating)</dd>
+        <dt>Leaves each month</dt><dd>${pct(v.outflowRate)} of the village's coin (tribute, debts, goods bought abroad)</dd>
+        <dt>Main industries</dt><dd>${esc(mainIndustries(v).slice(0, 3).join(", "))}</dd>
+        <dt>Fighters</dt><dd>${fighters(v)} (${pct(fighters(v) / v.population)} of the village)</dd>
+        <dt>Features</dt><dd>${feats.length ? esc(feats.join(", ")) : "None"}</dd>
+      </dl>
+      <p class="fine">Later, how much of this you can read will depend on your Numeracy, Commerce and contacts. For now you see everything.</p>
+    </section>`;
+    const classes = `
+    <section class="panel">
+      <h2>People and their needs</h2>
+      <table class="table">
+        <thead><tr><th>Class</th><th>People</th><th>Overall</th>${NEED_IDS.map((n) => `<th>${esc(NEEDS[n].name)}</th>`).join("")}</tr></thead>
+        <tbody>${CLASS_IDS.map((c) => `<tr>
+          <td>${esc(CLASS_INFO[c].name)}</td><td>${Math.round(pops[c])}</td>
+          <td>${bar(v.classSatisfaction[c])}</td>
+          ${NEED_IDS.map((n) => `<td class="${satClass(v.needSatisfaction[n][c])}">${pct(v.needSatisfaction[n][c])}</td>`).join("")}
+        </tr>`).join("")}</tbody>
+      </table>
+      <p class="fine">Percent of each need met yesterday. The wealthy outbid everyone; the poor feel shortages first.</p>
+    </section>`;
+    const services = `
+    <section class="panel">
+      <h2>Services</h2>
+      <table class="table"><tbody>${SERVICE_IDS.map((sv) => {
+      const x = v.serviceSatisfaction[sv] ?? 0;
+      return `<tr><td>${esc(SERVICE_INFO[sv].name)}</td><td>${bar(x)}</td><td class="${satClass(x)}">${pct(x)}</td></tr>`;
+    }).join("")}</tbody></table>
+    </section>`;
+    const rows = PROFESSION_IDS.filter((p) => (v.workers[p] ?? 0) > 0).sort((a, b) => (v.workers[b] ?? 0) - (v.workers[a] ?? 0)).map((p) => {
+      const def = PROFESSIONS[p];
+      const outs = Object.keys(def.outputs ?? {}).map((g) => GOODS[g].name).join(", ");
+      const ins = Object.keys(def.inputs ?? {}).map((g) => GOODS[g].name).join(", ");
+      const util = v.utilization[p];
+      const what = outs ? `Makes ${outs}${ins ? ` from ${ins}` : ""}` : def.service ? `Provides ${SERVICE_INFO[def.service].name.toLowerCase()}` : "";
+      return `<tr><td>${esc(def.name)}</td><td>${v.workers[p]}</td><td>${esc(CLASS_INFO[def.cls].name)}</td>
+        <td class="fine">${esc(what)}</td><td>${util !== void 0 && ins ? `${bar(util)}` : ""}</td></tr>`;
+    }).join("");
+    const work = `
+    <section class="panel wide">
+      <h2>Work</h2>
+      <table class="table"><thead><tr><th>Profession</th><th>Workers</th><th>Class</th><th>What they do</th><th>Busy</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <p class="fine">Workshops sit idle when inputs run out or the work isn't worth it. Each month, some people change trade toward goods that are scarce.</p>
+    </section>`;
+    return `<div class="ledger-grid">${overview}${services}${classes}${work}</div>`;
+  }
+  function prosperityWord(p) {
+    return p >= 75 ? "thriving" : p >= 60 ? "comfortable" : p >= 45 ? "getting by" : p >= 30 ? "struggling" : "desperate";
+  }
+  var CATEGORY_ORDER = ["Food", "Drink", "Fuel", "Raw", "Crafted", "Medicine", "Luxury"];
+  function marketTab(s) {
+    const v = s.village;
+    const t = s.world.trader;
+    const day = toDate(s.time).dayIndex;
+    const traderPanel = t ? `<section class="panel trader"><h2>Trader in port</h2>
+        <p><b>${esc(t.ship)}</b>, ${esc(t.captain)}. Leaving in ${t.daysLeft} day${t.daysLeft === 1 ? "" : "s"}.</p>
+        <p class="fine">So far bought ${fmtCoin(t.boughtValue)} of local goods and sold ${fmtCoin(t.soldValue)} of imports. Outside prices are shown while the ship is here.</p></section>` : `<section class="panel trader"><h2>No trader in port</h2>
+        <p class="fine">The harbourmaster expects the next ship ${s.world.nextTraderDay <= day ? "any day now" : `in about ${s.world.nextTraderDay - day} day${s.world.nextTraderDay - day === 1 ? "" : "s"}`}. Storms delay ships.</p></section>`;
+    const groups = CATEGORY_ORDER.map((cat) => {
+      const goods = GOOD_IDS.filter((g) => GOODS[g].category === cat);
+      if (goods.length === 0) return "";
+      return `<tbody><tr class="group"><td colspan="8">${esc(cat)}</td></tr>${goods.map((g) => goodRow(s, g)).join("")}</tbody>`;
+    }).join("");
+    return `<div class="market">
+    ${traderPanel}
+    <section class="panel wide">
+      <h2>Prices <span class="fine">(${esc(formatDate(s.time))}, market price in bronze)</span></h2>
+      <table class="table market-table">
+        <thead><tr><th>Good</th><th>Price</th><th>vs normal</th><th>Last 30 days</th><th>In stock</th><th>Made yesterday</th><th>Used yesterday</th><th>${t ? "Outside price" : ""}</th></tr></thead>
+        ${groups}
+      </table>
+      <p class="fine">Prices rise when supply falls short of what people want, and fall in a glut. Fresh food spoils within days; salted and dried goods keep. ${v.shortages.length ? `<b>Short right now:</b> ${esc(v.shortages.map((g) => GOODS[g].name).join(", "))}.` : ""}</p>
+    </section>
+  </div>`;
+  }
+  function goodRow(s, g) {
+    const st = s.village.goods[g];
+    const def = GOODS[g];
+    const ratio = st.price / def.base;
+    const cls = ratio > 2 ? "bad" : ratio > 1.3 ? "warn" : ratio < 0.6 ? "cheap" : "";
+    return `<tr>
+    <td>${esc(def.name)} <span class="fine">/ ${esc(def.unit)}</span></td>
+    <td class="num">${st.price < 10 ? st.price.toFixed(1) : Math.round(st.price)}</td>
+    <td class="num ${cls}">${pct(ratio)}</td>
+    <td>${sparkline(st.history, def.base)}</td>
+    <td class="num">${Math.round(st.stock)}</td>
+    <td class="num">${Math.round(st.produced)}</td>
+    <td class="num">${Math.round(st.consumed)}</td>
+    <td class="num">${s.world.trader && def.importable ? Math.round(outsidePrice(s, g)) : ""}</td>
+  </tr>`;
+  }
+  function newsTab(s) {
+    const entries = [...s.log].reverse();
+    let html = "";
+    let lastDay = -1;
+    for (const e of entries) {
+      const day = Math.floor(e.t / MINUTES_PER_DAY);
+      if (day !== lastDay) {
+        if (lastDay !== -1) html += "</ul>";
+        html += `<h3 class="news-day">${esc(formatDate(e.t))}${day % DAYS_PER_SEASON === 0 ? " \xB7 new season" : ""}</h3><ul class="news">`;
+        lastDay = day;
+      }
+      html += `<li class="news-${e.kind}">${esc(e.text)}</li>`;
+    }
+    if (lastDay !== -1) html += "</ul>";
+    return `<section class="panel wide news-panel"><h2>News and gossip</h2>${html || "<p>Nothing yet.</p>"}</section>`;
+  }
+
+  // src/ui/creation.ts
+  var LEVEL_NAMES2 = ["", "Hamlet", "Village", "Town", "Port town", "City"];
+  var opts = { seed: randomSeed(), area: "coastalForest", level: "random", sea: "random", features: {} };
+  var preview = null;
+  function showCreation() {
+    opts = { seed: randomSeed(), area: "coastalForest", level: "random", sea: "random", features: {} };
+    render();
+  }
+  function render() {
+    try {
+      preview = generateGame(opts);
+    } catch (e) {
+      preview = null;
+      showError(e);
+    }
+    root().innerHTML = `
+    <main class="creation">
+      <header class="creation-head">
+        <h1>New village</h1>
+        <div class="row gap">
+          <button id="back">Back</button>
+          <button id="begin" class="primary" ${preview ? "" : "disabled"}>Begin in this village</button>
+        </div>
+      </header>
+      <div class="creation-grid">
+        <section class="panel">
+          <h2>World</h2>
+          <label>Seed
+            <span class="row gap"><input id="seed" type="number" value="${opts.seed}"><button id="reroll" title="Random seed">Random</button></span>
+          </label>
+          <label>Area type
+            <select id="area">${AREA_TYPE_IDS.map((a) => {
+      const def = AREA_TYPES[a];
+      return `<option value="${a}" ${a === opts.area ? "selected" : ""} ${def.available ? "" : "disabled"}>${esc(def.name)}${def.available ? "" : " (Milestone 6)"}</option>`;
+    }).join("")}</select>
+          </label>
+          <label>Size
+            <select id="level">
+              ${["random", 1, 2, 3].map((l) => `<option value="${l}" ${opts.level === l ? "selected" : ""}>${l === "random" ? "Random" : `${LEVEL_NAMES2[l]} (level ${l})`}</option>`).join("")}
+            </select>
+          </label>
+          <label>Sea
+            <select id="sea">
+              <option value="random">Random</option>
+              ${SEAS.map((s) => `<option value="${s}" ${opts.sea === s ? "selected" : ""}>${s}</option>`).join("")}
+            </select>
+          </label>
+          <h2 class="mt">Optional features</h2>
+          <p class="fine">Random lets the seed decide. Including a feature can raise the village's size to its minimum level.</p>
+          <div class="features">
+            ${FEATURE_IDS.map((f) => {
+      const def = FEATURES[f];
+      const choice = opts.features[f] ?? "random";
+      const on = preview?.village.features[f] ?? false;
+      return `<div class="feature">
+                <div class="feature-name">${esc(def.name)} ${on ? `<span class="tag good">in</span>` : `<span class="tag">out</span>`}
+                  ${def.minLevel > 1 ? `<span class="fine">needs level ${def.minLevel}</span>` : ""}</div>
+                <div class="seg">${["random", "include", "exclude"].map((c) => `<button data-feature="${f}" data-choice="${c}" class="${c === choice ? "active" : ""}">${c === "random" ? "Random" : c === "include" ? "Include" : "Exclude"}</button>`).join("")}</div>
+                <div class="fine">${esc(def.description)}</div>
+              </div>`;
+    }).join("")}
+          </div>
+        </section>
+        <section class="panel preview">${preview ? previewHtml(preview) : "<p>Can't generate this village.</p>"}</section>
+      </div>
+    </main>`;
+    byId("back").onclick = () => showTitle();
+    byId("begin").onclick = () => {
+      if (!preview) return;
+      app.start(preview);
+      showMain();
+    };
+    byId("reroll").onclick = () => {
+      opts.seed = randomSeed();
+      render();
+    };
+    byId("seed").onchange = (e) => {
+      const n = Math.floor(Number(e.target.value));
+      if (Number.isFinite(n) && n >= 0) opts.seed = n;
+      render();
+    };
+    byId("area").onchange = (e) => {
+      opts.area = e.target.value;
+      render();
+    };
+    byId("level").onchange = (e) => {
+      const v = e.target.value;
+      opts.level = v === "random" ? "random" : Number(v);
+      render();
+    };
+    byId("sea").onchange = (e) => {
+      const v = e.target.value;
+      opts.sea = v === "random" ? "random" : v;
+      render();
+    };
+    onClickAll(root(), "[data-feature]", (el) => {
+      const f = el.dataset.feature;
+      opts.features = { ...opts.features, [f]: el.dataset.choice };
+      render();
+    });
+  }
+  function capitalize(t) {
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function previewHtml(s) {
+    const v = s.village;
+    const top = Object.entries(v.workers).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p, n]) => `${n} ${esc(PROFESSIONS[p].name.toLowerCase())}${n === 1 ? "" : "s"}`).join(", ");
+    const feats = FEATURE_IDS.filter((f) => v.features[f]).map((f) => FEATURES[f].name);
+    return `
+    <h2>Preview</h2>
+    <h3 class="village-name">${esc(v.name)}</h3>
+    <p class="fine">${esc(AREA_TYPES[v.area].name)} \xB7 ${esc(v.sea)} \xB7 ${esc(LEVEL_NAMES2[v.level] ?? "")} (level ${v.level})</p>
+    <p>${esc(capitalize(describeVillage(v)))}</p>
+    <dl class="facts">
+      <dt>Population</dt><dd>${v.population}</dd>
+      <dt>Main industries</dt><dd>${esc(mainIndustries(v).slice(0, 3).join(", "))}</dd>
+      <dt>Most common work</dt><dd>${top}</dd>
+      <dt>Features</dt><dd>${feats.length ? esc(feats.join(", ")) : "None"}</dd>
+      <dt>Tavern</dt><dd>${esc(v.tavernName)}</dd>
+    </dl>
+    <p class="fine">Same seed and options always give the same village. Share the seed to share the village.</p>`;
+  }
+
+  // src/ui/title.ts
+  function showTitle(loadError = null) {
+    const hasGame = app.state !== null;
+    root().innerHTML = `
+    <main class="title">
+      <h1>Grand Line</h1>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.1.0")}</p>
+      ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.village.name ?? "")}</button>` : ""}
+      <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
+      <button id="import">Import save</button>
+      ${loadError ? `<p class="notice">${esc(loadError)}</p>` : ""}
+      <p class="fine">Milestone 1: watch your village live. You arrive as a playable character in Milestone 2.</p>
+    </main>`;
+    if (hasGame) byId("continue").onclick = () => showMain();
+    byId("new").onclick = () => showCreation();
+    byId("import").onclick = () => app.importSave(() => showMain());
+  }
+
+  // src/ui/main-screen.ts
+  var tab = "village";
+  var debugOpen = false;
+  function showMain() {
+    app.show({ render: render2, onTick });
+  }
+  function render2() {
+    const s = app.state;
+    if (!s) return showTitle();
+    root().innerHTML = `
+    <header class="bar" id="topbar">${topBar()}</header>
+    <nav class="controls">
+      <div class="seg" id="speeds">${[0, 1, 2, 3].map((sp) => `<button data-speed="${sp}" class="${app.speed === sp ? "active" : ""}" title="${SPEED_LABELS[sp]}">${speedIcon(sp)}</button>`).join("")}</div>
+      <button id="plus-hour">+1 hour</button>
+      <button id="plus-day">+1 day</button>
+      <span class="spacer"></span>
+      <div class="seg tabs">${["village", "ledger", "market", "news"].map((t) => `<button data-tab="${t}" class="${tab === t ? "active" : ""}">${tabLabel(t)}</button>`).join("")}</div>
+      <span class="spacer"></span>
+      <button id="export">Export save</button>
+      <button id="menu">Menu</button>
+      <button id="debug">Debug</button>
+    </nav>
+    <main class="content" id="tab-content">${tabHtml()}</main>
+    ${debugOpen ? debugPanel() : ""}`;
+    onClickAll(root(), "[data-speed]", (el) => {
+      app.setSpeed(Number(el.dataset.speed));
+      render2();
+    });
+    onClickAll(root(), "[data-tab]", (el) => {
+      tab = el.dataset.tab;
+      render2();
+    });
+    byId("plus-hour").onclick = () => app.advanceBy(60);
+    byId("plus-day").onclick = () => app.advanceBy(24 * 60);
+    byId("export").onclick = () => app.exportSave();
+    byId("menu").onclick = () => {
+      app.setSpeed(0);
+      showTitle();
+    };
+    byId("debug").onclick = () => {
+      debugOpen = !debugOpen;
+      render2();
+    };
+    if (debugOpen) wireDebug();
+  }
+  function onTick(daysPassed, hourChanged) {
+    const bar2 = maybeById("topbar");
+    if (bar2) bar2.innerHTML = topBar();
+    const needs = daysPassed > 0 || hourChanged && tab === "village";
+    if (needs) {
+      const c = maybeById("tab-content");
+      if (c) {
+        const scroll = c.scrollTop;
+        c.innerHTML = tabHtml();
+        c.scrollTop = scroll;
+      }
+      if (debugOpen) {
+        const d = maybeById("debug-state");
+        if (d) d.innerHTML = stateCheck();
+      }
+    }
+  }
+  function topBar() {
+    const s = app.state;
+    if (!s) return "";
+    const d = toDate(s.time);
+    const tide = tideState(s.time, s.village.tideOffset);
+    const nextHigh = Math.round(minutesToNextHigh(s.time, s.village.tideOffset) / 60);
+    const market = isMarketDay(s) ? `<span class="tag good">Market day</span>` : "";
+    const trader = s.world.trader ? `<span class="tag trade">Trader in port</span>` : "";
+    return `
+    <span class="village-title">${esc(s.village.name)}</span>
+    <span>${esc(formatDate(s.time))}</span>
+    <span class="clock">${formatClock(s.time)} <span class="fine">${d.phase}</span></span>
+    <span>${esc(describeWeather(s.weather))}</span>
+    <span title="Next high tide in about ${nextHigh} h">Tide: ${tide}</span>
+    ${market}${trader}`;
+  }
+  function tabHtml() {
+    const s = app.state;
+    if (!s) return "";
+    switch (tab) {
+      case "village":
+        return villageTab(s);
+      case "ledger":
+        return ledgerTab(s);
+      case "market":
+        return marketTab(s);
+      case "news":
+        return newsTab(s);
+    }
+  }
+  function tabLabel(t) {
+    return { village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
+  }
+  function speedIcon(sp) {
+    return ["\u23F8", "\u25B6", "\u25B6\u25B6", "\u25B6\u25B6\u25B6"][sp] ?? "";
+  }
+  function stateCheck() {
+    const s = app.state;
+    if (!s) return "";
+    const p = validateState(s);
+    return p.length === 0 ? "State check: \u2705 healthy" : "State check: \u274C " + esc(p.join("; "));
+  }
+  function debugPanel() {
+    const s = app.state;
+    return `
+    <aside class="panel debug">
+      <h2>Debug</h2>
+      <p id="debug-state">${stateCheck()}</p>
+      <p class="fine">Seed ${s?.seed ?? ""}</p>
+      <button id="dbg-7">Skip 7 days</button>
+      <button id="dbg-30">Skip 30 days</button>
+      <button id="dbg-120">Skip 1 year</button>
+      <button id="dbg-trader">Bring a trader tomorrow</button>
+      <button id="dbg-storm">Make today stormy</button>
+      <button id="dbg-reset" class="danger">Delete save &amp; restart</button>
+    </aside>`;
+  }
+  function wireDebug() {
+    byId("dbg-7").onclick = () => app.advanceBy(7 * 1440);
+    byId("dbg-30").onclick = () => app.advanceBy(30 * 1440);
+    byId("dbg-120").onclick = () => app.advanceBy(120 * 1440);
+    byId("dbg-trader").onclick = () => {
+      const s = app.state;
+      if (!s || s.world.trader) return;
+      s.world.nextTraderDay = toDate(s.time).dayIndex + 1;
+      app.persist();
+    };
+    byId("dbg-storm").onclick = () => {
+      const s = app.state;
+      if (!s) return;
+      s.weather = { ...s.weather, kind: "Storm" };
+      render2();
+    };
+    byId("dbg-reset").onclick = () => {
+      if (!window.confirm("Delete your save and go back to the title screen?")) return;
+      debugOpen = false;
+      app.quitToTitle(true);
+      showTitle();
+    };
   }
 
   // src/main.ts
   window.addEventListener("error", (e) => showError(e.error ?? e.message));
   window.addEventListener("unhandledrejection", (e) => showError(e.reason));
   try {
-    boot();
+    const { ok, error } = app.loadSaved();
+    if (ok) showMain();
+    else showTitle(error);
   } catch (e) {
     showError(e);
   }

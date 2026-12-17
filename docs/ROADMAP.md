@@ -12,14 +12,14 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Zohaib's notes, voice notes and two rounds of answers
 - [x] Design set v2 in `docs/design/`
 
-## Milestone 1 — A living village (no player power yet)
-- [ ] Time system: clock in minutes, day/night, weather, seasons (120-day year), tides
-- [ ] Village generator v1 from a seed: **Coastal Forest** area type, village level 1–3, optional features
-- [ ] Residents by class and profession; production, consumption, stock and prices (Patrician-style)
-- [ ] Trader ship arrivals with an outside-world price list
-- [ ] Village map screen (districts, locations, opening hours)
-- [ ] Village ledger screen (accuracy placeholder)
-- [ ] Soak test: the economy stays stable for 3 in-game years across many seeds
+## Milestone 1 — A living village ✅ (v0.1.0)
+- [x] Time system: clock in minutes, day/night, weather, seasons (120-day year), tides
+- [x] Village generator v1 from a seed: **Coastal Forest** area type, village level 1–3, optional features
+- [x] Residents by class and profession; production, consumption, stock and prices (Patrician-style)
+- [x] Trader ship arrivals with an outside-world price list
+- [x] Village map screen (districts, locations, opening hours)
+- [x] Village ledger screen (accuracy placeholder)
+- [x] Soak test: the economy stays stable for 3 in-game years across many seeds
 
 ## Milestone 2 — You
 - [ ] Character creation: background, attribute points, aptitude points, birth traits, hidden personality, Conqueror's spark roll

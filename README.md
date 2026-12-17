@@ -1,19 +1,24 @@
 # Grand Line
 
-A pirate-life management/adventure game set in a One Piece-inspired world.
+A hard, strategic life-sim and adventure game in a One Piece-inspired world.
 
 ## Play
-Download **`play/GrandLine.html`** and double-click it. It runs in any modern browser,
-with no install needed. Progress saves automatically in your browser; use **Export save** to back it up.
+Download **`play/GrandLine.html`** and double-click it. It runs in any modern browser, with
+no install. Progress saves automatically in your browser; use **Export save** to back it up.
+
+**Current version (v0.1.0, Milestone 1):** create a village from a seed and watch it live:
+its economy, seasons, weather, trader ships and people. You arrive as a playable character in
+Milestone 2.
 
 ## Found a bug?
-Tell Claude: what you did, what happened, what you expected, plus a screenshot.
+Tell Claude what you did, what happened, what you expected, plus a screenshot.
 If a red error box appears, screenshot it. Exporting your save helps too.
 
 ## For development
 ```
 npm install
-npm run check   # typecheck, tests, build, browser smoke test
+npm run check   # typecheck, tests (incl. 3-year economy soak), build, browser smoke test
+npx tsx scripts/sim-report.ts 8 360   # economy report for 8 villages over 3 years
 ```
-Docs: `docs/DESIGN.md` (what the game is), `docs/ROADMAP.md` (plan),
-`docs/HANDOFF.md` (current state), `CHANGELOG.md`.
+Docs: `docs/design/` (the design), `docs/ROADMAP.md` (plan), `docs/HANDOFF.md` (current state),
+`docs/notes/` (implementation notes), `CHANGELOG.md`.
