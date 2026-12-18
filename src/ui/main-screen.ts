@@ -1,3 +1,5 @@
+import { moneyPanel, wireMoney } from "./money-ui";
+import { debugCollectors as resolveDebugCollectors } from "../systems/money/bank";
 import { FAUNA } from "../data/fauna";
 import { CREATURES, type CreatureDef } from "../data/creatures";
 import { type TalentDef, TALENT_IDS, TALENTS } from "../data/talents";
@@ -25,7 +27,7 @@ import { BODY_PARTS } from "../systems/player/types";
 import { peopleAt } from "../systems/people/schedule";
 import { changeCloseness } from "../systems/people/talk";
 import { leadersMonthly } from "../systems/people/leaders";
-import { leaveVillage } from "../systems/island/travel";
+import { enterVillage, leaveVillage } from "../systems/island/travel";
 import { makeGroup } from "../systems/island/groups";
 import { addGear, equip } from "../systems/combat/gear";
 import { duplicate, makeContract } from "../systems/board/contracts";
@@ -154,6 +156,7 @@ function wireTab(): void {
   if (!s?.player || !c) return;
   wireIsland(c, islandHooks);
   wireTalents(c, (lines) => { lastMessages = lines; });
+  wireMoney(c, (lines) => { lastMessages = lines; });
   wireBoard(c, () => render());
   onClickAll(c, "[data-act]", (el) => {
     const a = availableActions(s)[Number(el.dataset.act)];
@@ -283,7 +286,7 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
+    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, moneyPanel(s) + peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
     case "map": return s.player ? mapTab(s) : "";
     case "board": return s.player ? boardTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";
@@ -343,6 +346,7 @@ function debugPanel(): string {
       <button id="dbg-bow">Hunting bow, 40 arrows, 40 stones</button>
       <button id="dbg-books">Five books, Literacy 40</button>
       <button id="dbg-talents">Earn every talent (level 1)</button>
+      <button id="dbg-debt">An overdue loan (collectors come)</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
       <button id="dbg-event">Next story event</button>
@@ -411,6 +415,12 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-debt").onclick = () => app.change(() => {
+      const d = toDate(s0.time).dayIndex;
+      s0.money.loans = [{ id: s0.money.nextLoanId++, principal: 60, owed: 70, rate: 0.08, taken: d - 20, due: d - 8, collateral: [], guarantor: null, stage: 2 }];
+      if (p.map) enterVillage(s0);
+      lastMessages = resolveDebugCollectors(s0);
+    });
     byId("dbg-talents").onclick = () => app.change(() => {
       for (const id of TALENT_IDS) p.combat.counters[(TALENTS[id] as TalentDef).counter] = Math.max(p.combat.counters[(TALENTS[id] as TalentDef).counter] ?? 0, (TALENTS[id] as TalentDef).need[0]);
       lastMessages = checkTalents(s0);

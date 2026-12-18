@@ -1,3 +1,4 @@
+import type { MoneyState } from "../systems/money/bank";
 import { BOOSTERS } from "../data/boosters";
 import { MAX_TALENT_SLOTS, TALENTS } from "../data/talents";
 import { loadoutSlots, type MoveDef, MOVES } from "../data/moves";
@@ -16,7 +17,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -111,6 +112,8 @@ export interface GameState {
   island: Island;
   /** Notice board, deeds, events, auction, listings, orders (Milestone 5). */
   board: BoardState;
+  /** Bank or moneylender: your savings and loans (Milestone 7). */
+  money: MoneyState;
   log: LogEntry[];
 }
 
@@ -249,6 +252,14 @@ export function validateState(state: GameState): string[] {
     for (const l of b.listings) if (bad(l.price) || l.price <= 0) p.push(`listing ${l.id} invalid`);
     if (b.lots.length > 30) p.push("too many auction lots");
     if (b.lost.length > 40) p.push("lost items not trimmed");
+  }
+  const m = state.money;
+  if (!m) p.push("no bank state");
+  else {
+    if (bad(m.cash) || bad(m.deposit) || m.deposit < -0.01) p.push("bank money invalid");
+    if (m.loans.length > 2) p.push("too many loans");
+    for (const l of m.loans) if (bad(l.owed) || l.owed < 0 || bad(l.rate)) p.push(`loan ${l.id} invalid`);
+    if (m.kind === "lender" && m.deposit > 0) p.push("moneylender holding deposits");
   }
   return p;
 }

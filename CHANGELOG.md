@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.6.1 — 2026-12-18 — Milestone 7, part 1: The bank and the moneylender
+- **Bank (villages that have one):** deposit your money at the moneylender's office (9:00–16:00).
+  Savings can't be robbed and earn a little interest. Withdraw any time it's open, if the office
+  has the cash: the bank's own money is limited by how rich the village is.
+- **Loans:** need security. Pledge things you own (they keep them until you pay) or get a close
+  friend to vouch for you. No loans on your own name until 16; after that, a little more with a job
+  and a good record. Bank: 3% a week, 4 weeks. Moneylender: 8% a week, 2 weeks.
+- **Paying late:** a 5% fee, then they sell what you pledged and make your guarantor pay (they won't
+  forget it), then **debt collectors** find you in the village: pay, talk, fight or run. After three
+  weeks it goes to the law (or the lender's heavies). Pay on time and you get better terms next time.
+- **Villages without a bank** have a moneylender: a villager you have to find (often at the tavern).
+  Loans only, worse terms, rougher collectors.
+- Savings and debts show next to your money. Debug: an overdue loan. Saves load.
+
 ## v0.6.0 — 2026-12-17 — Milestone 6: Growth (complete)
 - **Two new kinds of island:**
   - **Mountain Highland:** terraced fields, pine woods, foothills with a quarry and an abandoned

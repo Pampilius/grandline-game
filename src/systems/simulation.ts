@@ -1,3 +1,4 @@
+import { moneyDaily } from "./money/bank";
 // Advancing time: runs the daily and monthly simulation at day boundaries (midnight).
 import { GOODS } from "../data/goods";
 import { PROFESSIONS } from "../data/professions";
@@ -67,6 +68,7 @@ export function endOfDay(state: GameState, rng: Rng, dayIndex: number, quiet = f
   driftOutsidePrices(state, rng);
   peopleDay(state, rng, dayIndex, quiet);
   boardDay(state, rng, dayIndex, quiet);
+  if (state.money) for (const t of moneyDaily(state, rng)) state.people.events.push({ title: "Money", text: t, t: state.time });
 
   // Monthly (every 30 days): population, labour, level.
   if ((dayIndex + 1) % DAYS_PER_SEASON === 0) {

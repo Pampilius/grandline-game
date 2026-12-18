@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-17 (v0.6.0, Milestone 6 done)_
+_Last updated: 2026-12-18 (v0.6.1, Milestone 7 in progress: part 1 of 4 done)_
 
 ## Where things stand
 - **Milestones 1–6 are done:** a living village; you; people; the island and combat; the board,
@@ -17,6 +17,8 @@ _Last updated: 2026-12-17 (v0.6.0, Milestone 6 done)_
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
+**Milestone 7 — in progress.** Done: bank and moneylender (v0.6.1, `src/systems/money/bank.ts`). Next: building, then followers, then crime.
+
 **Milestone 7 — Building, money and followers** (`docs/ROADMAP.md`): the building ladder (cache →
 treehouse → hut → cabin → dock), the bank / moneylender, followers (up to 2), crime, suspicion and jail.
 Read design 10 (building and camping), 08 (bank), 07 (followers) and 14 (crime) first. Hooks from M6:

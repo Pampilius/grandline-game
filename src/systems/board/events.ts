@@ -1,3 +1,4 @@
+import { resolveCollectors } from "../money/bank";
 import { FAUNA } from "../../data/fauna";
 // Story events (design 12 §3): opening hooks in the first days, fixed beats, randomly scheduled
 // events, wandering visitors with quest lines, a mandatory raid. Each has choices.
@@ -22,6 +23,10 @@ import { discover } from "../island/travel";
 import { held, MAX_HELD, today } from "./contracts";
 import { addDeed, ensureRival, itemName, loseItem, newItem } from "./deeds";
 import type { Contract, StoryChoice, StoryEvent } from "./types";
+
+export function pushStory(state: GameState, key: string, title: string, text: string, choices: StoryChoice[], npc?: number): void {
+  push(state, key, title, text, choices, npc);
+}
 
 function push(state: GameState, key: string, title: string, text: string, choices: StoryChoice[], npc?: number): void {
   const b = state.board;
@@ -217,6 +222,7 @@ export function resolveStory(state: GameState, rng: Rng, eventId: number, choice
     return out;
   }
   switch (ev.key) {
+    case "collectors": return resolveCollectors(state, rng, choice);
     case "bully":
       if (!npc) return out;
       if (choice === "pay") { const t = Math.min(5, Math.floor(p.money)); p.money -= t; p.needs.stress = Math.min(100, p.needs.stress + 6); out.push(`You hand over ${t} b. They laugh all the way down the lane.`); remember(p, `Paid ${npc.first} to leave you alone`); }

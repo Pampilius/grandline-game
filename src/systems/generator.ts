@@ -1,3 +1,4 @@
+import { initMoney } from "./money/bank";
 // Village generator (design 02). Everything comes from the seed, so the same seed and
 // options always give the same village.
 import { AREA_TYPES, type AreaTypeDef, type AreaTypeId } from "../data/areaTypes";
@@ -106,6 +107,7 @@ export function generateGame(opts: VillageOptions): GameState {
     people: emptyPeople(),
     island: emptyIsland(),
     board: emptyBoard(),
+    money: { kind: "lender", cash: 0, lender: null, deposit: 0, loans: [], nextLoanId: 1, standing: 0, earned: 0, lawCase: false },
     log: [],
   };
   void CLASS_IDS;
@@ -120,6 +122,7 @@ export function generateGame(opts: VillageOptions): GameState {
   state.people = generatePeople(state);
   state.island = generateIsland(state);
   state.board = initBoard(state);
+  state.money = initMoney(state);
   // Day 0 begins.
   startOfDay(state, rng, 0, true);
   state.time = START_MINUTE;

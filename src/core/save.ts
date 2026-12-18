@@ -1,3 +1,4 @@
+import { initMoney } from "../systems/money/bank";
 import { newTalents } from "../systems/growth/talents";
 import { GOODS } from "../data/goods";
 import { type GameState, SAVE_VERSION, validateState } from "./state";
@@ -128,6 +129,12 @@ function migrate(raw: { saveVersion: number }): GameState {
     if (s.village.resources.ore === undefined) s.village.resources.ore = 0;
     if (s.player) { s.player.body.water = 100; s.player.body.skin = 0; }
     raw.saveVersion = 11;
+  }
+  if (raw.saveVersion === 11) {
+    // v0.6.0: the bank or moneylender.
+    const s = raw as unknown as GameState;
+    s.money = initMoney(s);
+    raw.saveVersion = 12;
   }
   return raw as GameState;
 }

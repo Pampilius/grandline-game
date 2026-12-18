@@ -40,7 +40,7 @@ export function youSidebar(s: GameState): string {
       <h2>${esc(p.name)}</h2>
       <p class="fine">${ageYears(p, s.time)} years old · ${esc(BACKGROUNDS[p.background].name)}</p>
       <dl class="facts tight">
-        <dt>Money</dt><dd><b>${money(p.money)}</b></dd>
+        <dt>Money</dt><dd><b>${money(p.money)}</b>${s.money?.deposit >= 1 ? ` <span class="fine">+${Math.floor(s.money.deposit)} saved</span>` : ""}${s.money?.loans.length ? ` <span class="fine bad">owes ${Math.ceil(s.money.loans.reduce((a, l) => a + l.owed, 0))}</span>` : ""}</dd>
         <dt>Where</dt><dd>${p.map ? `Out on the island (${esc(TERRAIN[terrainAt(s.island, p.map.x, p.map.y)].name.toLowerCase())})` : esc(locName(s, p.location))}</dd>
         <dt>Health</dt><dd>${bar(hp, `${Math.round(hp * 100)}%`)}</dd>
         <dt>Blood</dt><dd>${bar(p.health.blood / 100, `${Math.round(p.health.blood)}`)}</dd>
