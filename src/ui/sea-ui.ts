@@ -1,3 +1,4 @@
+import { joinBlocker, joinPirates, militiaHelp, scout, scoutBlocker, stealBlocker, stealOdds, stealShip, takeBlocker, takeShip, targetsHere } from "../systems/sea/heist";
 import { cartToHull, hireWright, hireWrightBlocker, hullCartQuote, hullNeedsText, hullReady, wrightPrice } from "../systems/sea/shipwright";
 import { SKILLS, type SkillId } from "../data/skills";
 import { REP_INFO, type RepTag } from "../data/people";
@@ -16,6 +17,8 @@ import {
 } from "../systems/sea/ships";
 import { app } from "./app";
 import { esc, onClickAll } from "./dom";
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function qualityWord(q: number): string {
   return q >= 80 ? "finely built" : q >= 60 ? "well built" : q >= 40 ? "sound enough" : "badly built";
@@ -73,6 +76,18 @@ export function seaPanel(state: GameState): string {
         <p class="fine">Name her: <input id="order-name" maxlength="24" placeholder="(a name, or leave it to luck)"></p>
         <table class="table">${commissionKinds(state).map((k) => { const why = commissionBlocker(state, k); return `<tr><td><b>${esc(VESSELS[k].name)}</b><div class="fine">${esc(VESSELS[k].description)}</div></td><td class="btns"><button data-order="${k}" ${why ? `disabled title="${esc(why)}"` : ""}>Order (${commissionPrice(state, k)} b; ${Math.ceil(commissionPrice(state, k) * DEPOSIT)} now)</button></td></tr>`; }).join("")}</table>`);
     }
+    const tg = targetsHere(state);
+    if (tg.length) parts.push(`<h3>Ships in the harbour</h3><table class="table">${tg.map((t) => {
+      const sc = sea.scouted[t.key];
+      const sb = scoutBlocker(state, t.key), st = stealBlocker(state, t.key);
+      const a = t.anchored;
+      const tb = a?.kind === "pirates" ? takeBlocker(state, t.key) : null;
+      return `<tr><td><b>${esc(t.name)}</b><div class="fine">${t.kind === "trader" ? "The trader's ship" : a ? `${esc(cap(a.crewName))}${a.kind === "pirates" ? `, under ${esc(a.captain)}` : ""}` : ""}: a ${esc(VESSELS[t.vessel].name.toLowerCase())}. ${sc ? `You've watched her: ${sc.watch} on watch at night; it changes around ${String(sc.gap).padStart(2, "0")}:00.` : "You don't know how she's guarded."}${a?.kind === "pirates" ? ` Leaving around day ${a.until + 1}.` : ""}</div></td>
+        <td class="btns"><button class="mini" data-scout="${t.key}" ${sb ? `disabled title="${esc(sb)}"` : ""}>Watch her (2 h)</button>
+        <button class="mini" data-steal="${t.key}" ${st ? `disabled title="${esc(st)}"` : ""}>Steal her (~${Math.round(stealOdds(state, t.key) * 100)}% unseen)</button>
+        ${a?.kind === "pirates" ? `<button class="mini" data-take="${t.key}" ${tb ? `disabled title="${esc(tb)}"` : ""}>Take her by force${militiaHelp(state) ? " (the militia will help)" : ""}</button>` : ""}
+        ${st ? `<div class="fine">${esc(st)}</div>` : ""}</td></tr>`;
+    }).join("")}</table><p class="fine">A stolen ship means leaving at once, for good. A ship taken from pirates is yours to keep.</p>`);
     const to = traderOptions(state);
     if (to.length) parts.push(`<h3>The ${esc(state.world.trader!.ship)}</h3><table class="table">${to.map((o) => `<tr><td><b>${esc(o.label)}</b><div class="fine">${esc(o.detail)}</div></td><td class="btns"><button data-trader="${o.id}" ${o.blocked ? `disabled title="${esc(o.blocked)}"` : ""}>${o.id === "signOn" ? "Ask the captain" : "Go"}</button>${o.blocked ? `<div class="fine">${esc(o.blocked)}</div>` : ""}</td></tr>`).join("")}</table>`);
   }
@@ -86,6 +101,8 @@ export function seaPanel(state: GameState): string {
       <div class="chips">${hullReady(h) ? "" : `<button class="mini" id="hull-cart" ${q.blocked ? `disabled title="${esc(q.blocked)}"` : ""}>Cart it all out (${q.cost || "?"} b)</button>${q.blocked ? ` <span class="fine">${esc(q.blocked)}</span>` : ""}`}
       ${loc === "boatShed" || loc === "shipyard" ? `<button class="mini" data-wright="5" ${wb5 ? `disabled title="${esc(wb5)}"` : ""}>Hire a shipwright, 5 days (${wp * 5} b)</button><button class="mini" data-wright="20" ${wb20 ? `disabled title="${esc(wb20)}"` : ""}>20 days (${wp * 20} b)</button>` : ""}</div>`);
   }
+  const rec = sea.anchored.filter((a) => a.kind === "pirates" && a.recruiting);
+  if (rec.length && (loc === "harbour" || loc === "tavern")) parts.push(`<h3>Pirates looking for hands</h3>${rec.map((a) => { const jb = joinBlocker(state, a); return `<p class="fine">${esc(cap(a.crewName))} under ${esc(a.captain)} want cabin hands. The bottom of the ladder, and no way back. <button class="mini" data-join="${a.id}" ${jb ? `disabled title="${esc(jb)}"` : ""}>Ask to join</button></p>`; }).join("")}`);
   if (loc === "tavern" && seagoing(state).length) parts.push(`<h2>Hands for your ship</h2>${handsHtml(state)}`);
   return parts.length ? `<section class="panel sea-panel">${parts.join("")}</section>` : "";
 }
@@ -208,6 +225,10 @@ export function wireSea(root: ParentNode, message: (lines: string[]) => void): v
     const name = v ? prompt("What will you call her?", v.name) : null;
     if (v && name && name.trim()) app.change(() => { v.name = name.replace(/[<>"&]/g, "").trim().slice(0, 24) || v.name; message([`She's the ${v.name} now.`]); });
   });
+  onClickAll(root, "[data-scout]", (el) => app.change(() => message(scout(s, app.rng!, el.dataset.scout!))));
+  onClickAll(root, "[data-steal]", (el) => { if (confirm("Steal her? If it works, you leave the island for good.")) app.change(() => message(stealShip(s, app.rng!, el.dataset.steal!))); });
+  onClickAll(root, "[data-take]", (el) => { if (confirm("Board a pirate ship and fight for her?")) app.change(() => message(takeShip(s, app.rng!, el.dataset.take!))); });
+  onClickAll(root, "[data-join]", (el) => { if (confirm("Join the pirates? If they take you, you leave the island for good.")) app.change(() => message(joinPirates(s, app.rng!, Number(el.dataset.join)))); });
   const hh = root.querySelector("#hire-hand") as HTMLButtonElement | null;
   if (hh) hh.onclick = () => app.change(() => message([hireHand(s)]));
   const ph = root.querySelector("#pay-hands") as HTMLButtonElement | null;

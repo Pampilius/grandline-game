@@ -13,6 +13,9 @@ import {
 import { nearestWater } from "../src/systems/sea/rowing";
 import { cartToHull, claimDerelict, debugDerelict, debugDock, hireWright, hullReady, hullWorkBlocker, keelBlocker, layKeel, resolveSalvagers, shipwrightDaily, workOnHull } from "../src/systems/sea/shipwright";
 import { resolveStory } from "../src/systems/board/events";
+import { debugPirates, heistDaily, joinPirates, scout, stealBlocker, stealShip, takeShip, targetsHere } from "../src/systems/sea/heist";
+import { act, fightOptions } from "../src/systems/combat/fight";
+import { finishFight } from "../src/systems/combat/outcomes";
 import { findPath, leaveVillage, setDestination } from "../src/systems/island/travel";
 import { islandTick, mapActions, performMapAction } from "../src/systems/island/map";
 import { terrainAt } from "../src/systems/island/generate";
@@ -384,6 +387,123 @@ describe("building and saving ships", () => {
     for (const k of ["hull", "derelicts", "nextDerelict", "wrightDays", "hullRumour"]) delete raw.sea[k];
     const loaded = deserialize(JSON.stringify(raw));
     expect(Array.isArray(loaded.sea.derelicts)).toBe(true);
+    expect(validateState(loaded)).toEqual([]);
+  });
+});
+
+describe("stealing, taking and joining", () => {
+  function fightOut(s: GameState, rng: Rng, win: boolean): string[] {
+    const p = s.player!;
+    const f = p.fight!;
+    if (win) for (const x of f.foes) { x.hp = 0; x.out = "ko"; }
+    for (let t = 0; t < 80 && !f.result; t++) {
+      const opts = fightOptions(s, f).filter((o) => !o.blocked);
+      act(s, rng, f, (win ? opts.find((o) => o.kind === "move") : opts.find((o) => o.kind === "defend")) ?? opts[0]!, 0);
+      if (!win) for (const x of p.health.injuries) void x;
+    }
+    return finishFight(s, rng, f).lines;
+  }
+  function crewOf(s: GameState, n: number): void {
+    const d = toDate(s.time).dayIndex;
+    for (const x of living(s).filter((y) => !y.role && (y.willingness === "eager" || y.willingness === "open") && y.personality !== "cautious" && ageOf(y, d) >= 16 && ageOf(y, d) <= 50).slice(0, n)) {
+      x.player.closeness = 75; x.injured = 0; x.sick = 0;
+      signOn(s, x, "friend");
+    }
+  }
+  it("scouting and stealing the trader's ship at night: you leave on a stolen ship", () => {
+    let stolen = 0, fought = 0;
+    for (let seed = 300; seed < 330; seed++) {
+      const { s, rng } = game(seed);
+      const p = s.player!;
+      s.world.trader = createTrader(s, rng);
+      p.location = "harbour";
+      at(s, 14);
+      expect(stealBlocker(s, "trader")).toMatch(/night/);
+      at(s, 23);
+      expect(stealBlocker(s, "trader")).toMatch(/people/);
+      crewOf(s, 4);
+      p.skills.sailing.level = 30; p.skills.stealth.level = 40; p.attributes.agility.level = 30;
+      at(s, 22);
+      scout(s, rng, "trader");
+      p.fight = null; s.sea.heist = null;
+      at(s, 23);
+      if (stealBlocker(s, "trader")) continue;
+      const lines = stealShip(s, rng, "trader");
+      if (s.sea.departed) { stolen++; expect(s.sea.departed.how).toBe("stolen"); expect(lines.join(" ")).toMatch(/Captain/); }
+      else if (p.fight) { fought++; fightOut(s, rng, true); const dep = s.sea as { departed: { how: string } | null }; expect(dep.departed?.how).toBe("stolen"); }
+      expect(validateState(s)).toEqual([]);
+    }
+    expect(stolen).toBeGreaterThan(3);
+    expect(fought).toBeGreaterThan(0);
+  });
+  it("a failed theft from the trader ends in a fight, and losing it ends at the militia yard", () => {
+    const { s, rng } = game(331);
+    const p = s.player!;
+    s.world.trader = createTrader(s, rng);
+    p.location = "harbour";
+    crewOf(s, 4);
+    p.skills.sailing.level = 30; p.skills.stealth.level = 0; p.attributes.agility.level = 3;
+    at(s, 23);
+    let tries = 0;
+    while (!p.fight && !s.sea.departed && tries++ < 20) stealShip(s, rng, "trader");
+    if (p.fight) {
+      for (const x of p.fight.foes) { x.att = 200; x.hp = 9999; x.maxHp = 9999; }
+      const lines = fightOut(s, rng, false);
+      if (!p.dead) expect(lines.join(" ") + JSON.stringify(s.crime.jail)).toMatch(/militia yard|until/);
+    }
+    expect(validateState(s)).toEqual([]);
+  });
+  it("pirates drop anchor, extort the village, recruit; you can join them or take their ship", () => {
+    const { s, rng } = game(332);
+    const p = s.player!;
+    const coin = s.village.coin;
+    for (let d = 0; d < 400 && !s.sea.anchored.some((a) => a.kind === "pirates"); d++) { s.time += MINUTES_PER_DAY; heistDaily(s, rng); }
+    expect(s.sea.anchored.some((a) => a.kind === "pirates")).toBe(true);
+    expect(s.village.coin).toBeLessThan(coin + 1);
+    // Take her by force.
+    debugPirates(s, rng);
+    const a = s.sea.anchored.find((x) => x.crewName === "the Debug Pirates")!;
+    p.location = "harbour";
+    at(s, 23);
+    p.needs.energy = 90;
+    expect(takeShip(s, rng, `a${a.id}`)[0]).toMatch(/side/);
+    expect(p.fight?.village).toBe("ship");
+    const lines = fightOut(s, rng, true);
+    expect(lines.join(" ")).toMatch(/yours/);
+    const v = s.sea.vessels.find((x) => x.origin === "taken")!;
+    expect(v.name).toBe("Debug Shark");
+    expect(s.sea.departed).toBeNull();
+    expect(validateState(s)).toEqual([]);
+    // Joining a crew ends Phase 1.
+    let joined = 0;
+    for (let seed = 340; seed < 370; seed++) {
+      const g = game(seed);
+      debugPirates(g.s, g.rng);
+      g.s.player!.location = "tavern";
+      g.s.player!.attributes.toughness.level = 30;
+      joinPirates(g.s, g.rng, g.s.sea.anchored[0]!.id);
+      if (g.s.sea.departed?.how === "pirates") joined++;
+    }
+    expect(joined).toBeGreaterThan(3);
+  });
+  it("the smugglers' sloop at their cove; saves from before heists load", () => {
+    const { s } = game(333);
+    const p = s.player!;
+    const cove = s.island.sites.find((x) => x.kind === "smugglerCove");
+    if (cove) {
+      cove.known = true;
+      leaveVillage(s);
+      p.map!.x = cove.x; p.map!.y = cove.y;
+      at(s, 23);
+      s.sea.smugglersNight = toDate(s.time).dayIndex;
+      expect(targetsHere(s).some((t) => t.kind === "smugglers")).toBe(true);
+      expect(mapActions(s).some((m) => m.id === "steal-smugglers")).toBe(true);
+    }
+    const raw = JSON.parse(serialize(s));
+    raw.saveVersion = 18;
+    for (const k of ["anchored", "nextAnchored", "scouted", "heist", "smugglersNight"]) delete raw.sea[k];
+    const loaded = deserialize(JSON.stringify(raw));
+    expect(loaded.sea.anchored).toEqual([]);
     expect(validateState(loaded)).toEqual([]);
   });
 });

@@ -41,7 +41,10 @@
 - Ordering through a trader: 30% deposit, 2–4 trader visits, 14 days to pay the rest; the agent is crooked 6–26% of the time depending on the captain's margin; 3% lost at sea (half refunded).
 - Boats on the island map: rowboats and sloops move on sea within 2 tiles of land and over the shoals at any tide; land groups can't reach you on the water; you land by clicking a beach and the boat stays there.
 - Building: quality = average over the work of 45 + (Shipwright − required) × 1.6 + small Carpentry/Intelligence terms; hired shipwrights work at 65. A raised derelict's quality is 60% the old hull's, 40% the repair work's. One hull at a time.
-- Sailing away, signing on with the trader and stowing away all end Phase 1 with an ending screen. The save keeps the departed state for Phase 2.
+- Ships at anchor: pirates 1.2%/day after day 20 (3–6 days, tribute 5% of the village's coin, 60% recruiting); a Marine patrol 0.5%/day with a Marine post or level 3+; the smugglers' sloop at their cove 30% of nights.
+- Stealing needs night, enough people (you, promised crew, followers; not paid deckhands) and Sailing. Unseen chance ≈ 0.2 + ((Stealth+Agility)/2 + scouting 15 + right hour 20 − watch×6 [− 30 Marines]) / 100. A failed theft is a fight with the watch. Losing to the trader's sailors or marines = arrest for "trying to steal a ship" (weight 5).
+- Taking a pirate ship: fight the watch +1 at night (2 fewer if the militia help: their captain at closeness 25+ and you're known as tough, or 55+). The ship is kept (condition 40–60); you don't have to leave.
+- Sailing away, signing on with the trader, stowing away, stealing a ship and joining pirates all end Phase 1 with an ending screen. The save keeps the departed state for Phase 2.
 
 **2026-12-18 (Milestone 7 build, Claude's calls — Zohaib can overrule)**
 - Money: a village with a bank gets a bank (open 9–16): savings earn 0.4% a week, loans 3% a week over 4 weeks. Without one, the richest greedy/ruthless/cunning merchant, landowner or innkeeper is the moneylender: 8% a week over 2 weeks.

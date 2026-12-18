@@ -83,7 +83,7 @@ export interface FightState {
   /** A spar or schoolyard fight: first to yield loses, nobody dies. */
   spar?: { npc: number | null; why: "rival" | "bully" | "friendly" };
   /** A fight in the village (guarding, a raid): not on the island map. */
-  village?: "guard" | "raid";
+  village?: "guard" | "raid" | "ship";
   /** Arrows, stones, knives and shot used (some can be picked up afterwards). */
   ammoUsed?: Partial<Record<AmmoId, number>>;
   /** Active talents already used this fight; Fearless turns left. */

@@ -1,3 +1,4 @@
+import { debugPirates } from "../systems/sea/heist";
 import { debugDerelict, debugDock } from "../systems/sea/shipwright";
 import { departedScreen, seaPanel, wireSea } from "./sea-ui";
 import { addVessel, debugSloop, newSea } from "../systems/sea/ships";
@@ -392,6 +393,7 @@ function debugPanel(): string {
       <button id="dbg-rowboat">A rowboat at the docks</button>
       <button id="dbg-dock">A dock, Shipwright 45, tools</button>
       <button id="dbg-derelict">A wrecked sloop on the shoals</button>
+      <button id="dbg-pirates">Pirates at anchor, recruiting</button>
       <button id="dbg-sloop">A sloop at the docks, a deckhand, provisions, Sailing 20, fair weather</button>
       <button id="dbg-suspect">Suspicion 80 (the militia take an interest)</button>
       <button id="dbg-arrest">Thrown in jail (3 days, burglary)</button>
@@ -467,6 +469,7 @@ function wireDebug(): void {
     byId("dbg-rowboat").onclick = () => app.change(() => { addVessel(s0, app.rng!, "rowboat", "bought", 100, 75); lastMessages = ["A rowboat is moored at the docks. Head out onto the map and take her out."]; });
     byId("dbg-dock").onclick = () => app.change(() => { lastMessages = [debugDock(s0)]; });
     byId("dbg-derelict").onclick = () => app.change(() => { lastMessages = [debugDerelict(s0)]; });
+    byId("dbg-pirates").onclick = () => app.change(() => { lastMessages = [debugPirates(s0, app.rng!)]; });
     byId("dbg-sloop").onclick = () => app.change(() => { if (p.map) enterVillage(s0); p.location = "harbour"; s0.weather.kind = "Clear"; lastMessages = [debugSloop(s0, app.rng!)]; });
     byId("dbg-suspect").onclick = () => app.change(() => { s0.crime.suspicion = 80; });
     byId("dbg-arrest").onclick = () => app.change(() => { if (p.map) enterVillage(s0); lastMessages = debugJail(s0); });

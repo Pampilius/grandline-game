@@ -180,6 +180,12 @@ function migrate(raw: { saveVersion: number }): GameState {
     seedOldHull(s, createRng(s.seed + 7717));
     raw.saveVersion = 18;
   }
+  if (raw.saveVersion === 18) {
+    // v0.7.3: ships at anchor, scouting, heists.
+    const s = raw as unknown as GameState;
+    Object.assign(s.sea, { anchored: [], nextAnchored: 1, scouted: {}, heist: null, smugglersNight: -1 });
+    raw.saveVersion = 19;
+  }
   return raw as GameState;
 }
 

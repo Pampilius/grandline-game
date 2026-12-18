@@ -1,3 +1,4 @@
+import type { Anchored, Heist, Scouted } from "./heist";
 import type { Derelict, Hull } from "./shipwright";
 // Leaving the island (design 15). Vessels you own, the boat shed, mooring, wear, the crew you sign
 // on, provisions, and setting sail, which ends Phase 1. Also the other ways to sea: signing on with the
@@ -113,6 +114,15 @@ export interface SeaState {
   wrightDays: number;
   /** You've heard about the old hull in the sea cave. */
   hullRumour: boolean;
+  /** Pirates or a Marine patrol at anchor. */
+  anchored: Anchored[];
+  nextAnchored: number;
+  /** What you learned watching a ship, by target key. */
+  scouted: Record<string, Scouted>;
+  /** A fight aboard someone else's ship in progress. */
+  heist: Heist | null;
+  /** The night (day index) the smugglers' sloop is at their cove, or -1. */
+  smugglersNight: number;
 }
 
 export const HAND_WAGE = 30;
@@ -120,7 +130,7 @@ export const ADVANCE_WEEKS = 4;
 const day = (s: GameState) => toDate(s.time).dayIndex;
 
 export function newSea(): SeaState {
-  return { vessels: [], nextId: 1, crew: [], hands: 0, handsPaidUntil: 0, provisions: 0, shed: [], shedWeek: -1, departed: null, commission: null, offer: null, traderHere: false, hull: null, derelicts: [], nextDerelict: 1, wrightDays: 0, hullRumour: false };
+  return { vessels: [], nextId: 1, crew: [], hands: 0, handsPaidUntil: 0, provisions: 0, shed: [], shedWeek: -1, departed: null, commission: null, offer: null, traderHere: false, hull: null, derelicts: [], nextDerelict: 1, wrightDays: 0, hullRumour: false, anchored: [], nextAnchored: 1, scouted: {}, heist: null, smugglersNight: -1 };
 }
 
 // ---------- Prices ----------
@@ -615,6 +625,10 @@ function founder(state: GameState, rng: Rng, v: Vessel): string[] {
   }
   lines.push("You drag yourself up the shingle, half-drowned. Everyone made it ashore. The village will be talking about this for years.");
   return lines;
+}
+
+export function departNow(state: GameState, how: DepartHow, v: Vessel | null, crew: Npc[], lines: string[]): void {
+  depart(state, how, v, crew, lines);
 }
 
 function depart(state: GameState, how: DepartHow, v: Vessel | null, crew: Npc[], lines: string[]): void {

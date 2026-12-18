@@ -24,13 +24,13 @@ import { gearDef } from "../combat/gear";
 import { pushStory } from "../board/events";
 import { itemValue, newItem } from "../board/deeds";
 
-export type CrimeKind = "pickpocket" | "stall" | "burglary" | "warehouse" | "grave" | "mugging" | "fencing" | "debt" | "escape";
+export type CrimeKind = "pickpocket" | "stall" | "burglary" | "warehouse" | "grave" | "mugging" | "fencing" | "debt" | "escape" | "ship";
 
 /** How serious each crime is (punishment scale). */
-export const CRIME_WEIGHT: Record<CrimeKind, number> = { pickpocket: 1, stall: 1, fencing: 1, grave: 2, debt: 2, burglary: 3, warehouse: 3, mugging: 4, escape: 3 };
+export const CRIME_WEIGHT: Record<CrimeKind, number> = { pickpocket: 1, stall: 1, fencing: 1, grave: 2, debt: 2, burglary: 3, warehouse: 3, mugging: 4, escape: 3, ship: 5 };
 export const CRIME_NAME: Record<CrimeKind, string> = {
   pickpocket: "picking pockets", stall: "stealing from a stall", burglary: "burglary", warehouse: "breaking into the warehouses",
-  grave: "grave robbing", mugging: "robbing someone with violence", fencing: "selling stolen goods", debt: "an unpaid debt", escape: "escaping from jail",
+  grave: "grave robbing", mugging: "robbing someone with violence", fencing: "selling stolen goods", debt: "an unpaid debt", escape: "escaping from jail", ship: "trying to steal a ship",
 };
 
 export interface Jail {
@@ -163,6 +163,7 @@ export function commitCrime(state: GameState, rng: Rng, kind: CrimeKind): string
   const sneak = p.skills.stealth.level / 150 + p.attributes.agility.level / 400;
   const out: string[] = [];
   const here = peopleAt(state, loc).map((x) => x.npc).filter((n) => !n.gone && ageOf(n, day(state)) >= 10);
+  if ((kind === "pickpocket" || kind === "mugging") && !here.length) return ["Nobody here worth robbing."];
   switch (kind) {
     case "pickpocket": {
       const victim = rng.pick(here);

@@ -166,7 +166,7 @@ export function followersDaily(state: GameState, rng: Rng): string[] {
 /** Followers who are out on the island with you join real fights (not spars). */
 export function alliesFor(state: GameState): Ally[] {
   const p = state.player!;
-  if (!p.map) return [];
+  if (!p.map && !state.sea?.heist) return [];
   return p.followers
     .map((f) => ({ f, n: npcById(state, f.npc) }))
     .filter((x): x is { f: Follower; n: Npc } => !!x.n && canCome(x.n) && x.f.order !== "back")

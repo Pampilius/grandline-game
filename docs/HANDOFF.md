@@ -1,9 +1,12 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.7.3, Milestone 8 in progress: parts 1–3 of 4 done)_
+_Last updated: 2026-12-18 (v0.8.0, Milestone 8 done: Phase 1 complete)_
 
 ## Where things stand
-- **Milestones 1–7 are done:** a living village; you; people; the island and combat; the board,
+- **Milestones 1–8 are done (Phase 1 complete).** M8, leaving: vessels and the boat shed, crew,
+  provisions, setting sail and the ending screen, the shipyard, trader commissions, used ships, rowing on
+  the map, building and raising wrecks, stealing, taking by force, joining pirates (`src/systems/sea/`).
+- Before that, **milestones 1–7:** a living village; you; people; the island and combat; the board,
   events, deeds and market; growth (Sniper, loadouts, books, mentors, spars, insight, talents,
   training, boosters, routines, mountain and desert islands); and M7: the bank and moneylender,
   building (cache → cabin and dock, fittings, upkeep, raids, land notices), followers (2, friends or
@@ -20,14 +23,14 @@ _Last updated: 2026-12-18 (v0.7.3, Milestone 8 in progress: parts 1–3 of 4 don
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Milestone 8 — Leaving, in progress** (`docs/ROADMAP.md`, design 15 §5 has every M8 decision).
-Done: part 1 (v0.7.1): `src/systems/sea/ships.ts` (vessels, the boat shed, mooring, crew, deckhands,
-provisions, setting sail, foundering, signing on / stowing away on the trader, the Phase 1 ending in
-`src/ui/sea-ui.ts`), `src/data/ships.ts`. Part 2 (v0.7.2): the shipyard, trader commissions, used-ship
-offers (`ships.ts`), and rowing on the map (`src/systems/sea/rowing.ts`; `MapPos.afloat`, coastal water
-in `travel.ts`). Part 3 (v0.7.3): `src/systems/sea/shipwright.ts` (keels at your dock, derelicts from
-storms and the old sea-cave hull, carting, hired shipwrights, quality from skill, salvagers, patching).
-Next: part 4 (stealing a ship, taking one by force, joining pirates) and v0.8.0, Phase 1 complete.
+**Phase 1 is complete.** The roadmap has nothing after M8 yet. Ask Zohaib what's next. Likely options:
+- **Balance and polish of Phase 1** from his playtesting (ship prices, how hard each route is, crime and
+  building numbers).
+- **Phase 2, the sea** (design not written yet): sailing between islands, the world sim, bounties.
+  Saves already keep the departed state (`state.sea.departed`) for it.
+- Smaller Phase 1 gaps on the watch list below (gossip that lies, groups raiding the village).
+Design for M8 is in design 15 §5; code in `src/systems/sea/` (`ships.ts`, `rowing.ts`, `shipwright.ts`,
+`heist.ts`) and `src/ui/sea-ui.ts`.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch
@@ -37,7 +40,12 @@ Next: part 4 (stealing a ship, taking one by force, joining pirates) and v0.8.0,
 - M7 balance is first-pass: loan rates and collectors, building hours and material costs, base
   threats, follower wages and death rates, crime odds and sentences. Watch feedback.
 - Followers only exist on the island map; they don't help in the village or in jail.
-- Ship prices are first-pass (design 15 §5): tune in `src/data/ships.ts`.
+- Ship prices are first-pass (design 15 §5): tune in `src/data/ships.ts`. Steal odds, pirate visit
+  rates and the take-by-force fight are first-pass too (`src/systems/sea/heist.ts`).
+- The smoke test very occasionally failed or froze around the island walk (1 in ~10 runs; it never
+  happened in 22 traced runs, and a node fuzz of the same walk found nothing slow). It now has a 240 s
+  watchdog and saves `FAIL.png` plus the screen's text when it fails, so the next failure says where.
+- The pirates who lose their ship don't come back for revenge yet; stolen-ship pursuit is a Phase 2 thing.
 - Crime is only in the village; you can't rob people you meet in the wilds (that's fighting).
 - M5 balance is first-pass: contract pay, NPC outing death rates, auction bidder budgets
   (`docs/notes/board-model.md`). Bandit raids only happen as the fixed day-34 event so far.

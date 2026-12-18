@@ -1,3 +1,4 @@
+import { shipFightResult } from "../sea/heist";
 import { npcById } from "../people/gossip";
 import { alliesAfter, leftBehind } from "../people/followers";
 import { checkTalents } from "../growth/talents";
@@ -141,6 +142,7 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
     lines.push(...out.lines);
   }
   if (f.village === "raid") lines.push(...raidResult(state, f.result === "won"));
+  if (f.village === "ship") lines.push(...shipFightResult(state, rng, f.result));
   if (f.village === "guard" && !p.dead) lines.push(...guardNightDone(state, f.result === "won" || f.result === "escaped"));
   if (!p.dead && f.seen?.length) lines.push(...insightChecks(p, f, rng));
   if (!p.dead && !f.spar && f.turn > 1 && healthFraction(p, state.time) < 0.4) count(p, "nearDeath");

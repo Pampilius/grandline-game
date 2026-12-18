@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.8.0 — 2026-12-18 — Milestone 8 complete: Leaving (part 4: Stealing, taking, joining). Phase 1 complete.
+Every route off the island is in: buy (v0.7.1–v0.7.2), build and raise a wreck (v0.7.3), and now
+steal, take by force, or join a pirate crew. Phase 1, the village, is complete.
+- **Ships at anchor.** Every so often pirates drop anchor off the village for a few days: the mayor
+  pays them to keep it to drinking, and they may be looking for cabin hands. A Marine patrol calls
+  now and then in bigger villages, or ones with a Marine post. The trader's ship sits at the docks
+  while it's in port, and the smugglers keep a sloop at their cove some nights.
+- **Scout first.** Watch a ship from the dark for two hours: how many keep watch, and when the watch
+  changes. If they spot you: the militia hear of it, the pirates give you a beating, the smugglers
+  don't let you leave.
+- **Steal her** at night with crew who've promised to sail with you and your followers (paid deckhands
+  won't touch it) and someone who can sail her. Scouting helps, and going at the change of the
+  watch helps a lot. If they see you, it's a fight aboard: win and you sail anyway; run and you're
+  wanted; lose and it's the militia yard (or worse). **A stolen ship means leaving at once.** The
+  trader's ship is a real ship, so it's a route across the Blue, if you dare.
+- **Take a pirate ship by force:** board her at night while her crew drink ashore. Your followers fight
+  beside you, and the militia come too if their captain trusts you. Win and she's yours to keep:
+  battered and without a crew, but yours. The village will remember it.
+- **Join the pirates** as a cabin hand when they're recruiting. They have to want you. It ends Phase 1
+  at the very bottom of the ladder.
+- New foes: sailors, pirates, marines. Trying to steal a ship is a serious crime. Debug: pirates at
+  anchor. Saves load.
+- Fix: picking a pocket where only small children are about no longer crashes.
+
 ## v0.7.3 — 2026-12-18 — Milestone 8, part 3: Building ships, and raising wrecks
 - **Build your own** at your dock and slipway: lay the keel of a rowboat (Shipwright 10), a sloop
   (Shipwright 25) or a small ship (Shipwright 40, Carpentry 40). Then the materials: timber, rope,

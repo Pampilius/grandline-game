@@ -20,7 +20,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -316,6 +316,8 @@ export function validateState(state: GameState): string[] {
     }
     for (const d of sea.derelicts) if (!state.island.sites.some((st) => st.id === d.siteId)) p.push("derelict at a missing site");
     if (sea.wrightDays < 0) p.push("shipwright days invalid");
+    if (sea.anchored.length > 2) p.push("too many ships at anchor");
+    if (sea.heist && !state.player?.fight) p.push("a ship fight with no fight");
     const crewIds = new Set<number>();
     for (const c of sea.crew) {
       if (crewIds.has(c.npc)) p.push("someone on the crew twice");

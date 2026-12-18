@@ -1,3 +1,4 @@
+import { scout, scoutBlocker, stealBlocker, stealOdds, stealShip, targetsHere } from "../sea/heist";
 import { atHull, claimBlocker, claimDerelict, deliverToHull, derelictAt, derelictLabel, examineDerelict, hullNeedsText, hullReady, hullWorkBlocker, keelBlocker, layKeel, selfRepair, selfRepairBlocker, workOnHull } from "../sea/shipwright";
 import { VESSELS } from "../../data/ships";
 import { boardBoat, boatsNearby, boatUnder, dockNear, fishFromBoat, launchFromHarbour, mooreAtDock, rowable, rowBlocker, rowIntoHarbour } from "../sea/rowing";
@@ -283,6 +284,10 @@ export function mapActions(state: GameState): MapAction[] {
   if (site && wreck && !(hull?.derelict === wreck.id)) {
     if (!wreck.found) add({ id: "derelictLook", label: "Look over the old hull", detail: "There's a ship's hull here, under the weed and sand.", minutes: 30, activity: { kind: "work", effort: 1 }, run: (s) => examineDerelict(s, site.id) });
     else add({ id: "derelictClaim", label: `Claim the ${derelictLabel(wreck).toLowerCase()} and start repairs`, detail: "Materials, pitch, weeks of work. Shipwright 25, or hire one.", minutes: 0, activity: { kind: "work", effort: 1 }, blocked: claimBlocker(state, site.id), run: (s, r) => [claimDerelict(s, r, site.id)] });
+  }
+  for (const tg of targetsHere(state)) {
+    add({ id: `scout-${tg.key}`, label: `Watch ${tg.name} (2 h)`, detail: "Count the watch, learn when it changes. If they see you...", minutes: 120, activity: { kind: "rest", effort: 0.6 }, blocked: scoutBlocker(state, tg.key), run: (s, r) => scout(s, r, tg.key) });
+    add({ id: `steal-${tg.key}`, label: `Steal ${tg.name}`, detail: `You, your crew and followers, at night. About ${Math.round(stealOdds(state, tg.key) * 100)}% to slip away unseen. You'd leave the island for good.`, minutes: 0, activity: { kind: "work", effort: 1 }, blocked: stealBlocker(state, tg.key), run: (s, r) => stealShip(s, r, tg.key) });
   }
   const patchable = [...boatsNearby(state)];
   for (const v of patchable) add({ id: `patch-${v.id}`, label: `Patch up the ${v.name} (1 h)`, detail: `Condition ${Math.round(v.condition)}%. A log of timber and a coil of rope.`, minutes: 60, activity: { kind: "work", effort: 1.2 }, blocked: selfRepairBlocker(state, v), run: (s) => [selfRepair(s, v)] });

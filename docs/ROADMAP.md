@@ -62,9 +62,9 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Followers (up to 2), hired help, pirate willingness
 - [x] Crime, suspicion, jail
 
-## Milestone 8 — Leaving
+## Milestone 8 — Leaving ✅ (v0.8.0)
 - [x] Vessels, the crew, provisions, setting sail and the Phase 1 ending; signing on, stowing away
 - [x] Buying: the boat shed, the shipyard, trader commissions, used ships; rowing round the island
 - [x] Building at your dock; derelicts and repairs
-- [ ] Stealing a ship; taking one by force; joining pirates
-- [ ] Phase 1 complete
+- [x] Stealing a ship; taking one by force; joining pirates
+- [x] Phase 1 complete
