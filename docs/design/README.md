@@ -40,6 +40,7 @@
 - The crew is separate from the 2 followers. Friends sign on free if willing (eager or open at Close Friend; indifferent only as Sworn Companion; unwilling never). Hired crew get 1.5× wage, 4 weeks up front. Nameless deckhands come from the village's sailors and dockhands.
 - Ordering through a trader: 30% deposit, 2–4 trader visits, 14 days to pay the rest; the agent is crooked 6–26% of the time depending on the captain's margin; 3% lost at sea (half refunded).
 - Boats on the island map: rowboats and sloops move on sea within 2 tiles of land and over the shoals at any tide; land groups can't reach you on the water; you land by clicking a beach and the boat stays there.
+- Building: quality = average over the work of 45 + (Shipwright − required) × 1.6 + small Carpentry/Intelligence terms; hired shipwrights work at 65. A raised derelict's quality is 60% the old hull's, 40% the repair work's. One hull at a time.
 - Sailing away, signing on with the trader and stowing away all end Phase 1 with an ending screen. The save keeps the departed state for Phase 2.
 
 **2026-12-18 (Milestone 7 build, Claude's calls — Zohaib can overrule)**

@@ -1,3 +1,4 @@
+import { resolveSalvagers } from "../sea/shipwright";
 import { resolveMilitia } from "../crime/crime";
 import { resolveLandNotice } from "../building/base";
 import { resolveBondage, resolveCollectors } from "../money/bank";
@@ -22,7 +23,7 @@ import { remember } from "../player/health";
 import { hire, hireBlocker, villageJobs } from "../player/work";
 import { makeGroup } from "../island/groups";
 import { discover } from "../island/travel";
-import { held, MAX_HELD, today } from "./contracts";
+import { held, MAX_HELD, postContract, today } from "./contracts";
 import { addDeed, ensureRival, itemName, loseItem, newItem } from "./deeds";
 import type { Contract, StoryChoice, StoryEvent } from "./types";
 
@@ -104,7 +105,7 @@ export function fire(state: GameState, rng: Rng, key: string): void {
       const child = rng.pick(["Pip", "Lina", "Tam", "Mo", "Rosie", "Bram"]);
       const c = findContract(state, rng, parent.id, fullName(parent), child);
       if (!c) return;
-      state.board.contracts.push(c);
+      postContract(state, c);
       push(state, "lostChild", "A child is missing", `${fullName(parent)} is going door to door, white as chalk. Little ${child} went to pick berries at the forest edge yesterday and didn't come back. "Please. Anyone."`,
         [{ id: `take:${c.id}`, label: "I'll find them", detail: "Out on the island. Hurry: the nights are cold." }, { id: "no", label: "Leave it to the grown-ups" }], parent.id);
       return;
@@ -150,7 +151,7 @@ export function fire(state: GameState, rng: Rng, key: string): void {
         id: state.board.nextId++, kind: "gather", title: "Urgent: medicine for the fever", text: "Fever's spreading in the lanes. Bring medicine (or bitterroot from the herb glade).",
         poster: doc ?? null, posterName: doc !== undefined ? fullName(npcById(state, doc)!) : "The shrine", tier: 2, pay: 70, deadline: day + 8, status: "open", haggled: false, posted: day, progress: 0, need: 4, good: "medicine", qty: 4,
       };
-      state.board.contracts.push(c);
+      postContract(state, c);
       push(state, "fever", "Fever in the lanes", "A fever is going round. Five houses have someone in bed, and the clinic is out of medicine. A notice for it is already on the board.", OK);
       return;
     }
@@ -228,6 +229,7 @@ export function resolveStory(state: GameState, rng: Rng, eventId: number, choice
   switch (ev.key) {
     case "collectors": return resolveCollectors(state, rng, choice);
     case "bondage": return resolveBondage(state, rng, choice);
+    case "salvagers": return resolveSalvagers(state, rng, choice);
     case "bully":
       if (!npc) return out;
       if (choice === "pay") { const t = Math.min(5, Math.floor(p.money)); p.money -= t; p.needs.stress = Math.min(100, p.needs.stress + 6); out.push(`You hand over ${t} b. They laugh all the way down the lane.`); remember(p, `Paid ${npc.first} to leave you alone`); }
@@ -394,7 +396,7 @@ function startMarineQuest(state: GameState, rng: Rng): string[] {
     id: state.board.nextId++, kind: "retrieve", title: `${v.name}'s medal`, text: "Get the old Marine's medal back from the bandit crew that took it.", poster: null, posterName: v.name,
     tier: 3, pay: 120, deadline: v.leaves, status: held(state).length < MAX_HELD ? "accepted" : "open", haggled: true, posted: today(state), progress: 0, need: 1, lostId: lost.id,
   };
-  state.board.contracts.push(c);
+  postContract(state, c);
   void p;
   return [`"Good." He grips your hand with the one he has left. "A crew of two, maybe three. They roam the woods. Be careful, kid."${c.status === "open" ? " (You already hold two contracts; this one is on the board.)" : ""}`];
 }

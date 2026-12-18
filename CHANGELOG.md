@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.7.3 — 2026-12-18 — Milestone 8, part 3: Building ships, and raising wrecks
+- **Build your own** at your dock and slipway: lay the keel of a rowboat (Shipwright 10), a sloop
+  (Shipwright 25) or a small ship (Shipwright 40, Carpentry 40). Then the materials: timber, rope,
+  cloth for sails, iron, tools and pitch. Carry them out, or have everything carted from the boat
+  shed, the carpenter's, the woodcutters' or the warehouses (pitch comes from the boatwright). Then
+  the hours: 60 for a rowboat, 500 for a sloop, 2,000 for a ship. Hire one of the village's
+  shipwrights at the boat shed to work 6 hours a day.
+- **Quality comes from whoever does the work.** Your Shipwright against what the ship asks sets how
+  well she's built, and a badly built ship can founder on the way out. A hired shipwright works
+  to a steady, middling standard.
+- **Derelicts:** storms sometimes throw a hull worth saving up on the wreck shoals (fishermen talk).
+  Some islands have an old, well-built hull hidden in a sea cave; an old fisherman might mention it.
+  Look her over, claim her, bring materials and work at low tide (Shipwright 25, or hire a
+  shipwright). Raised wrecks keep the quality of the old hull.
+- **Secrecy:** carting and hired shipwrights get people talking. Salvagers may turn up to take your
+  wreck: pay them off, stand your ground, or let her go with everything you put in.
+- **Patch up your own boats** wherever they're pulled up or moored at your dock (a log of timber
+  and a coil of rope).
+- Rename your boats on the People tab. Debug: a dock with Shipwright 45; a wrecked sloop on the
+  shoals. Saves load (an old hull may be waiting in a sea cave on your island too).
+- Fix: a notice posted by a story event no longer pushes the board past 5 open contracts (the oldest
+  notice comes down).
+
 ## v0.7.2 — 2026-12-18 — Milestone 8, part 2: Buying ships, and rowing round the island
 - **The shipyard** (villages that have one) sells small sailing ships, new (~36,000 b) or now and then
   used. The boat shed still sells rowboats and sloops.

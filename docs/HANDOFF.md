@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.7.2, Milestone 8 in progress: parts 1–2 of 4 done)_
+_Last updated: 2026-12-18 (v0.7.3, Milestone 8 in progress: parts 1–3 of 4 done)_
 
 ## Where things stand
 - **Milestones 1–7 are done:** a living village; you; people; the island and combat; the board,
@@ -25,8 +25,9 @@ Done: part 1 (v0.7.1): `src/systems/sea/ships.ts` (vessels, the boat shed, moori
 provisions, setting sail, foundering, signing on / stowing away on the trader, the Phase 1 ending in
 `src/ui/sea-ui.ts`), `src/data/ships.ts`. Part 2 (v0.7.2): the shipyard, trader commissions, used-ship
 offers (`ships.ts`), and rowing on the map (`src/systems/sea/rowing.ts`; `MapPos.afloat`, coastal water
-in `travel.ts`). Next: part 3 (building at your dock, derelicts, repairing yourself), then part 4
-(stealing, taking by force, joining pirates) and v0.8.0.
+in `travel.ts`). Part 3 (v0.7.3): `src/systems/sea/shipwright.ts` (keels at your dock, derelicts from
+storms and the old sea-cave hull, carting, hired shipwrights, quality from skill, salvagers, patching).
+Next: part 4 (stealing a ship, taking one by force, joining pirates) and v0.8.0, Phase 1 complete.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch

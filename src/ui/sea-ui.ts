@@ -1,3 +1,4 @@
+import { cartToHull, hireWright, hireWrightBlocker, hullCartQuote, hullNeedsText, hullReady, wrightPrice } from "../systems/sea/shipwright";
 import { SKILLS, type SkillId } from "../data/skills";
 import { REP_INFO, type RepTag } from "../data/people";
 // Sea UI (Milestone 8): the boat shed, the docks (your vessels, provisions, deckhands, setting sail,
@@ -75,6 +76,16 @@ export function seaPanel(state: GameState): string {
     const to = traderOptions(state);
     if (to.length) parts.push(`<h3>The ${esc(state.world.trader!.ship)}</h3><table class="table">${to.map((o) => `<tr><td><b>${esc(o.label)}</b><div class="fine">${esc(o.detail)}</div></td><td class="btns"><button data-trader="${o.id}" ${o.blocked ? `disabled title="${esc(o.blocked)}"` : ""}>${o.id === "signOn" ? "Ask the captain" : "Go"}</button>${o.blocked ? `<div class="fine">${esc(o.blocked)}</div>` : ""}</td></tr>`).join("")}</table>`);
   }
+  const h = sea.hull;
+  if (h && ["boatShed", "shipyard", "carpenter", "woodcutters", "warehouses"].includes(loc)) {
+    const q = hullCartQuote(state);
+    const wp = wrightPrice(state);
+    const wb5 = hireWrightBlocker(state, 5), wb20 = hireWrightBlocker(state, 20);
+    parts.push(`<h2>Your ${h.origin === "derelict" ? "wreck" : "hull"}: the ${esc(h.name)}</h2>
+      <p class="fine">A ${esc(VESSELS[h.kind].name.toLowerCase())}, ${Math.floor((h.done / h.need) * 100)}% done (${Math.round(h.done)} of ${h.need} hours).${hullReady(h) ? " She has all her materials." : ` Still needs ${esc(hullNeedsText(h))}.`}${sea.wrightDays > 0 ? ` A shipwright is working on her: ${sea.wrightDays} more days.` : ""}</p>
+      <div class="chips">${hullReady(h) ? "" : `<button class="mini" id="hull-cart" ${q.blocked ? `disabled title="${esc(q.blocked)}"` : ""}>Cart it all out (${q.cost || "?"} b)</button>${q.blocked ? ` <span class="fine">${esc(q.blocked)}</span>` : ""}`}
+      ${loc === "boatShed" || loc === "shipyard" ? `<button class="mini" data-wright="5" ${wb5 ? `disabled title="${esc(wb5)}"` : ""}>Hire a shipwright, 5 days (${wp * 5} b)</button><button class="mini" data-wright="20" ${wb20 ? `disabled title="${esc(wb20)}"` : ""}>20 days (${wp * 20} b)</button>` : ""}</div>`);
+  }
   if (loc === "tavern" && seagoing(state).length) parts.push(`<h2>Hands for your ship</h2>${handsHtml(state)}`);
   return parts.length ? `<section class="panel sea-panel">${parts.join("")}</section>` : "";
 }
@@ -106,9 +117,10 @@ export function crewPanel(state: GameState): string {
     return `<tr><td><b>${esc(fullName(n))}</b><div class="fine">${c.kind === "friend" ? "friend, sails for nothing" : `${c.wage} b a week${unpaid ? " · <span class=\"bad\">pay is late</span>" : ""}`}${n.injured > 0 || n.sick > 0 ? " · laid up" : ""} · Sailing ${Math.round(n.skills.sailing ?? 0)}</div></td>
       <td class="btns">${c.kind === "hired" ? `<button class="mini" data-paycrew="${n.id}" ${p.money < c.wage ? "disabled" : ""}>Pay a week (${c.wage} b)</button>` : ""}<button class="mini" data-uncrew="${n.id}">Release</button></td></tr>`;
   }).join("");
-  if (!sea.crew.length && !sea.hands && !sea.vessels.length) return "";
+  if (!sea.crew.length && !sea.hands && !sea.vessels.length && !sea.hull) return "";
   return `<section class="panel"><h2>Your crew <span class="fine">(${crewCount(state)} counting you)</span></h2>
-    ${sea.vessels.length ? `<p class="fine">${sea.vessels.map((v) => vesselLine(v)).join(" · ")}</p>` : ""}
+    ${sea.vessels.length ? `<p class="fine">${sea.vessels.map((v) => `${vesselLine(v)} <button class="mini" data-rename="${v.id}">Rename</button>`).join(" · ")}</p>` : ""}
+    ${sea.hull ? `<p class="fine">On the ${sea.hull.origin === "derelict" ? "shore" : "slipway"}: the ${esc(sea.hull.name)}, a ${esc(VESSELS[sea.hull.kind].name.toLowerCase())}, ${Math.floor((sea.hull.done / sea.hull.need) * 100)}% done.</p>` : ""}
     ${rows ? `<table class="table">${rows}</table>` : `<p class="fine">Nobody has promised to sail with you. Ask close friends who'd go to sea; hire others once you have a ship.</p>`}
     ${sea.hands ? `<p class="fine">${sea.hands} deckhand${sea.hands > 1 ? "s" : ""}, paid to day ${sea.handsPaidUntil + 1}. <button class="mini" id="pay-hands" ${p.money < HAND_WAGE * sea.hands ? "disabled" : ""}>Pay them a week (${HAND_WAGE * sea.hands} b)</button></p>` : ""}
   </section>`;
@@ -187,6 +199,14 @@ export function wireSea(root: ParentNode, message: (lines: string[]) => void): v
     const name = val("order-name");
     if (!confirm("Pay the deposit? If the captain is crooked, you'll never see it again.")) return;
     app.change(() => message([orderShip(s, app.rng!, el.dataset.order as VesselKind, name)]));
+  });
+  const hc = root.querySelector("#hull-cart") as HTMLButtonElement | null;
+  if (hc) hc.onclick = () => app.change(() => message([cartToHull(s)]));
+  onClickAll(root, "[data-wright]", (el) => app.change(() => message([hireWright(s, Number(el.dataset.wright))])));
+  onClickAll(root, "[data-rename]", (el) => {
+    const v = s.sea.vessels.find((x) => x.id === Number(el.dataset.rename));
+    const name = v ? prompt("What will you call her?", v.name) : null;
+    if (v && name && name.trim()) app.change(() => { v.name = name.replace(/[<>"&]/g, "").trim().slice(0, 24) || v.name; message([`She's the ${v.name} now.`]); });
   });
   const hh = root.querySelector("#hire-hand") as HTMLButtonElement | null;
   if (hh) hh.onclick = () => app.change(() => message([hireHand(s)]));

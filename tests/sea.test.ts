@@ -11,6 +11,8 @@ import {
   setSail, signOn, signOnTrader, stowAway, traderOptions, orderShip, payBalance, buyOffer,
 } from "../src/systems/sea/ships";
 import { nearestWater } from "../src/systems/sea/rowing";
+import { cartToHull, claimDerelict, debugDerelict, debugDock, hireWright, hullReady, hullWorkBlocker, keelBlocker, layKeel, resolveSalvagers, shipwrightDaily, workOnHull } from "../src/systems/sea/shipwright";
+import { resolveStory } from "../src/systems/board/events";
 import { findPath, leaveVillage, setDestination } from "../src/systems/island/travel";
 import { islandTick, mapActions, performMapAction } from "../src/systems/island/map";
 import { terrainAt } from "../src/systems/island/generate";
@@ -275,6 +277,113 @@ describe("buying ships and rowing", () => {
     delete raw.sea.commission; delete raw.sea.offer; delete raw.sea.traderHere;
     const loaded = deserialize(JSON.stringify(raw));
     expect(loaded.sea.commission).toBeNull();
+    expect(validateState(loaded)).toEqual([]);
+  });
+});
+
+describe("building and saving ships", () => {
+  function atDock(s: GameState): void {
+    const p = s.player!;
+    debugDock(s);
+    const b = p.building.bases.find((x) => x.structure === "dock")!;
+    leaveVillage(s);
+    p.map!.x = b.x; p.map!.y = b.y;
+  }
+  it("lay a keel, cart the materials, work, and launch a rowboat whose quality follows your skill", () => {
+    const quality: number[] = [];
+    for (const skill of [12, 45]) {
+      const { s, rng } = game(40);
+      const p = s.player!;
+      atDock(s);
+      p.skills.shipwright.level = skill;
+      p.skills.carpentry.level = 30;
+      expect(keelBlocker(s, "ship")).toBe(skill >= 40 ? "Needs Carpentry 40." : "Needs Shipwright 40.");
+      expect(layKeel(s, rng, "rowboat", "Pip")).toMatch(/Pip/);
+      expect(hullWorkBlocker(s)).toMatch(/Still needs/);
+      // Cart from the carpenter's.
+      const keep = { ...p.map! };
+      p.location = "carpenter";
+      p.money = 5000;
+      for (const g of ["timber", "rope", "iron"] as const) s.village.goods[g].stock = Math.max(s.village.goods[g].stock, 50);
+      expect(cartToHull(s)).toMatch(/Carts/);
+      expect(hullReady(s.sea.hull!)).toBe(true);
+      p.map = keep;
+      s.weather.kind = "Clear";
+      for (let i = 0; i < 200 && s.sea.hull; i++) {
+        p.needs.energy = 90;
+        p.inventory.tools = 3;
+        expect(hullWorkBlocker(s)).toBeNull();
+        workOnHull(s, rng);
+      }
+      expect(s.sea.hull).toBeNull();
+      const v = s.sea.vessels.find((x) => x.name === "Pip")!;
+      expect(v.origin).toBe("built");
+      expect(typeof v.where).toBe("number");
+      quality.push(v.quality);
+      expect(validateState(s)).toEqual([]);
+    }
+    expect(quality[1]!).toBeGreaterThan(quality[0]! + 20);
+  });
+  it("a derelict on the shoals: find her, claim her, hire a shipwright, raise her", () => {
+    const { s, rng } = game(41);
+    const p = s.player!;
+    expect(debugDerelict(s)).toMatch(/hull/);
+    const d = s.sea.derelicts.find((x) => !x.old)!;
+    const site = s.island.sites.find((x) => x.id === d.siteId)!;
+    leaveVillage(s);
+    p.map!.x = site.x; p.map!.y = site.y;
+    const look = mapActions(s).find((a) => a.id === "derelictLook")!;
+    expect(look).toBeDefined();
+    look.run(s, rng);
+    expect(d.found).toBe(true);
+    s.village.workers.boatwright = Math.max(1, s.village.workers.boatwright ?? 0);
+    expect(claimDerelict(s, rng, site.id, "Lazarus")).toMatch(/Lazarus/);
+    p.location = "boatShed";
+    p.money = 20000;
+    for (const g of ["timber", "rope", "iron", "cloth", "tools"] as const) s.village.goods[g].stock = Math.max(s.village.goods[g].stock, 100);
+    expect(cartToHull(s)).toMatch(/Carts/);
+    expect(d.talkedOf).toBe(true);
+    expect(hireWright(s, 20)).toMatch(/shipwright/);
+    for (let day = 0; day < 120 && s.sea.hull; day++) {
+      if (s.sea.wrightDays === 0) hireWright(s, 20);
+      s.time += MINUTES_PER_DAY;
+      shipwrightDaily(s, rng);
+      const ev = s.board.events.find((e) => e.key === "salvagers");
+      if (ev) { p.money += 200; resolveStory(s, rng, ev.id, "pay"); }
+    }
+    expect(s.sea.hull).toBeNull();
+    const v = s.sea.vessels.find((x) => x.name === "Lazarus")!;
+    expect(v.origin).toBe("derelict");
+    expect(s.sea.derelicts.some((x) => x.id === d.id)).toBe(false);
+    expect(validateState(s)).toEqual([]);
+  });
+  it("salvagers can take a hull out from under you", () => {
+    const { s, rng } = game(42);
+    debugDerelict(s);
+    const d = s.sea.derelicts.find((x) => !x.old)!;
+    d.found = true; d.talkedOf = true;
+    s.player!.skills.shipwright.level = 30;
+    claimDerelict(s, rng, d.siteId);
+    expect(resolveSalvagers(s, rng, "go").join(" ")).toMatch(/take/);
+    expect(s.sea.hull).toBeNull();
+    expect(s.sea.derelicts.length).toBe(s.sea.derelicts.filter((x) => x.old).length);
+    expect(validateState(s)).toEqual([]);
+  });
+  it("storms throw up derelicts now and then; old saves load with the old hull", () => {
+    let found = 0;
+    for (let seed = 200; seed < 220; seed++) {
+      const { s, rng } = game(seed);
+      s.weather.kind = "Storm";
+      for (let d = 0; d < 60; d++) shipwrightDaily(s, rng);
+      found += s.sea.derelicts.filter((x) => !x.old).length;
+    }
+    expect(found).toBeGreaterThan(0);
+    const { s } = game(43);
+    const raw = JSON.parse(serialize(s));
+    raw.saveVersion = 17;
+    for (const k of ["hull", "derelicts", "nextDerelict", "wrightDays", "hullRumour"]) delete raw.sea[k];
+    const loaded = deserialize(JSON.stringify(raw));
+    expect(Array.isArray(loaded.sea.derelicts)).toBe(true);
     expect(validateState(loaded)).toEqual([]);
   });
 });

@@ -190,6 +190,13 @@ export function contractsDaily(state: GameState, rng: Rng): void {
   }
 }
 
+/** Post a notice from a story event: the board holds at most MAX_OPEN, so the oldest notice comes down. */
+export function postContract(state: GameState, c: Contract): void {
+  state.board.contracts.push(c);
+  const open = openContracts(state);
+  for (const old of open.slice(0, Math.max(0, open.length - MAX_OPEN))) if (old !== c) old.status = "expired";
+}
+
 /** The same job isn't posted twice at once. */
 export function duplicate(state: GameState, c: Contract): boolean {
   return state.board.contracts.some((x) => (x.status === "open" || x.status === "accepted" || x.status === "ready") && (x.title === c.title || (x.kind === c.kind && (c.kind === "clearBase" || c.kind === "investigate"))));

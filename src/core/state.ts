@@ -20,7 +20,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -307,6 +307,15 @@ export function validateState(state: GameState): string[] {
     }
     if (bad(sea.provisions) || sea.provisions < 0) p.push("provisions invalid");
     if (sea.hands < 0 || sea.hands > 8) p.push("deckhands invalid");
+    if (sea.hull) {
+      const h = sea.hull;
+      if (bad(h.done) || h.done < 0 || h.done > h.need + 0.01) p.push("hull progress invalid");
+      if (h.qHours > 0 && (bad(h.qSum) || h.qSum / h.qHours > 100.01)) p.push("hull quality invalid");
+      if (h.base !== null && !state.player?.building.bases.some((b) => b.id === h.base)) p.push("hull on a missing base");
+      if (h.derelict !== null && !sea.derelicts.some((d) => d.id === h.derelict)) p.push("hull from a missing derelict");
+    }
+    for (const d of sea.derelicts) if (!state.island.sites.some((st) => st.id === d.siteId)) p.push("derelict at a missing site");
+    if (sea.wrightDays < 0) p.push("shipwright days invalid");
     const crewIds = new Set<number>();
     for (const c of sea.crew) {
       if (crewIds.has(c.npc)) p.push("someone on the crew twice");

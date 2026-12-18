@@ -1,3 +1,4 @@
+import type { Derelict, Hull } from "./shipwright";
 // Leaving the island (design 15). Vessels you own, the boat shed, mooring, wear, the crew you sign
 // on, provisions, and setting sail, which ends Phase 1. Also the other ways to sea: signing on with the
 // trader, or stowing away on it.
@@ -103,6 +104,15 @@ export interface SeaState {
   offer: UsedOffer | null;
   /** Was a trader in port yesterday (to notice arrivals)? */
   traderHere: boolean;
+  /** A ship you're building or raising (one at a time). */
+  hull: Hull | null;
+  /** Wrecks worth saving that are out there (found or not). */
+  derelicts: Derelict[];
+  nextDerelict: number;
+  /** Days of a hired shipwright's work left. */
+  wrightDays: number;
+  /** You've heard about the old hull in the sea cave. */
+  hullRumour: boolean;
 }
 
 export const HAND_WAGE = 30;
@@ -110,7 +120,7 @@ export const ADVANCE_WEEKS = 4;
 const day = (s: GameState) => toDate(s.time).dayIndex;
 
 export function newSea(): SeaState {
-  return { vessels: [], nextId: 1, crew: [], hands: 0, handsPaidUntil: 0, provisions: 0, shed: [], shedWeek: -1, departed: null, commission: null, offer: null, traderHere: false };
+  return { vessels: [], nextId: 1, crew: [], hands: 0, handsPaidUntil: 0, provisions: 0, shed: [], shedWeek: -1, departed: null, commission: null, offer: null, traderHere: false, hull: null, derelicts: [], nextDerelict: 1, wrightDays: 0, hullRumour: false };
 }
 
 // ---------- Prices ----------

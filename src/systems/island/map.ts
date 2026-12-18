@@ -1,3 +1,5 @@
+import { atHull, claimBlocker, claimDerelict, deliverToHull, derelictAt, derelictLabel, examineDerelict, hullNeedsText, hullReady, hullWorkBlocker, keelBlocker, layKeel, selfRepair, selfRepairBlocker, workOnHull } from "../sea/shipwright";
+import { VESSELS } from "../../data/ships";
 import { boardBoat, boatsNearby, boatUnder, dockNear, fishFromBoat, launchFromHarbour, mooreAtDock, rowable, rowBlocker, rowIntoHarbour } from "../sea/rowing";
 import { baseHere, baseName, buildOptions, deliver, fdef, materialsText, missing, repair, repairBlocker, sdef, sleepQuality, startStructure, work, workBlocker } from "../building/base";
 import type { FittingId, StructureId } from "../../data/buildings";
@@ -268,6 +270,22 @@ export function mapActions(state: GameState): MapAction[] {
     add({ id: "wait", label: "Drift for an hour", detail: "Ship the oars and watch the shore.", minutes: 60, activity: { kind: "idle", effort: 0.6 }, run: () => [] });
     return acts;
   }
+  // Ships: your slipway, a hull you're working on, wrecks worth saving, patching your boats.
+  const dockHere = p.building.bases.find((b) => b.structure === "dock" && b.x === x && b.y === y);
+  if (dockHere && !state.sea.hull) for (const k of ["rowboat", "sloop", "ship"] as const)
+    add({ id: `keel-${k}`, label: `Lay the keel of a ${VESSELS[k].name.toLowerCase()}`, detail: `${materialsText(VESSELS[k].build.materials)}, ${VESSELS[k].build.pitch} barrels of pitch, ~${VESSELS[k].build.hours} hours of work. Shipwright ${VESSELS[k].build.skills.shipwright}.`, minutes: 0, activity: { kind: "work", effort: 1 }, blocked: keelBlocker(state, k), run: (s, r) => [layKeel(s, r, k)] });
+  const hull = state.sea.hull;
+  if (hull && atHull(state)) {
+    add({ id: "hullDeliver", label: `Add materials to the ${hull.name}`, detail: `Still needs ${hullNeedsText(hull)}.`, minutes: 10, activity: { kind: "work", effort: 1 }, blocked: hullReady(hull) ? "She has everything." : null, run: (s) => [deliverToHull(s)] });
+    add({ id: "hullWork", label: `Work on the ${hull.name} (2 h)`, detail: `${Math.floor((hull.done / hull.need) * 100)}% done. Shipwright and Carpentry; your skill sets her quality.`, minutes: 120, activity: { kind: "work", effort: 1.5 }, blocked: hullWorkBlocker(state), run: (s, r) => workOnHull(s, r) });
+  }
+  const wreck = site ? derelictAt(state, site.id) : undefined;
+  if (site && wreck && !(hull?.derelict === wreck.id)) {
+    if (!wreck.found) add({ id: "derelictLook", label: "Look over the old hull", detail: "There's a ship's hull here, under the weed and sand.", minutes: 30, activity: { kind: "work", effort: 1 }, run: (s) => examineDerelict(s, site.id) });
+    else add({ id: "derelictClaim", label: `Claim the ${derelictLabel(wreck).toLowerCase()} and start repairs`, detail: "Materials, pitch, weeks of work. Shipwright 25, or hire one.", minutes: 0, activity: { kind: "work", effort: 1 }, blocked: claimBlocker(state, site.id), run: (s, r) => [claimDerelict(s, r, site.id)] });
+  }
+  const patchable = [...boatsNearby(state)];
+  for (const v of patchable) add({ id: `patch-${v.id}`, label: `Patch up the ${v.name} (1 h)`, detail: `Condition ${Math.round(v.condition)}%. A log of timber and a coil of rope.`, minutes: 60, activity: { kind: "work", effort: 1.2 }, blocked: selfRepairBlocker(state, v), run: (s) => [selfRepair(s, v)] });
   for (const v of boatsNearby(state)) add({ id: `board-${v.id}`, label: `Push off in the ${v.name}`, detail: "Back onto the water. Click along the coast to row.", minutes: 10, activity: { kind: "travel", effort: 1 }, blocked: rowBlocker(state, v), run: (s) => boardBoat(s, v.id) });
   if (atVillage(state)) {
     for (const v of state.sea.vessels.filter((x) => x.where === "harbour" && rowable(x))) add({ id: `launch-${v.id}`, label: `Take the ${v.name} out`, detail: "Row along the coast instead of walking. Nothing on land can follow you onto the water.", minutes: 20, activity: { kind: "travel", effort: 1 }, blocked: rowBlocker(state, v), run: (s) => launchFromHarbour(s, v.id) });

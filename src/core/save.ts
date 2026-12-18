@@ -1,3 +1,5 @@
+import { createRng } from "./rng";
+import { seedOldHull } from "../systems/sea/shipwright";
 import { newSea } from "../systems/sea/ships";
 import { newCrime } from "../systems/crime/crime";
 import { newBuilding } from "../systems/building/base";
@@ -170,6 +172,13 @@ function migrate(raw: { saveVersion: number }): GameState {
     s.sea.offer = null;
     s.sea.traderHere = false;
     raw.saveVersion = 17;
+  }
+  if (raw.saveVersion === 17) {
+    // v0.7.2: building ships, derelicts.
+    const s = raw as unknown as GameState;
+    Object.assign(s.sea, { hull: null, derelicts: [], nextDerelict: 1, wrightDays: 0, hullRumour: false });
+    seedOldHull(s, createRng(s.seed + 7717));
+    raw.saveVersion = 18;
   }
   return raw as GameState;
 }

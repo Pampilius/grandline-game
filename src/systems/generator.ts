@@ -1,3 +1,4 @@
+import { seedOldHull } from "./sea/shipwright";
 import { newSea } from "./sea/ships";
 import { newCrime } from "./crime/crime";
 import { initMoney } from "./money/bank";
@@ -127,6 +128,7 @@ export function generateGame(opts: VillageOptions): GameState {
   state.island = generateIsland(state);
   state.board = initBoard(state);
   state.money = initMoney(state);
+  seedOldHull(state, createRng(opts.seed + 7717));
   // Day 0 begins.
   startOfDay(state, rng, 0, true);
   state.time = START_MINUTE;
