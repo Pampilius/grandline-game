@@ -1,3 +1,4 @@
+import { buildingServicesPanel, wireBuilding } from "./building-ui";
 import { moneyPanel, wireMoney } from "./money-ui";
 import { debugCollectors as resolveDebugCollectors } from "../systems/money/bank";
 import { FAUNA } from "../data/fauna";
@@ -157,6 +158,7 @@ function wireTab(): void {
   wireIsland(c, islandHooks);
   wireTalents(c, (lines) => { lastMessages = lines; });
   wireMoney(c, (lines) => { lastMessages = lines; });
+  wireBuilding(c, (lines) => { if (app.state?.player?.map) app.mapMessages.push(...lines); else lastMessages = lines; });
   wireBoard(c, () => render());
   onClickAll(c, "[data-act]", (el) => {
     const a = availableActions(s)[Number(el.dataset.act)];
@@ -286,7 +288,7 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, moneyPanel(s) + peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
+    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, moneyPanel(s) + buildingServicesPanel(s) + peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
     case "map": return s.player ? mapTab(s) : "";
     case "board": return s.player ? boardTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";
@@ -347,6 +349,7 @@ function debugPanel(): string {
       <button id="dbg-books">Five books, Literacy 40</button>
       <button id="dbg-talents">Earn every talent (level 1)</button>
       <button id="dbg-debt">An overdue loan (collectors come)</button>
+      <button id="dbg-builder">Builder: skills 50, tools, 2000 b, ladder unlocked</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
       <button id="dbg-event">Next story event</button>
@@ -415,6 +418,12 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-builder").onclick = () => app.change(() => {
+      for (const k of ["construction", "carpentry", "climbing", "camping", "stealth", "trapping", "farming", "shipwright"] as const) p.skills[k].level = Math.max(p.skills[k].level, 50);
+      Object.assign(p.inventory, { tools: 2, rope: 2, hides: 2, iron: 1 });
+      for (const b of ["leanTo", "treehouse", "hut"] as const) if (!p.building.built.includes(b)) p.building.built.push(b);
+      p.money += 2000;
+    });
     byId("dbg-debt").onclick = () => app.change(() => {
       const d = toDate(s0.time).dayIndex;
       s0.money.loans = [{ id: s0.money.nextLoanId++, principal: 60, owed: 70, rate: 0.08, taken: d - 20, due: d - 8, collateral: [], guarantor: null, stage: 2 }];

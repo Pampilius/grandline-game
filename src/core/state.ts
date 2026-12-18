@@ -1,3 +1,4 @@
+import { STRUCTURES } from "../data/buildings";
 import type { MoneyState } from "../systems/money/bank";
 import { BOOSTERS } from "../data/boosters";
 import { MAX_TALENT_SLOTS, TALENTS } from "../data/talents";
@@ -17,7 +18,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -219,6 +220,14 @@ export function validateState(state: GameState): string[] {
     if (bad(pl.body.protein) || pl.body.protein < 0 || pl.body.protein > 1) p.push("protein invalid");
     for (const b of pl.buffs) if (!(b.id in BOOSTERS) || bad(b.until)) p.push(`buff ${b.id} invalid`);
     for (const [k, v] of Object.entries(pl.boosters)) if (!(k in BOOSTERS) || bad(v) || v < 0) p.push(`booster ${k} invalid`);
+    if (!pl.building) p.push("no building state");
+    else for (const b of pl.building.bases) {
+      if (bad(b.condition) || b.condition < 0 || b.condition > 100) p.push(`base ${b.id} condition invalid`);
+      if (b.structure && b.fittings.length > STRUCTURES[b.structure].slots) p.push(`base ${b.id} has too many fittings`);
+      for (const [g, q] of Object.entries(b.goods)) if (bad(q) || q < -0.01) p.push(`base ${b.id} ${g} invalid`);
+      if (b.project && (bad(b.project.done) || b.project.done > b.project.need + 0.01)) p.push(`base ${b.id} project invalid`);
+      if (!b.structure && !b.project) p.push(`base ${b.id} is empty`);
+    }
     if (!pl.talents) p.push("no talents");
     else {
       if (pl.talents.equipped.length > MAX_TALENT_SLOTS) p.push("too many talents equipped");

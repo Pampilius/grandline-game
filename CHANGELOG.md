@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.6.2 — 2026-12-18 — Milestone 7, part 2: Building
+- **The building ladder**, on the island map: a **hidden cache** (up to 3) → a **lean-to camp** →
+  a **treehouse** (in the woods; most animals can't reach you) → a **hut** → a **cabin with
+  workshop**, and a **dock and slipway** on the shore (with the harbourmaster's permission, or near a
+  hidden cove). Each step needs the skills (Camping; Carpentry, Construction, Climbing), the
+  materials (firewood, hides, timber, rope, iron, hemp, cloth, tools) and many hours of your work,
+  and you must have built the step before.
+- **Materials:** carry them out and add them, or pay to have them **carted** from the carpenter's,
+  the woodcutters' or the warehouses (shop prices plus carting; the carters will talk). Tools in your
+  bag to work; they break. **Hire a carpenter** for 5 days to work 6 hours a day on your site.
+- **Fittings** in slots (treehouse 1, hut 3, cabin 6): storage chest, a proper bed, fireplace,
+  water barrel, drying rack, workbench, training yard, lookout, palisade and traps, hidden
+  compartment, herb garden, beehives.
+- **Living there:** store goods and gear, sleep there (better than a camp, and things find you far
+  less), train in your yard, drink from your barrel.
+- **Upkeep and threats:** weather wears it down (repair with timber); food spoils unless dried;
+  thieves come for what you keep (more if people know where it is); food draws animals (bears love
+  honey); big known houses draw bandits. A house on village land near the village gets a notice from
+  the mayor's men: buy the land, pay a fine, or it comes down. Building something big makes the deeds board.
+- Debug: builder skills, tools and money. Saves load.
+
 ## v0.6.1 — 2026-12-18 — Milestone 7, part 1: The bank and the moneylender
 - **Bank (villages that have one):** deposit your money at the moneylender's office (9:00–16:00).
   Savings can't be robbed and earn a little interest. Withdraw any time it's open, if the office

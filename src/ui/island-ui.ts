@@ -1,3 +1,4 @@
+import { basePanel } from "./building-ui";
 // Island, fight, encounter, captivity and fighting-gear UI (Milestone 4). State in, HTML out,
 // plus wiring for the buttons. Game rules live in src/systems/island and src/systems/combat.
 import { type CreatureDef, CREATURES } from "../data/creatures";
@@ -105,6 +106,7 @@ export function islandView(state: GameState): string {
         ${walking}
       </section>
       ${app.mapMessages.length ? `<section class="panel"><h2>What happened <button id="map-clear" class="mini">Clear</button></h2><div class="msgs">${app.mapMessages.slice(-8).map((m) => `<p>${esc(m)}</p>`).join("")}</div></section>` : ""}
+      ${basePanel(state)}
       ${seen.length ? `<section class="panel"><h2>You can see</h2>${seen.map((g) => groupCard(state, g.id)).join("")}</section>` : ""}
       <section class="panel"><h2>Do something here</h2><div class="actions">${acts.map((a, i) => `
         <button class="action" data-mapact="${i}" ${a.blocked ? "disabled" : ""} title="${esc(a.blocked ?? a.detail)}">

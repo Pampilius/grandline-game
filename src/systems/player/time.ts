@@ -1,3 +1,4 @@
+import { buildingDaily } from "../building/base";
 import { terrainAt } from "../island/generate";
 import { TERRAIN } from "../../data/terrain";
 import { isNight } from "../island/travel";
@@ -82,6 +83,7 @@ function playerDaily(state: GameState, rng: Rng, finishedDay: number): void {
   if (!p) return;
   p.stats.daysAlive++;
   for (const t of checkTalents(state)) state.people.events.push({ title: "A new talent", text: t, t: state.time });
+  for (const t of buildingDaily(state, rng)) state.people.events.push({ title: "Building", text: t, t: state.time });
   // Food in your bag spoils like food in the market.
   for (const g of Object.keys(p.inventory) as GoodId[]) {
     const q = p.inventory[g] ?? 0;

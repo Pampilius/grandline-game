@@ -1,3 +1,5 @@
+import { baseHere, baseName, buildOptions, deliver, fdef, materialsText, missing, repair, repairBlocker, sdef, sleepQuality, startStructure, work, workBlocker } from "../building/base";
+import type { FittingId, StructureId } from "../../data/buildings";
 import { newItem, addDeed } from "../board/deeds";
 import { GEAR, type GearDef, type GearId } from "../../data/gear";
 import { FAUNA } from "../../data/fauna";
@@ -382,6 +384,35 @@ export function mapActions(state: GameState): MapAction[] {
   }
   if (site?.kind === "hermitHut") {
     add({ id: "hermit", label: "Knock on the hermit's door", detail: "Someone lives out here alone.", minutes: 30, activity: { kind: "social", effort: 0.6 }, run: (s, r) => hermitRun(s, r) });
+  }
+  // Building (design 10): your caches and bases, and what you could build here.
+  const base = baseHere(state);
+  if (base) {
+    const nm = baseName(base);
+    if (base.project) {
+      const pr = base.project;
+      const what = pr.kind === "structure" ? sdef(pr.target as StructureId).name.toLowerCase() : fdef(pr.target as FittingId).name.toLowerCase();
+      if (Object.keys(missing(pr)).length) add({ id: "deliver", label: `Add materials to the ${what}`, detail: `Still needed: ${materialsText(missing(pr))}. From your bag or what's stored here. (Heavy loads: have them carted from the village's carpenter.)`, minutes: 10, activity: { kind: "work", effort: 1 }, run: (s) => [deliver(s, base)] });
+      add({ id: "build", label: `Work on the ${what} (2 h)`, detail: `${Math.floor((pr.done / pr.need) * 100)}% done (${Math.ceil(pr.need - pr.done)} hours left at your pace or more). Needs tools.`, minutes: 120, activity: { kind: "work", effort: 1.6 }, blocked: workBlocker(state, base), run: (s, r) => work(s, r, base) });
+    }
+    if (base.structure && sdef(base.structure).sleep > 0) {
+      const wake = d.hour < 6 ? 6 * 60 - (d.hour * 60 + d.minute) : 24 * 60 - (d.hour * 60 + d.minute) + 6 * 60;
+      const q = sleepQuality(state, base);
+      add({ id: "sleepBase", label: `Sleep in your ${nm}`, detail: `Until 6:00. Sleep quality ${Math.round(q * 100)}%. Safer than a camp.`, minutes: Math.max(60, Math.min(600, wake)),
+        activity: { kind: "sleep", effort: 0, sleepQuality: q }, blocked: p.needs.energy > 75 && d.hour >= 7 && d.hour < 20 ? "You're not tired enough." : null,
+        run: (s) => { count(s.player!, "wildNights"); return [`You wake in your ${nm}.`]; } });
+    }
+    if (base.structure && base.condition < 95) add({ id: "repair", label: `Repair your ${nm} (1 h)`, detail: `Condition ${Math.round(base.condition)}%. Uses a log of timber.`, minutes: 60, activity: { kind: "work", effort: 1.4 }, blocked: repairBlocker(state, base), run: (s) => [repair(s, base)] });
+    if (base.fittings.includes("waterBarrel")) add({ id: "barrel", label: "Drink from the water barrel", detail: "Fresh water.", minutes: 5, activity: { kind: "rest", effort: 0.6 }, run: (s) => { s.player!.body.water = 100; if (hasKit(s.player!, "waterskin")) s.player!.body.skin = 2; return ["Cool water from your own barrel."]; } });
+    if (base.fittings.includes("workbench")) add({ id: "bench", label: "Work at your bench (2 h)", detail: "Practise carpentry.", minutes: 120, activity: { kind: "work", effort: 1.1 }, run: (s) => { trainSkill(s.player!, "carpentry", 4, s.time, 45); trainSkill(s.player!, "construction", 1, s.time, 35); return ["Joints, dovetails, a stool that doesn't wobble."]; } });
+    if (base.fittings.includes("trainingYard")) {
+      train("yardLogs", "Train in your yard: logs (1 h)", "Your own logs and posts.", 60, { attrs: { strength: 1.5, toughness: 0.8, endurance: 0.6 }, ceiling: 40, strain: 1.3, risk: 0.02 });
+      train("yardPost", "Train in your yard: striking post (1 h)", "Brawler XP until level 15.", 60, { attrs: { toughness: 1 }, style: { style: "brawler", xp: 7, upTo: 15 }, ceiling: 30, strain: 1, risk: 0.04, injury: "bruise" });
+    }
+  }
+  for (const o of buildOptions(state)) {
+    const sd = sdef(o.target);
+    add({ id: `site-${o.target}`, label: base ? `Upgrade to a ${sd.name.toLowerCase()}` : `Build a ${sd.name.toLowerCase()} here`, detail: `${sd.description} Needs ${materialsText(sd.materials)} and about ${sd.hours} hours of work.`, minutes: 15, activity: { kind: "work", effort: 0.8 }, blocked: o.blocked, run: (s) => [startStructure(s, o.target)] });
   }
   if (t !== "village" && t !== "shoals") {
     if (!p.camp) {

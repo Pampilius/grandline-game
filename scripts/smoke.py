@@ -281,6 +281,12 @@ with sync_playwright() as p:
     check("fighting" in page.inner_text("#tab-content").lower(), "fighting section missing")
     page.click('[data-tab="here"]')
     settle(page)
+    # Building: mark out a hidden cache wherever we are (if the ground allows it).
+    if page.locator(".action:not([disabled])", has_text="Build a hidden cache here").count():
+        page.locator(".action:not([disabled])", has_text="Build a hidden cache here").first.click()
+        settle(page)
+        check("your unfinished hidden cache" in page.inner_text("#tab-content").lower(), "building a cache didn't start")
+        page.screenshot(path=str(shots / "8b-cache.png"), full_page=True)
     page.click("#debug")
     page.click("#dbg-gear")
     page.click("#dbg-bandits")

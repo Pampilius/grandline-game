@@ -1,3 +1,4 @@
+import { resolveLandNotice } from "../building/base";
 import { resolveCollectors } from "../money/bank";
 import { FAUNA } from "../../data/fauna";
 // Story events (design 12 §3): opening hooks in the first days, fixed beats, randomly scheduled
@@ -221,6 +222,7 @@ export function resolveStory(state: GameState, rng: Rng, eventId: number, choice
     } else out.push(`You can't take on more work (${MAX_HELD} at a time). The notice is on the board.`);
     return out;
   }
+  if (ev.key.startsWith("landNotice:")) return resolveLandNotice(state, Number(ev.key.slice(11)), choice);
   switch (ev.key) {
     case "collectors": return resolveCollectors(state, rng, choice);
     case "bully":

@@ -1,3 +1,4 @@
+import { shelterAt } from "../building/base";
 import { talent } from "../growth/talents";
 // Creatures and bandit groups on the island (design 11 §4, 13 §1): spawning within caps,
 // moving by behaviour and time of day, noticing you and being noticed.
@@ -122,6 +123,7 @@ export function moveGroups(state: GameState, rng: Rng, minutes: number, youMovin
   const fire = p.camp?.fire ?? false;
   const stealthy = 1 - Math.min(0.6, p.skills.stealth.level / 150 + TERRAIN[terrainAt(is, you.x, you.y)].cover * 0.35) * (youMoving ? 0.6 : 1);
   const myTier = playerTier(p);
+  const shelter = shelterAt(state);
   for (const g of is.groups) {
     const def = cdef(g);
     const d = Math.hypot(g.x - yx, g.y - yy);
@@ -130,6 +132,7 @@ export function moveGroups(state: GameState, rng: Rng, minutes: number, youMovin
     let gs = def.sight * (night ? (def.active === "night" ? 1.2 : 0.6) : 1) * stealthy;
     if (fire && night && def.human) gs *= 2.2;
     if (night) gs *= 1 - talent(p, "nightOwl") * 0.15;
+    if (shelter > 0) gs *= 1 - shelter * (def.human ? 0.7 : 0.9);
     if (!g.aware && d <= gs && (active || d < 1.5)) {
       g.aware = true;
       g.state = reaction(g, def, d, myTier, active, fire && night);

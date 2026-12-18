@@ -1,3 +1,4 @@
+import type { BuildingState } from "../building/base";
 import type { BoosterId } from "../../data/boosters";
 import type { Buff } from "../growth/boosters";
 import type { TalentState } from "../growth/talents";
@@ -108,6 +109,8 @@ export interface Player {
   /** Boosters you carry, and the ones working now. */
   boosters: Partial<Record<BoosterId, number>>;
   buffs: Buff[];
+  /** Caches and bases you've built (Milestone 7). */
+  building: BuildingState;
 }
 
 export type ActivityKind = "idle" | "sleep" | "work" | "train" | "travel" | "social" | "study" | "rest";

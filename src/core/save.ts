@@ -1,3 +1,4 @@
+import { newBuilding } from "../systems/building/base";
 import { initMoney } from "../systems/money/bank";
 import { newTalents } from "../systems/growth/talents";
 import { GOODS } from "../data/goods";
@@ -135,6 +136,12 @@ function migrate(raw: { saveVersion: number }): GameState {
     const s = raw as unknown as GameState;
     s.money = initMoney(s);
     raw.saveVersion = 12;
+  }
+  if (raw.saveVersion === 12) {
+    // v0.6.1: building.
+    const s = raw as unknown as GameState;
+    if (s.player) s.player.building = newBuilding();
+    raw.saveVersion = 13;
   }
   return raw as GameState;
 }
