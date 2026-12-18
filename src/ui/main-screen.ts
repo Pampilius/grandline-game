@@ -1,3 +1,4 @@
+import { recruit as recruitFollower } from "../systems/people/followers";
 import { buildingServicesPanel, wireBuilding } from "./building-ui";
 import { moneyPanel, wireMoney } from "./money-ui";
 import { debugCollectors as resolveDebugCollectors } from "../systems/money/bank";
@@ -15,7 +16,7 @@ import { app, SPEED_LABELS, type Speed } from "./app";
 import { byId, esc, maybeById, onClickAll, root } from "./dom";
 import { ledgerTab, marketTab, newsTab, villageTab } from "./tabs";
 import { characterTab, deathScreen, hereTab, youSidebar } from "./player-panels";
-import { conversationPanel, eventModal, peopleHere, peopleTab, type TalkView } from "./people-panels";
+import { wireFollowers, conversationPanel, eventModal, peopleHere, peopleTab, type TalkView } from "./people-panels";
 import type { TalkKind } from "../systems/people/conversation";
 import { showPlayerCreation } from "./player-creation";
 import { boardOverlay, boardTab, hasBoardOverlay, wireBoard, wireBoardOverlay } from "./board-ui";
@@ -158,6 +159,7 @@ function wireTab(): void {
   wireIsland(c, islandHooks);
   wireTalents(c, (lines) => { lastMessages = lines; });
   wireMoney(c, (lines) => { lastMessages = lines; });
+  wireFollowers(c, (lines) => { lastMessages = lines; });
   wireBuilding(c, (lines) => { if (app.state?.player?.map) app.mapMessages.push(...lines); else lastMessages = lines; });
   wireBoard(c, () => render());
   onClickAll(c, "[data-act]", (el) => {
@@ -349,6 +351,7 @@ function debugPanel(): string {
       <button id="dbg-books">Five books, Literacy 40</button>
       <button id="dbg-talents">Earn every talent (level 1)</button>
       <button id="dbg-debt">An overdue loan (collectors come)</button>
+      <button id="dbg-follow">Two close friends follow you</button>
       <button id="dbg-builder">Builder: skills 50, tools, 2000 b, ladder unlocked</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
@@ -418,6 +421,11 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-follow").onclick = () => app.change(() => {
+      const d = toDate(s0.time).dayIndex;
+      const pool = s0.people.npcs.filter((n) => !n.gone && !n.role && n.injured <= 0 && n.sick <= 0 && (d - n.born) / 120 >= 16 && (d - n.born) / 120 <= 50 && !p.followers.some((f) => f.npc === n.id));
+      for (const n of pool.slice(0, 2 - p.followers.length)) { n.player.met = true; n.player.closeness = 60; lastMessages = [recruitFollower(s0, n, "friend")]; }
+    });
     byId("dbg-builder").onclick = () => app.change(() => {
       for (const k of ["construction", "carpentry", "climbing", "camping", "stealth", "trapping", "farming", "shipwright"] as const) p.skills[k].level = Math.max(p.skills[k].level, 50);
       Object.assign(p.inventory, { tools: 2, rope: 2, hides: 2, iron: 1 });

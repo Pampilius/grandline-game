@@ -47,6 +47,8 @@ export interface PlayerTie {
   /** Last day they gave you a lesson / sparred with you. */
   lastLessonDay?: number;
   lastSparDay?: number;
+  /** You've asked them whether they'd ever go to sea (their pirate willingness is known). */
+  knowsSea?: boolean;
 }
 
 export interface Npc {

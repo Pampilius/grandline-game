@@ -1,3 +1,5 @@
+import { npcById } from "../people/gossip";
+import { alliesAfter, leftBehind } from "../people/followers";
 import { checkTalents } from "../growth/talents";
 import { healthFraction } from "../player/health";
 import { playerTier } from "../people/talk";
@@ -58,6 +60,11 @@ export function finishFight(state: GameState, rng: Rng, f: FightState): FightRep
   }
   const picked = recoverAmmo(p, f, rng);
   if (picked) lines.push(picked);
+  // Your followers: left behind if you ran; hurt, killed, or better for it.
+  if (f.allies?.length) {
+    if (f.result === "fled") lines.push(...leftBehind(state, f, rng));
+    lines.push(...alliesAfter(state, f, rng, f.result === "lost" || f.result === "surrendered"));
+  }
   // The group on the map: casualties are gone, survivors keep their wounds.
   const g = f.groupId !== null ? groupAt(state, f.groupId) : undefined;
   if (g) {
@@ -221,9 +228,12 @@ function knockedOut(state: GameState, rng: Rng, f: FightState): FightReport {
     const friends = living(state).filter((n) => n.player.closeness >= 55).length;
     chance += Math.min(0.1, friends * 0.03);
     if (!def.mauls) chance = 0.9;
+    // A follower still on their feet drags you out.
+    const standing = (f.allies ?? []).find((a) => !a.out);
+    if (standing) chance = Math.max(chance, 0.85);
     if (rng.chance(chance)) {
       const pool = [...playerFamily(state), ...living(state).filter((n) => n.player.closeness >= 25), ...living(state).filter((n) => n.profession === "hunter" || n.profession === "woodcutter")];
-      const rescuer = pool.length ? rng.pick(pool) : null;
+      const rescuer = standing ? npcById(state, standing.npc) ?? null : pool.length ? rng.pick(pool) : null;
       const who = rescuer ? `${rescuer.first} ${rescuer.family}` : "A passing woodcutter";
       for (const x of f.foes) x.out = "fled";
       lines.push(`${who} heard the noise and drove ${label} off. You were carried back to the village.`);

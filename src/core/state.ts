@@ -18,7 +18,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -220,6 +220,15 @@ export function validateState(state: GameState): string[] {
     if (bad(pl.body.protein) || pl.body.protein < 0 || pl.body.protein > 1) p.push("protein invalid");
     for (const b of pl.buffs) if (!(b.id in BOOSTERS) || bad(b.until)) p.push(`buff ${b.id} invalid`);
     for (const [k, v] of Object.entries(pl.boosters)) if (!(k in BOOSTERS) || bad(v) || v < 0) p.push(`booster ${k} invalid`);
+    if (!pl.followers) p.push("no followers list");
+    else {
+      if (pl.followers.length > 2) p.push("too many followers");
+      for (const f of pl.followers) {
+        const n = state.people.npcs.find((x) => x.id === f.npc);
+        if (!n) p.push(`follower ${f.npc} missing`);
+        if (bad(f.morale) || bad(f.wage)) p.push(`follower ${f.npc} invalid`);
+      }
+    }
     if (!pl.building) p.push("no building state");
     else for (const b of pl.building.bases) {
       if (bad(b.condition) || b.condition < 0 || b.condition > 100) p.push(`base ${b.id} condition invalid`);

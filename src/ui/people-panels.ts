@@ -1,3 +1,7 @@
+import { app } from "./app";
+import { dismiss, MAX_FOLLOWERS, type Order, payWages, seaHint, setOrder } from "../systems/people/followers";
+import { fighterOf } from "../systems/growth/mentors";
+import { STYLES } from "../data/moves";
 // People UI: who's here, the conversation panel, the People tab, reputation, event pop-ups.
 // State in, HTML out; wiring is in main-screen.ts.
 import { lessonBlocker, lessonFee, lessonName, lessonsFrom } from "../systems/growth/mentors";
@@ -16,7 +20,7 @@ import { doingText, peopleAt, routineText, whereIs } from "../systems/people/sch
 import { acquaintancesOf, goodList, jobName, levelOf, npcTier, playerTier, questSummary } from "../systems/people/talk";
 import { TIER_NAMES } from "../systems/people/tier";
 import type { Npc, PendingEvent } from "../systems/people/types";
-import { bar, esc } from "./dom";
+import { bar, esc, onClickAll } from "./dom";
 
 export function knows(n: Npc): boolean {
   return n.player.met || n.household === PLAYER_HOUSEHOLD || n.role !== null;
@@ -111,6 +115,27 @@ export function conversationPanel(state: GameState, view: TalkView): string {
 }
 
 // ---------- People tab ----------
+/** Who comes out with you (Milestone 7). */
+function followersPanel(state: GameState): string {
+  const p = state.player!;
+  const d = toDate(state.time).dayIndex;
+  const rows = p.followers.map((f) => {
+    const n = npcById(state, f.npc);
+    if (!n) return "";
+    const ft = fighterOf(n);
+    const status = n.injured > 0 ? `<span class="bad">hurt (${n.injured} days)</span>` : n.sick > 0 ? `<span class="bad">sick</span>` : "ready";
+    const pay = f.kind === "hired" ? (d > f.paidUntil ? `<span class="bad">wages ${d - f.paidUntil} days late</span>` : `paid ${f.paidUntil - d + 1} more days`) : "a friend";
+    return `<tr><td><b>${esc(fullName(n))}</b><div class="fine">${esc(ft ? `${STYLES[ft.style].name} ${ft.level}` : "no fighter")} · ${status}${seaHint(n) ? ` · ${esc(seaHint(n)!)}` : ""}</div></td>
+      <td>${bar(f.morale / 100, `morale ${Math.round(f.morale)}`)}<div class="fine">${pay}</div></td>
+      <td><select data-order="${n.id}">${(["fight", "guard", "back"] as const).map((o) => `<option value="${o}" ${f.order === o ? "selected" : ""}>${{ fight: "Attack", guard: "Guard me", back: "Stay back" }[o]}</option>`).join("")}</select></td>
+      <td class="btns">${f.kind === "hired" ? `<button class="mini" data-pay="${n.id}" ${p.money < f.wage ? "disabled" : ""}>Pay a week (${f.wage} b)</button>` : ""}<button class="mini" data-dismiss="${n.id}">Send home</button></td></tr>`;
+  }).join("");
+  return `<section class="panel"><h2>With you <span class="fine">(${p.followers.length} of ${MAX_FOLLOWERS})</span></h2>
+    ${rows ? `<table class="table">${rows}</table>` : ""}
+    <p class="fine">Close friends will come out to the island with you for nothing; anyone else you can hire by the week (talk to them). They fight beside you, can get hurt or killed, and remember what you do. Orders: attack, guard you (enemies go for them more, you're harder to hit), or stay back (they don't fight).</p>
+  </section>`;
+}
+
 export function peopleTab(state: GameState): string {
   const pp = state.people;
   const pol = pp.policy;
@@ -155,6 +180,7 @@ export function peopleTab(state: GameState): string {
   }).join("");
   const total = living(state).length;
   return `<div class="people-grid">
+    ${followersPanel(state)}
     <section class="panel">
       <h2>People you know <span class="fine">(${known.length} of ${total})</span></h2>
       <p class="fine">Talk to people where they are. Learn their routines by asking about them. Friends ask for personal favours; doing them is the only way to become close friends. People much stronger than you won't take you seriously.</p>
@@ -186,4 +212,14 @@ export function eventModal(e: PendingEvent, more: number): string {
     <p>${esc(e.text)}</p>
     <div class="row gap"><button id="event-ok" class="primary">OK${more ? ` (${more} more)` : ""}</button>${more ? `<button id="event-all">Dismiss all</button>` : ""}</div>
   </section></div>`;
+}
+
+export function wireFollowers(root: ParentNode, message: (lines: string[]) => void): void {
+  const s = app.state;
+  if (!s?.player) return;
+  root.querySelectorAll<HTMLSelectElement>("[data-order]").forEach((sel) => {
+    sel.onchange = () => app.change(() => setOrder(s, Number(sel.dataset.order), sel.value as Order));
+  });
+  onClickAll(root, "[data-pay]", (el) => app.change(() => message([payWages(s, Number(el.dataset.pay))])));
+  onClickAll(root, "[data-dismiss]", (el) => app.change(() => message([dismiss(s, Number(el.dataset.dismiss))])));
 }

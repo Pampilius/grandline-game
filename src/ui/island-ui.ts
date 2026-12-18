@@ -199,6 +199,7 @@ function fightModal(state: GameState): string {
       <p class="fine">Turn ${f.turn} · Range: <b>${esc(RANGE_NAMES[f.range])}</b> · ${esc(w ? gearDef(w).name : "Bare hands")}${w && gearDef(w).ammo ? ` (${p.combat.ammo[gearDef(w).ammo!] ?? 0} ${esc(AMMO[gearDef(w).ammo!].name.toLowerCase())})` : ""}${f.stance ? ` · ${esc((MOVES[f.stance] as MoveDef).name)}` : ""}${f.down ? " · <b>You're down</b>" : ""}</p></div></header>
     <div class="ranges">${RANGES.map((r) => `<span class="${r === f.range ? "on" : ""}">${esc(RANGE_NAMES[r])}</span>`).join("")}</div>
     <div class="foes">${foes}</div>
+    ${f.allies?.length ? `<div class="allies fine">With you: ${f.allies.map((a) => `<span class="ally ${a.out ? "out" : ""}"><b>${esc(a.name)}</b> ${a.out ? esc(a.out === "down" ? "down" : a.out) : bar(Math.max(0, a.hp) / a.maxHp, `${Math.max(0, Math.round(a.hp))}`)}</span>`).join(" ")}</div>` : ""}
     <div class="you-fight">
       <span>Stamina ${bar(Math.max(0, f.stamina) / f.maxStamina, `${Math.round(f.stamina)} / ${f.maxStamina}`)}</span>
       <span>Momentum <b>${"●".repeat(f.momentum)}${"○".repeat(5 - f.momentum)}</b></span>

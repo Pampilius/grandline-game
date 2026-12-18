@@ -164,6 +164,7 @@ export function createPlayer(state: GameState, c: CreationChoices, rng: Rng): Pl
     boosters: {},
     buffs: [],
     building: newBuilding(),
+    followers: [],
     map: null,
     fight: null,
     encounter: null,

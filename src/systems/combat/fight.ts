@@ -1,3 +1,4 @@
+import { alliesFor, alliesTurn, guardBonus, hitAlly, pickAllyTarget } from "../people/followers";
 import { boostFlat } from "../growth/boosters";
 // Turn-based combat v1 (design 05 §4): distance bands, stamina, momentum, moves, hit
 // locations, damage into the real health system, morale, odds. Brawler and Swordsman.
@@ -145,6 +146,8 @@ export function oddsEstimate(state: GameState, g: Group): string {
 export function act(state: GameState, rng: Rng, f: FightState, choice: FightOption, target = 0): void {
   const p = state.player!;
   if (f.result) return;
+  // Your followers join real fights out on the island (not spars).
+  if (f.turn === 0 && !f.allies && !f.spar) f.allies = alliesFor(state);
   f.turn++;
   // Ambushed: they strike before you can act.
   if (f.turn === 1 && f.opener === "them") {
@@ -187,6 +190,7 @@ export function act(state: GameState, rng: Rng, f: FightState, choice: FightOpti
       return;
   }
   if (f.result) return;
+  if (f.allies?.length) alliesTurn(f, rng);
   // Enemies' turns (caught by surprise, they lose the first one).
   if (!(f.turn === 1 && f.opener === "you")) for (const i of activeFoes(f)) foeTurn(state, rng, f, i);
   endOfTurn(state, f);
@@ -404,6 +408,9 @@ function foeTurn(state: GameState, rng: Rng, f: FightState, i: number): void {
       (f.seen ??= []).push(mv);
     }
   }
+  // They may go for one of your people instead.
+  const ally = f.allies?.length ? pickAllyTarget(f, rng) : null;
+  if (ally) { hitAlly(f, ally, foe.name, atk.name, atk.power * (def.human ? 1.05 : def.str) * 2, (foe.att ?? def.att) + atk.acc, rng); return; }
   const w = weaponOf(p);
   const wdef = w ? gearDef(w) : null;
   const stance = f.stance ? (MOVES[f.stance] as MoveDef) : null;
@@ -413,6 +420,7 @@ function foeTurn(state: GameState, rng: Rng, f: FightState, i: number): void {
   const arm = armourOf(p);
   if (arm) dfn -= (gearDef(arm).agiPenalty ?? 0) * 2;
   if (f.defending) dfn += 15;
+  dfn += guardBonus(f);
   if (f.fearless) dfn += f.fearless.bonus;
   if (p.map && isNight(state)) dfn += [0, 0, 5, 10][talent(p, "nightOwl")]!;
   if (f.down) dfn -= 15;

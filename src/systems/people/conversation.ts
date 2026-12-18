@@ -1,3 +1,4 @@
+import { askAboutSea, dismiss, isFollower, recruit, recruitBlocker, wageFor } from "./followers";
 // The conversation menu (design 07 §7): what you can say to someone right now, and doing it.
 // Talking takes a minute or two of game time.
 import type { GoodId } from "../../data/goods";
@@ -12,7 +13,7 @@ import {
 import type { Npc } from "./types";
 import { fighterOf, lessonBlocker, lessonName, lessonsFrom, sparBlocker, startSpar, takeLesson } from "../growth/mentors";
 
-export type TalkKind = "chat" | "self" | "other" | "rumours" | "gift" | "help" | "insult" | "accept" | "decline" | "complete" | "lesson" | "spar";
+export type TalkKind = "chat" | "self" | "other" | "rumours" | "gift" | "help" | "insult" | "accept" | "decline" | "complete" | "lesson" | "spar" | "follow" | "hire" | "dismiss" | "sea";
 
 export interface TalkOption {
   kind: TalkKind;
@@ -36,6 +37,12 @@ export function talkOptions(state: GameState, n: Npc): TalkOption[] {
     const lessons = lessonsFrom(state, n);
     if (lessons.length) add("lesson", `Ask for a lesson… (${lessons.map(lessonName).join(", ")})`, lessons.every((l) => lessonBlocker(state, n, l)) ? lessonBlocker(state, n, lessons[0]!) : null);
     if (fighterOf(n)) add("spar", "Ask to spar", sparBlocker(state, n));
+    if (isFollower(state, n)) add("dismiss", "Tell them to go home");
+    else {
+      if (c >= 25) add("follow", "Ask them to come out with you", recruitBlocker(state, n, "friend"));
+      add("hire", `Hire them to come with you (${wageFor(n)} b a week)`, recruitBlocker(state, n, "hired"));
+    }
+    add("sea", "Would you ever go to sea?", c < 25 ? "You'd need to be friends to ask that." : null);
     const q = n.player.quest;
     if (q?.status === "offered") {
       add("accept", `Accept their favour: ${questSummary(state, n)}`);
@@ -77,6 +84,14 @@ export function converse(state: GameState, rng: Rng, npcId: number, kind: TalkKi
       const adv = advancePlayer(state, rng, 120, { kind: "train", effort: l.kind === "style" ? 1.6 : 0.9 });
       return { ...r, advance: adv };
     }
+    case "follow":
+    case "hire": {
+      const text = recruit(state, n, kind === "follow" ? "friend" : "hired");
+      r = { lines: [{ who: "you", text: kind === "follow" ? "Come out to the island with me?" : `I'll pay you ${wageFor(n)} b a week to come with me.` }, { who: "them", text }], minutes: 0 };
+      break;
+    }
+    case "dismiss": r = { lines: [{ who: "note", text: dismiss(state, n.id) }], minutes: 0 }; break;
+    case "sea": r = { lines: [{ who: "you", text: "Would you ever go to sea? For real, I mean." }, { who: "them", text: askAboutSea(state, n) }], minutes: 0 }; break;
     case "spar":
       state.player.fight = startSpar(state, n);
       r = { lines: [{ who: "them", text: "Alright. Don't cry if I knock you down." }], minutes: 0 };

@@ -1,3 +1,4 @@
+import type { Follower } from "../people/followers";
 import type { BuildingState } from "../building/base";
 import type { BoosterId } from "../../data/boosters";
 import type { Buff } from "../growth/boosters";
@@ -111,6 +112,8 @@ export interface Player {
   buffs: Buff[];
   /** Caches and bases you've built (Milestone 7). */
   building: BuildingState;
+  /** Up to 2 people who come out with you (Milestone 7). */
+  followers: Follower[];
 }
 
 export type ActivityKind = "idle" | "sleep" | "work" | "train" | "travel" | "social" | "study" | "rest";

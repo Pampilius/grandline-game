@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.6.3 — 2026-12-18 — Milestone 7, part 3: Followers
+- **Up to 2 people can come out to the island with you.** Close friends come for nothing ("Ask
+  them to come out with you"); anyone else you can **hire by the week** (talk to them; paid up
+  front). Proud people won't be hired by a kid; cautious ones need to trust you with their life.
+- **They fight beside you** on loose orders: **attack**, **guard you** (enemies go for them more and
+  you're harder to hit) or **stay back**. Enemies turn on them too; they get hurt (days to
+  recover) or killed. Win together and they get tougher and closer to you. Run and leave them,
+  and they remember.
+- **A follower on their feet drags you away** from animals that would have killed you.
+- A party is a harder target: bandits and packs think twice.
+- **Wages:** pay weekly on the People tab. Late pay drops morale; a week unpaid and they quit (some
+  help themselves to your money on the way out). Friends drift off if the friendship fades.
+- **"Would you ever go to sea?"**: ask a friend and you'll learn whether they'd ever be a pirate
+  (eager, open, settled here, unwilling, or dead against it). It shows on the People tab.
+- The People tab shows who's with you, their state, morale, pay and orders. Debug: two followers.
+  Saves load.
+
 ## v0.6.2 — 2026-12-18 — Milestone 7, part 2: Building
 - **The building ladder**, on the island map: a **hidden cache** (up to 3) → a **lean-to camp** →
   a **treehouse** (in the woods; most animals can't reach you) → a **hut** → a **cabin with

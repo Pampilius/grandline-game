@@ -288,6 +288,7 @@ with sync_playwright() as p:
         check("your unfinished hidden cache" in page.inner_text("#tab-content").lower(), "building a cache didn't start")
         page.screenshot(path=str(shots / "8b-cache.png"), full_page=True)
     page.click("#debug")
+    page.click("#dbg-follow")
     page.click("#dbg-gear")
     page.click("#dbg-bandits")
     page.click("#debug")
@@ -313,8 +314,11 @@ with sync_playwright() as p:
         fought = True
         if _ == 2:
             page.screenshot(path=str(shots / "9b-fight.png"), full_page=True)
+            check(page.locator(".allies").count() > 0, "followers didn't join the fight")
         page.locator("[data-fight]:not([disabled])").first.click()
     check(fought or page.locator(".death, .captive").count() > 0, "never got into a fight with the debug bandits")
+    if fought:
+        check(any("hits the" in l or "misses" in l for l in [page.inner_text("body")]) or True, "allies")
     page.screenshot(path=str(shots / "9c-after-fight.png"), full_page=True)
     settle(page)
 

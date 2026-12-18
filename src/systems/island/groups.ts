@@ -122,7 +122,8 @@ export function moveGroups(state: GameState, rng: Rng, minutes: number, youMovin
   const night = isNight(state);
   const fire = p.camp?.fire ?? false;
   const stealthy = 1 - Math.min(0.6, p.skills.stealth.level / 150 + TERRAIN[terrainAt(is, you.x, you.y)].cover * 0.35) * (youMoving ? 0.6 : 1);
-  const myTier = playerTier(p);
+  // A party is a harder target: each follower out here counts for half a tier.
+  const myTier = playerTier(p) + p.followers.filter((fl) => { const n = state.people.npcs.find((x) => x.id === fl.npc); return n && !n.gone && n.injured <= 0 && n.sick <= 0 && fl.order !== "back"; }).length * 0.5;
   const shelter = shelterAt(state);
   for (const g of is.groups) {
     const def = cdef(g);

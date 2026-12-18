@@ -1,3 +1,4 @@
+import type { Ally } from "../people/followers";
 import type { TalentId } from "../../data/talents";
 // Fight, encounter and capture state (design 05 §4, 11 §4, 14 §1–2). JSON-serializable.
 import type { CreatureId } from "../../data/creatures";
@@ -86,6 +87,8 @@ export interface FightState {
   /** Active talents already used this fight; Fearless turns left. */
   usedTalents?: TalentId[];
   fearless?: { turns: number; bonus: number };
+  /** Your followers fighting beside you. */
+  allies?: Ally[];
   /** Moves you saw them use (insight checks afterwards). */
   seen?: MoveId[];
 }

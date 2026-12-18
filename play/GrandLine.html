@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.6.2</title>
+<title>Grand Line v0.6.3</title>
 <style>:root {
   --bg: #0f1a24;
   --panel: #172636;
@@ -1701,7 +1701,7 @@ button.move { border-color: #5d7a9a; }
   };
 
   // src/core/state.ts
-  var SAVE_VERSION = 13;
+  var SAVE_VERSION = 14;
   var PRICE_MIN_FACTOR = 0.3;
   var PRICE_MAX_FACTOR = 3.5;
   var LOG_LIMIT = 400;
@@ -1808,6 +1808,15 @@ button.move { border-color: #5d7a9a; }
       if (bad(pl.body.protein) || pl.body.protein < 0 || pl.body.protein > 1) p.push("protein invalid");
       for (const b3 of pl.buffs) if (!(b3.id in BOOSTERS) || bad(b3.until)) p.push(`buff ${b3.id} invalid`);
       for (const [k, v2] of Object.entries(pl.boosters)) if (!(k in BOOSTERS) || bad(v2) || v2 < 0) p.push(`booster ${k} invalid`);
+      if (!pl.followers) p.push("no followers list");
+      else {
+        if (pl.followers.length > 2) p.push("too many followers");
+        for (const f of pl.followers) {
+          const n = state.people.npcs.find((x) => x.id === f.npc);
+          if (!n) p.push(`follower ${f.npc} missing`);
+          if (bad(f.morale) || bad(f.wage)) p.push(`follower ${f.npc} invalid`);
+        }
+      }
       if (!pl.building) p.push("no building state");
       else for (const b3 of pl.building.bases) {
         if (bad(b3.condition) || b3.condition < 0 || b3.condition > 100) p.push(`base ${b3.id} condition invalid`);
@@ -2631,8 +2640,8 @@ button.move { border-color: #5d7a9a; }
     a.ties.push({ id: b2.id, kind, score });
     b2.ties.push({ id: a.id, kind: reverse[kind], score: Math.max(-100, Math.min(100, Math.round(score * (0.8 + (a.id * 7 + b2.id * 13) % 5 / 10)))) });
   }
-  function ageOf(n, day3) {
-    return Math.floor((day3 - n.born) / DAYS_PER_YEAR);
+  function ageOf(n, day4) {
+    return Math.floor((day4 - n.born) / DAYS_PER_YEAR);
   }
   function makeSocialTies(g) {
     const { rng } = g;
@@ -3424,7 +3433,7 @@ button.move { border-color: #5d7a9a; }
     const job = PARENT_JOB[p.background];
     if (!job) return;
     const rng = createRng((state.seed ^ 262214117 ^ p.name.length * 7919) >>> 0);
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     const family = rng.pick(FAMILY_NAMES);
     const cls = PROFESSIONS[job].cls;
     const make = (sex, age, prof, closeness) => {
@@ -3433,7 +3442,7 @@ button.move { border-color: #5d7a9a; }
         first: rng.pick(sex === "m" ? MALE_NAMES : FEMALE_NAMES),
         family,
         sex,
-        born: day3 - Math.round(age * DAYS_PER_YEAR + rng.int(0, DAYS_PER_YEAR - 1)),
+        born: day4 - Math.round(age * DAYS_PER_YEAR + rng.int(0, DAYS_PER_YEAR - 1)),
         household: PLAYER_HOUSEHOLD,
         home: "lanes",
         profession: prof,
@@ -3581,37 +3590,37 @@ button.move { border-color: #5d7a9a; }
     if (!n.alive || n.gone) return null;
     const d = toDate(time);
     const hour = d.hour;
-    const day3 = d.dayIndex;
+    const day4 = d.dayIndex;
     const v = state.village;
     const pol = state.people.policy;
     const home = n.home;
     if (n.sick > 0 || n.injured > 0) return { at: home, doing: "sick" };
-    const age = ageOf(n, day3);
+    const age = ageOf(n, day4);
     const lateOwl = n.haunts.includes("tavern") && age >= 18;
     const bed = n.profession === "baker" ? [19, 2] : n.profession === "fisher" ? [21, 4] : lateOwl ? [1, 6] : age < 16 ? [21, 6] : [22, 5];
     const working = workHours(n);
     const workAt = workplaceOf(n, v);
-    const isRest = day3 % 7 === restDay(n);
-    const strike = n.profession ? (pol.strikes[n.profession] ?? -1) > day3 : false;
+    const isRest = day4 % 7 === restDay(n);
+    const strike = n.profession ? (pol.strikes[n.profession] ?? -1) > day4 : false;
     if (working && workAt && !isRest && inRange(hour, working)) {
       const weatherOff = state.weather.kind === "Storm" && (n.profession === "fisher" || n.profession === "sailor" || n.profession === "dockhand");
       if (strike) return { at: "square", doing: "strike" };
       if (!weatherOff) return { at: workAt, doing: "working" };
     }
     if (inRange(hour, bed)) {
-      if (lateOwl && (hour >= 22 || hour < 1) && v.locations.includes("tavern") && pol.curfewUntil <= day3) return { at: "tavern", doing: "leisure" };
+      if (lateOwl && (hour >= 22 || hour < 1) && v.locations.includes("tavern") && pol.curfewUntil <= day4) return { at: "tavern", doing: "leisure" };
       return { at: home, doing: "sleeping" };
     }
-    if (pol.festivalDay === day3 && hour >= 11 && hour < 22) return { at: "square", doing: "festival" };
+    if (pol.festivalDay === day4 && hour >= 11 && hour < 22) return { at: "square", doing: "festival" };
     if (age < 15 && v.locations.includes("school") && !isRest && hour >= 8 && hour < 14 && (n.cls !== "poor" || pol.schoolFee === 0)) return { at: "school", doing: "school" };
-    if (isMarketDay(state, day3) && hour >= 8 && hour < 12 && hash(n.id, day3, 1) < 0.5 && v.locations.includes("market")) return { at: "market", doing: "leisure" };
+    if (isMarketDay(state, day4) && hour >= 8 && hour < 12 && hash(n.id, day4, 1) < 0.5 && v.locations.includes("market")) return { at: "market", doing: "leisure" };
     const block = Math.floor(hour / 2);
-    const r = hash(n.id, day3, block);
+    const r = hash(n.id, day4, block);
     const goOut = state.weather.kind === "Storm" ? 0.15 : state.weather.kind === "Rain" ? 0.45 : 0.7;
     if (r < goOut && n.haunts.length) {
-      const spot = n.haunts[Math.floor(hash(n.id, day3, block, 7) * n.haunts.length)] ?? n.haunts[0];
+      const spot = n.haunts[Math.floor(hash(n.id, day4, block, 7) * n.haunts.length)] ?? n.haunts[0];
       const def = LOCATIONS[spot];
-      if (v.locations.includes(spot) && isOpen(def, hour, isMarketDay(state, day3))) return { at: spot, doing: "leisure" };
+      if (v.locations.includes(spot) && isOpen(def, hour, isMarketDay(state, day4))) return { at: spot, doing: "leisure" };
     }
     return { at: home, doing: "home" };
   }
@@ -3831,13 +3840,13 @@ button.move { border-color: #5d7a9a; }
   function chat(state, rng, n) {
     const p = state.player;
     const r = { lines: [], minutes: 1 };
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     const w = whereIs(state, n);
     if (!n.player.met) {
       n.player.met = true;
       say(r, "them", line(state, rng, n, "intro"));
       changeCloseness(n, 3 * Math.max(0.3, gapFactor(state, n)));
-      n.player.lastTalkDay = day3;
+      n.player.lastTalkDay = day4;
       n.player.talksToday++;
       deed(state, "sociable", 0.4, witnesses(state, n));
       addLog(state, "you", `You met ${fullName(n)}, the ${jobName(n)}.`);
@@ -3867,7 +3876,7 @@ button.move { border-color: #5d7a9a; }
       say(r, "note", `You and ${n.first} won't get any closer just by talking. ${n.player.quest ? "Their personal favour" : "Something real"} would change that.`);
     }
     n.player.talksToday++;
-    n.player.lastTalkDay = day3;
+    n.player.lastTalkDay = day4;
     trainSkill(p, "persuasion", 0.15, state.time, 10);
     trainAttribute(p, "charisma", 0.1, state.time, 15);
     if (p.hidden.personality === "gregarious" || p.hidden.personality === "cheerful") p.needs.stress = Math.max(0, p.needs.stress - 1);
@@ -3996,14 +4005,14 @@ button.move { border-color: #5d7a9a; }
   function askForHelp(state, rng, n) {
     const p = state.player;
     const r = { lines: [], minutes: 2 };
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     const last = n.player.memories.find((m) => m.startsWith("helped:"));
     const lastDay = last ? Number(last.split(":")[1]) : -99;
     if (n.player.closeness < 25) {
       say(r, "note", `You don't know ${n.first} well enough to ask for help.`);
       return r;
     }
-    if (day3 - lastDay < 7) {
+    if (day4 - lastDay < 7) {
       say(r, "them", "Again? I helped you just the other day.");
       changeCloseness(n, -2);
       return r;
@@ -4025,7 +4034,7 @@ button.move { border-color: #5d7a9a; }
     say(r, "note", `${n.first} gave you ${amount} b.`);
     changeCloseness(n, -1);
     n.player.memories = n.player.memories.filter((m) => !m.startsWith("helped:"));
-    n.player.memories.push(`helped:${day3}`);
+    n.player.memories.push(`helped:${day4}`);
     return r;
   }
   function insult(state, rng, n) {
@@ -4139,7 +4148,7 @@ button.move { border-color: #5d7a9a; }
     const q = n.player.quest;
     if (!q || !questReady(state, n)) return r;
     const h = q.hook;
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     if (h.kind === "deliver") {
       p.inventory[h.good] = (p.inventory[h.good] ?? 0) - h.qty;
       if ((p.inventory[h.good] ?? 0) < 0.01) delete p.inventory[h.good];
@@ -4147,7 +4156,7 @@ button.move { border-color: #5d7a9a; }
     if (h.kind === "money") {
       p.money -= h.amount;
       n.money += h.amount;
-      if (h.repay) q.repayDay = day3 + 14;
+      if (h.repay) q.repayDay = day4 + 14;
     }
     if (h.kind === "learnFact") {
       const t = q.target !== null ? npcById(state, q.target) : void 0;
@@ -4172,7 +4181,7 @@ button.move { border-color: #5d7a9a; }
     void rng;
     return r;
   }
-  function questsDaily(state, rng, day3) {
+  function questsDaily(state, rng, day4) {
     const p = state.player;
     if (!p || p.dead) return;
     for (const n of state.people.npcs) {
@@ -4189,15 +4198,15 @@ button.move { border-color: #5d7a9a; }
           continue;
         }
       }
-      if (q.status === "offered" && day3 - q.since > 10) n.player.quest = null;
-      if (q.status === "active" && day3 - q.since > 40) {
+      if (q.status === "offered" && day4 - q.since > 10) n.player.quest = null;
+      if (q.status === "active" && day4 - q.since > 40) {
         q.status = "failed";
         changeCloseness(n, -10);
         deed(state, "unreliable", 3, [n.id, ...n.ties.map((t) => t.id).slice(0, 3)], n);
         addLog(state, "you", `${fullName(n)} has given up on the favour you promised.`);
         state.people.events.push({ title: "A broken promise", text: `${fullName(n)} waited for you to ${questSummary(state, n)}. They've stopped waiting.`, t: state.time });
       }
-      if (q.status === "done" && q.hook.kind === "money" && q.hook.repay && q.repayDay !== void 0 && !q.repaid && day3 >= q.repayDay) {
+      if (q.status === "done" && q.hook.kind === "money" && q.hook.repay && q.repayDay !== void 0 && !q.repaid && day4 >= q.repayDay) {
         q.repaid = true;
         const shifty = ["cunning", "greedy", "reckless", "lazy"].includes(n.personality) ? 0.35 : 0.05;
         if (rng.chance(shifty) || n.money < q.hook.amount) {
@@ -5825,7 +5834,10 @@ button.move { border-color: #5d7a9a; }
     const night = isNight(state);
     const fire2 = p.camp?.fire ?? false;
     const stealthy = 1 - Math.min(0.6, p.skills.stealth.level / 150 + TERRAIN[terrainAt(is, you.x, you.y)].cover * 0.35) * (youMoving ? 0.6 : 1);
-    const myTier = playerTier(p);
+    const myTier = playerTier(p) + p.followers.filter((fl) => {
+      const n = state.people.npcs.find((x) => x.id === fl.npc);
+      return n && !n.gone && n.injured <= 0 && n.sick <= 0 && fl.order !== "back";
+    }).length * 0.5;
     const shelter = shelterAt(state);
     for (const g of is.groups) {
       const def = cdef(g);
@@ -5943,13 +5955,13 @@ button.move { border-color: #5d7a9a; }
   var DEED_DELAY = [1, 2];
   function addDeed(state, d, delay = 1) {
     const b2 = state.board;
-    const day3 = toDate(state.time).dayIndex;
-    b2.deeds.push({ ...d, id: b2.nextId++, day: day3, shown: day3 + delay });
+    const day4 = toDate(state.time).dayIndex;
+    b2.deeds.push({ ...d, id: b2.nextId++, day: day4, shown: day4 + delay });
     if (b2.deeds.length > 100) b2.deeds.splice(0, b2.deeds.length - 100);
   }
   function visibleDeeds(state) {
-    const day3 = toDate(state.time).dayIndex;
-    return state.board.deeds.filter((d) => d.shown <= day3).slice().reverse();
+    const day4 = toDate(state.time).dayIndex;
+    return state.board.deeds.filter((d) => d.shown <= day4).slice().reverse();
   }
   function addKill(state, who, n = 1) {
     const k = String(who);
@@ -6006,9 +6018,9 @@ button.move { border-color: #5d7a9a; }
   }
   var ADVENTURER_PROFS = ["hunter", "guard", "woodcutter", "sailor", "marine"];
   function adventurers(state) {
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     return living(state).filter((n) => {
-      const age = ageOf(n, day3);
+      const age = ageOf(n, day4);
       if (age < 15 || age > 60 || n.sick || n.injured || n.household === 0) return false;
       if (n.id === state.board.rival) return true;
       if (n.profession && ADVENTURER_PROFS.includes(n.profession)) return true;
@@ -6020,7 +6032,7 @@ button.move { border-color: #5d7a9a; }
   }
   function outingsDaily(state, rng) {
     const pool = adventurers(state);
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     for (const n of pool) {
       if (!rng.chance(n.id === state.board.rival ? 0.12 : 0.04)) continue;
       const t = npcTier2(n);
@@ -6041,9 +6053,9 @@ button.move { border-color: #5d7a9a; }
           state.board.lots.push({ id: state.board.nextId++, item: { kind: "gear", item }, seller: n.id, sellerName: fullName(n), start: Math.round(itemValue(item) * 0.4), value: itemValue(item) });
         }
       } else if (rng.chance(gap < 0 ? 0.5 : 0.25)) {
-        if (gap < 0 && rng.chance(0.25) && ageOf(n, day3) >= 18) {
+        if (gap < 0 && rng.chance(0.25) && ageOf(n, day4) >= 18) {
           n.alive = false;
-          n.gone = { day: day3, why: `was killed by ${def.plural} while hunting` };
+          n.gone = { day: day4, why: `was killed by ${def.plural} while hunting` };
           if (n.role) {
             delete state.people.roles[n.role];
             n.role = null;
@@ -6091,9 +6103,9 @@ button.move { border-color: #5d7a9a; }
     void lost;
   }
   function fenceDaily(state, rng) {
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     for (const l of state.board.lost) {
-      if ((l.holder.kind === "site" || l.holder.kind === "group") && day3 - l.posted > 30 && rng.chance(0.05)) {
+      if ((l.holder.kind === "site" || l.holder.kind === "group") && day4 - l.posted > 30 && rng.chance(0.05)) {
         const h = l.holder;
         if (h.kind === "site") {
           const s = state.island.sites.find((x) => x.id === h.id);
@@ -6110,10 +6122,10 @@ button.move { border-color: #5d7a9a; }
   }
   function rankingsMonthly(state) {
     const b2 = state.board;
-    const day3 = toDate(state.time).dayIndex;
-    const month = Math.floor(day3 / DAYS_PER_SEASON);
-    const deedScore = (id) => b2.deeds.filter((d) => d.whoId === id && day3 - d.day < 120 && d.kind !== "enemy").reduce((s, d) => s + Math.max(1, d.tier), 0);
-    const entries = living(state).filter((n) => ageOf(n, day3) >= 14).map((n) => ({
+    const day4 = toDate(state.time).dayIndex;
+    const month = Math.floor(day4 / DAYS_PER_SEASON);
+    const deedScore = (id) => b2.deeds.filter((d) => d.whoId === id && day4 - d.day < 120 && d.kind !== "enemy").reduce((s, d) => s + Math.max(1, d.tier), 0);
+    const entries = living(state).filter((n) => ageOf(n, day4) >= 14).map((n) => ({
       name: fullName(n),
       id: n.id,
       score: Math.round(powerRating(n.attributes, n.skills) + deedScore(n.id) * 5)
@@ -6130,7 +6142,7 @@ button.move { border-color: #5d7a9a; }
       const n = id >= 0 ? npcById(state, id) : void 0;
       return { name: id === -1 ? p?.name ?? "You" : n ? fullName(n) : "someone", id, kills: v };
     }).sort((a, c2) => c2.kills - a.kills).slice(0, 5);
-    const finds = b2.deeds.filter((d) => d.kind === "find" && day3 - d.day <= DAYS_PER_SEASON).map((d) => `${d.who} ${d.what}`).slice(-5);
+    const finds = b2.deeds.filter((d) => d.kind === "find" && day4 - d.day <= DAYS_PER_SEASON).map((d) => `${d.who} ${d.what}`).slice(-5);
     b2.rankings.push({ month, strongest: entries.slice(0, 6), hunters, finds });
     if (b2.rankings.length > 6) b2.rankings.shift();
     b2.kills = {};
@@ -6158,10 +6170,10 @@ button.move { border-color: #5d7a9a; }
       const r2 = npcById(state, b2.rival);
       if (r2 && r2.alive && !r2.gone) return r2;
     }
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     const p = state.player;
     if (!p) return null;
-    const pool = living(state).filter((n) => n.household !== 0 && ageOf(n, day3) >= 13 && ageOf(n, day3) <= 18);
+    const pool = living(state).filter((n) => n.household !== 0 && ageOf(n, day4) >= 13 && ageOf(n, day4) <= 18);
     pool.sort((a, c2) => score(c2) - score(a));
     const r = pool[0] ?? null;
     b2.rival = r?.id ?? null;
@@ -6218,6 +6230,409 @@ button.move { border-color: #5d7a9a; }
   function playerHasLost(state, lostId) {
     const l = state.board.lost.find((x) => x.id === lostId);
     return !!l && !!state.player?.combat.gear.some((g) => g.uid === l.item.uid);
+  }
+
+  // src/systems/growth/mentors.ts
+  var FIGHTER_STYLE = {
+    guard: "swordsman",
+    marine: "swordsman",
+    woodcutter: "swordsman",
+    butcher: "swordsman",
+    hunter: "sniper",
+    dockhand: "brawler",
+    labourer: "brawler",
+    miner: "brawler",
+    smith: "brawler",
+    sailor: "brawler",
+    saltworker: "brawler"
+  };
+  var FIGHTER_PROF = {
+    guard: "sabre",
+    marine: "sabre",
+    woodcutter: "axe",
+    butcher: "knife",
+    hunter: "bow"
+  };
+  function hash2(a, b2) {
+    let h = a * 2654435761;
+    for (let i = 0; i < b2.length; i++) h = Math.imul(h ^ b2.charCodeAt(i), 16777619);
+    return (h >>> 0) % 1e3;
+  }
+  function fighterOf(n) {
+    if (n.fighter) return n.fighter;
+    const style = n.profession ? FIGHTER_STYLE[n.profession] : void 0;
+    if (!style) return null;
+    const pr = powerRating(n.attributes, n.skills);
+    const level = Math.max(1, Math.min(40, Math.round((pr - 6) / 2.2)));
+    const tier = maxMoveTier(level);
+    const moves = MOVE_IDS.filter((m) => {
+      const d = MOVES[m];
+      if (d.style !== style || d.tier > tier) return false;
+      if (START_MOVES.includes(m)) return true;
+      if (d.profs && !d.profs.includes(FIGHTER_PROF[n.profession] ?? "fists")) return false;
+      return (d.sources?.length ?? 0) > 0 && hash2(n.id, m) < 550;
+    });
+    return { style, level, moves, prof: FIGHTER_PROF[n.profession] ?? null };
+  }
+  function lessonName(l) {
+    return l.kind === "skill" ? SKILLS[l.skill].name : styleName(l.style);
+  }
+  function lessonsFrom(state, n) {
+    const p = state.player;
+    const out = [];
+    const skills = new Set(n.profession ? PROF_SKILLS[n.profession] ?? [] : []);
+    for (const sk of Object.keys(n.skills)) if ((n.skills[sk] ?? 0) >= 45) skills.add(sk);
+    for (const sk of skills) {
+      const lvl = Math.floor(n.skills[sk] ?? 0);
+      if (lvl >= 20 && lvl >= p.skills[sk].level + 8) out.push({ kind: "skill", skill: sk, level: lvl });
+    }
+    const f = fighterOf(n);
+    if (f && f.level >= p.combat.styles[f.style].level + 2) out.push({ kind: "style", style: f.style, level: f.level });
+    return out;
+  }
+  function lessonFee(n, l) {
+    return Math.round(6 + l.level * 0.4 + (n.personality === "greedy" ? 6 : 0));
+  }
+  var STRICT = ["diligent", "commanding", "ruthless", "proud", "traditional", "hotheaded"];
+  var GENTLE = ["compassionate", "calm", "cheerful", "generous", "forgiving", "humble"];
+  function lessonBlocker(state, n, l) {
+    const p = state.player;
+    const c2 = n.player.closeness;
+    const day4 = toDate(state.time).dayIndex;
+    if (ageOf(n, day4) < 16) return "They're just a kid themselves.";
+    if (n.player.lastLessonDay === day4) return "One lesson a day. Come back tomorrow.";
+    if (c2 < 5) return "They don't know you well enough to teach you.";
+    if (gapFactor(state, n) === 0 && c2 < 25) return "They don't take a kid like you seriously. Be their friend first.";
+    if (c2 < 25) {
+      if (n.personality === "proud" || n.personality === "traditional" || n.personality === "loner") return "They only teach people they trust. Be their friend first.";
+      const fee = lessonFee(n, l);
+      if (p.money < fee) return `They want ${fee} b for a lesson.`;
+    }
+    const w = whereIs(state, n);
+    if (w?.doing === "working" && l.kind === "style") return "Not while they're working.";
+    if (p.needs.energy < 20) return "You're too tired for a lesson.";
+    return null;
+  }
+  function takeLesson(state, rng, n, l) {
+    const p = state.player;
+    const day4 = toDate(state.time).dayIndex;
+    const out = [];
+    const friend = n.player.closeness >= 25;
+    if (!friend) {
+      const fee = lessonFee(n, l);
+      p.money -= fee;
+      n.money += fee;
+      out.push(`You pay ${n.first} ${fee} b.`);
+    }
+    n.player.lastLessonDay = day4;
+    const strict = STRICT.includes(n.personality);
+    const gentle = GENTLE.includes(n.personality);
+    const quality = (1.5 + Math.min(0.3, n.attributes.intelligence / 150) + (strict ? 0.2 : 0)) * (n.mood < 30 ? 0.8 : 1);
+    if (l.kind === "skill") {
+      const breaks = l.level >= 60 ? l.level : void 0;
+      const up = trainSkill(p, l.skill, 4 * quality * boostMult(p, state.time, "study"), state.time, l.level, breaks);
+      out.push(`${n.first} shows you how they do it. ${strict ? "Again. And again. No praise." : gentle ? "Patiently, step by step." : "Sharp, practical advice."}`);
+      if (up) out.push(`${SKILLS[l.skill].name} is now ${p.skills[l.skill].level}.`);
+    } else {
+      const f = fighterOf(n);
+      const xp = gainStyleXp(p, l.style, (25 + l.level * 1.5) * quality);
+      out.push(`${n.first} drills you in ${styleName(l.style)} until your arms shake. (+${Math.round(xp)} ${styleName(l.style)} XP)`);
+      if (f.prof) gainProf(p, f.prof, 1.5);
+      const teachable = f.moves.filter((m2) => !p.combat.moves[m2] && MOVES[m2].sources?.includes("mentor") && MOVES[m2].tier <= maxMoveTier(p.combat.styles[l.style].level));
+      const m = teachable[0];
+      if (m) {
+        const key = `teach:${m}`;
+        count(p, key);
+        const need = MOVES[m].tier >= 3 ? 5 : 3;
+        if ((p.combat.counters[key] ?? 0) >= need) {
+          learnMove(p, m);
+          out.push(`At last it clicks: ${n.first} has taught you ${MOVES[m].name}!`);
+        } else out.push(`${n.first} is teaching you ${MOVES[m].name}. (${p.combat.counters[key]} of ${need} lessons)`);
+      }
+      if (strict && rng.chance(0.1)) out.push(`${n.first} doesn't pull a punch: ${injure(p, rng, "bruise")}.`);
+      if (l.level >= 35 && n.player.closeness >= 55) {
+        const st = p.combat.styles[l.style];
+        count(p, `master:${l.style}`);
+        if ((p.combat.counters[`master:${l.style}`] ?? 0) >= 10 && (st.bonusCap ?? 0) < 10) {
+          st.bonusCap = 10;
+          out.push(`${n.first} looks at you for a long time. "You were never meant to get this far. Good. Let's go further." (Your ${styleName(l.style)} limit rises by 10.)`);
+        }
+      }
+    }
+    changeCloseness(n, 1 + (gentle ? 0.5 : 0));
+    return out;
+  }
+  function sparBlocker(state, n) {
+    const f = fighterOf(n);
+    const day4 = toDate(state.time).dayIndex;
+    if (!f) return "They don't fight.";
+    if (n.player.closeness < 5) return "They don't know you well enough.";
+    if (n.player.lastSparDay === day4) return "You've already sparred today.";
+    if (n.injured > 0 || n.sick > 0) return "They're in no state to fight.";
+    if (whereIs(state, n)?.doing === "working") return "Not while they're working.";
+    if (state.player.needs.energy < 25) return "You're too tired.";
+    return null;
+  }
+  function npcFoe(n) {
+    const f = fighterOf(n);
+    const lvl = f?.level ?? 1;
+    return {
+      name: n.first,
+      maxHp: 30 + n.attributes.toughness * 1.2,
+      att: 15 + n.attributes.agility + (n.skills.dodge ?? 0) * 0.5 + lvl * 0.8,
+      def: 12 + n.attributes.agility * 0.7 + (n.skills.dodge ?? 0) * 0.4 + lvl * 0.5,
+      power: 2 + n.attributes.strength / 7 + lvl * 0.06,
+      moves: f?.moves ?? []
+    };
+  }
+  function startSpar(state, n) {
+    const p = state.player;
+    n.player.lastSparDay = toDate(state.time).dayIndex;
+    return startFightWith(p, "villager", 1, null, { spar: { npc: n.id, why: "friendly" } }, npcFoe(n));
+  }
+  function insightChecks(p, f, rng) {
+    const out = [];
+    for (const m of new Set(f.seen ?? [])) {
+      const def = MOVES[m];
+      if (p.combat.moves[m] || !def.sources?.includes("insight")) continue;
+      if (def.tier > maxMoveTier(p.combat.styles[def.style].level)) continue;
+      const key = `insight:${m}`;
+      count(p, key);
+      const seen = p.combat.counters[key] ?? 1;
+      const chance = (0.06 + p.attributes.perception.level / 300 + p.attributes.intelligence.level / 400) * (1 + seen / 2) * (f.spar ? 1.5 : 1);
+      if (rng.chance(Math.min(0.9, chance))) {
+        learnMove(p, m);
+        out.push(`You watched how they did it, and you think you can do it too. You've learned ${def.name}!`);
+      } else if (seen === 1) out.push(`You notice how they used ${def.name}. If you see it again, you might work it out.`);
+    }
+    return out;
+  }
+
+  // src/systems/people/followers.ts
+  var MAX_FOLLOWERS = 2;
+  var day = (s) => toDate(s.time).dayIndex;
+  function isFollower(state, n) {
+    return state.player.followers.find((f) => f.npc === n.id);
+  }
+  function canCome(n) {
+    return !n.gone && n.injured <= 0 && n.sick <= 0;
+  }
+  function wageFor(n) {
+    const f = fighterOf(n);
+    const base2 = 18 + (f?.level ?? 0) * 2.5 + Math.max(0, n.attributes.strength + n.attributes.agility - 20) * 0.6;
+    return Math.round(base2 * (n.personality === "greedy" ? 1.4 : n.personality === "generous" ? 0.85 : 1));
+  }
+  function recruitBlocker(state, n, kind) {
+    const p = state.player;
+    const d = day(state);
+    if (isFollower(state, n)) return "They're already with you.";
+    if (p.followers.length >= MAX_FOLLOWERS) return `You can only bring ${MAX_FOLLOWERS} people along.`;
+    const age = ageOf(n, d);
+    if (age < 12) return "They're too young.";
+    if (age > 62) return "Their wandering days are over.";
+    if (n.role) return "They have the village to run.";
+    if (!canCome(n)) return "They're in no state to go anywhere.";
+    if (kind === "friend") {
+      if (n.player.closeness < 55) return "Only close friends will follow you around for nothing.";
+      if (n.personality === "cautious" && n.player.closeness < 70) return '"Out there? With you? Ask me again when I trust you with my life."';
+      return null;
+    }
+    if (age < 16) return "Too young to hire.";
+    if (n.player.closeness < 5) return "They don't know you.";
+    if (p.money < wageFor(n)) return `They want ${wageFor(n)} b a week, paid up front.`;
+    if (n.personality === "proud" && n.player.closeness < 25) return `"I'm not for sale. Not to a kid."`;
+    return null;
+  }
+  function recruit(state, n, kind) {
+    const p = state.player;
+    const why = recruitBlocker(state, n, kind);
+    if (why) return why;
+    const d = day(state);
+    const wage = kind === "hired" ? wageFor(n) : 0;
+    if (wage) {
+      p.money -= wage;
+      n.money += wage;
+    }
+    p.followers.push({ npc: n.id, kind, wage, paidUntil: d + 6, morale: kind === "friend" ? 80 : 60, order: "fight", joined: d });
+    n.player.memories.push(kind === "friend" ? "Agreed to come along with you" : `Hired by you for ${wage} b a week`);
+    return kind === "friend" ? `${n.first} grins. "About time you asked."` : `${n.first} pockets ${wage} b. "A week, then. Where are we going?"`;
+  }
+  function dismiss(state, npcId) {
+    const p = state.player;
+    const f = p.followers.find((x) => x.npc === npcId);
+    const n = npcById(state, npcId);
+    if (!f || !n) return "They're not with you.";
+    p.followers = p.followers.filter((x) => x !== f);
+    return `${n.first} heads home.`;
+  }
+  function payWages(state, npcId) {
+    const p = state.player;
+    const f = p.followers.find((x) => x.npc === npcId);
+    const n = npcById(state, npcId);
+    if (!f || !n || f.kind !== "hired") return "You don't pay them.";
+    if (p.money < f.wage) return `You need ${f.wage} b.`;
+    p.money -= f.wage;
+    n.money += f.wage;
+    f.paidUntil = Math.max(f.paidUntil, day(state)) + 7;
+    f.morale = Math.min(100, f.morale + 10);
+    return `You pay ${n.first} ${f.wage} b for another week.`;
+  }
+  function setOrder(state, npcId, order) {
+    const f = state.player.followers.find((x) => x.npc === npcId);
+    if (f) f.order = order;
+  }
+  function followersDaily(state, rng) {
+    const p = state.player;
+    if (!p) return [];
+    const out = [];
+    const d = day(state);
+    for (const f of [...p.followers]) {
+      const n = npcById(state, f.npc);
+      if (!n || n.gone) {
+        p.followers = p.followers.filter((x) => x !== f);
+        continue;
+      }
+      if (f.kind === "hired" && d > f.paidUntil) {
+        const late = d - f.paidUntil;
+        f.morale -= 8;
+        if (late === 1) out.push(`${n.first}'s wages are due (${f.wage} b).`);
+        if (late >= 7 || f.morale <= 10) {
+          p.followers = p.followers.filter((x) => x !== f);
+          changeCloseness(n, -10);
+          n.player.memories.push("You didn't pay what you owed");
+          if ((n.personality === "greedy" || n.personality === "cunning" || n.personality === "ruthless") && rng.chance(0.5) && p.money > 5) {
+            const take = Math.floor(p.money * 0.25);
+            p.money -= take;
+            out.push(`${n.first} quit over the unpaid wages, and ${take} b went missing from your things the same day.`);
+          } else out.push(`${n.first} quit: you didn't pay.`);
+          continue;
+        }
+      }
+      if (f.kind === "friend") f.morale = Math.max(0, Math.min(100, f.morale + (n.player.closeness >= 55 ? 1 : -3)));
+      if (f.morale <= 10) {
+        p.followers = p.followers.filter((x) => x !== f);
+        out.push(`${n.first} has had enough. They won't come out with you any more.`);
+      }
+    }
+    return out;
+  }
+  function alliesFor(state) {
+    const p = state.player;
+    if (!p.map) return [];
+    return p.followers.map((f) => ({ f, n: npcById(state, f.npc) })).filter((x) => !!x.n && canCome(x.n) && x.f.order !== "back").map(({ f, n }) => {
+      const s = npcFoe(n);
+      return { npc: n.id, name: n.first, hp: s.maxHp, maxHp: s.maxHp, att: s.att, def: s.def, power: s.power * 1.6, order: f.order, out: null, dealt: 0 };
+    });
+  }
+  function alliesTurn(f, rng) {
+    for (const a of f.allies ?? []) {
+      if (a.out) continue;
+      const targets = f.foes.map((x, i) => x.out ? -1 : i).filter((i) => i >= 0);
+      if (!targets.length) return;
+      const ti = rng.pick(targets);
+      const foe = f.foes[ti];
+      const def = CREATURES[foe.creature];
+      const att = a.att * (a.order === "guard" ? 0.8 : 1);
+      const chance = Math.max(0.05, Math.min(0.95, 0.55 + (att - (foe.def ?? def.def)) / 100));
+      if (!rng.chance(chance)) {
+        f.log.push(`${a.name} swings at the ${foe.name.toLowerCase()} and misses.`);
+        continue;
+      }
+      const dmg = Math.max(0.5, a.power * (0.8 + rng.next() * 0.4) * 2.2 - def.armour);
+      foe.hp -= dmg;
+      a.dealt += dmg;
+      f.log.push(`${a.name} hits the ${foe.name.toLowerCase()}: ${dmg.toFixed(0)} damage.`);
+      if (foe.hp <= 0 && !foe.out) {
+        foe.out = def.human && rng.chance(0.6) ? "ko" : "dead";
+        f.log.push(`The ${foe.name.toLowerCase()} goes down.`);
+      }
+    }
+  }
+  function pickAllyTarget(f, rng) {
+    const up = (f.allies ?? []).filter((a) => !a.out);
+    for (const a of up) if (rng.chance(a.order === "guard" ? 0.45 : 0.3)) return a;
+    return null;
+  }
+  function hitAlly(f, a, foeName, atkName, power, acc, rng) {
+    const chance = Math.max(0.05, Math.min(0.95, 0.5 + (acc - a.def) / 100));
+    if (!rng.chance(chance)) {
+      f.log.push(`The ${foeName.toLowerCase()} goes for ${a.name}, who dodges.`);
+      return;
+    }
+    const dmg = Math.max(0.5, power * (0.8 + rng.next() * 0.4));
+    a.hp -= dmg;
+    f.log.push(`The ${foeName.toLowerCase()} turns on ${a.name} (${atkName.replace(/^uses /, "")}): ${dmg.toFixed(0)} damage.`);
+    if (a.hp <= 0) {
+      a.out = "down";
+      f.log.push(`${a.name} is down!`);
+    }
+  }
+  function guardBonus(f) {
+    return (f.allies ?? []).filter((a) => !a.out && a.order === "guard").length * 6;
+  }
+  function alliesAfter(state, f, rng, lost) {
+    const p = state.player;
+    const out = [];
+    for (const a of f.allies ?? []) {
+      const n = npcById(state, a.npc);
+      if (!n) continue;
+      const fol = p.followers.find((x) => x.npc === a.npc);
+      if (a.out === "down") {
+        const lethal = !lost ? 0.05 : 0.25;
+        if (rng.chance(lethal)) {
+          n.gone = { day: day(state), why: "died fighting beside you" };
+          p.followers = p.followers.filter((x) => x.npc !== a.npc);
+          p.needs.stress = Math.min(100, p.needs.stress + 35);
+          remember2(p, `${n.first} ${n.family} died fighting beside you`);
+          for (const other of living(state)) if (other.household === n.household) changeCloseness(other, -25);
+          out.push(`${n.first} doesn't get up. ${n.first} ${n.family} is dead.`);
+          continue;
+        }
+        n.injured = Math.max(n.injured, rng.int(4, 14));
+        if (fol) fol.morale = Math.max(0, fol.morale - 15);
+        out.push(`${n.first} is badly hurt and will need ${n.injured} days to recover.`);
+      } else if (a.hp < a.maxHp * 0.6) {
+        n.injured = Math.max(n.injured, rng.int(1, 3));
+        out.push(`${n.first} took some knocks.`);
+      }
+      if (!lost) {
+        n.attributes.toughness += 0.15;
+        n.attributes.agility += 0.1;
+        n.skills.dodge = (n.skills.dodge ?? 0) + 0.4;
+        changeCloseness(n, 1.5);
+        if (fol) fol.morale = Math.min(100, fol.morale + 4);
+        if (a.dealt > 0) n.player.memories.push("Fought beside you");
+      }
+    }
+    return out;
+  }
+  function leftBehind(state, f, rng) {
+    const out = [];
+    for (const a of f.allies ?? []) {
+      if (a.out) continue;
+      const n = npcById(state, a.npc);
+      if (!n) continue;
+      a.out = rng.chance(0.7) ? "fled" : "down";
+      changeCloseness(n, -6);
+      n.player.memories.push("You ran and left me");
+      out.push(a.out === "fled" ? `${n.first} gets away too, but won't forget you ran first.` : `${n.first} didn't get away in time.`);
+    }
+    return out;
+  }
+  var SEA_LINES = {
+    eager: '"The sea? I dream about it every night. Name the day."',
+    open: '"With the right captain... maybe. If it took me where I want to go."',
+    indifferent: `"I've got my life here. It'd take a lot to make me leave."`,
+    unwilling: `"Pirates? No. I'll help you how I can, but not that."`,
+    never: `"Don't even joke about that. People like that should hang."`
+  };
+  function askAboutSea(_state, n) {
+    if (n.player.closeness < 25) return '"Why do you want to know?" They change the subject.';
+    n.player.knowsSea = true;
+    return SEA_LINES[n.willingness];
+  }
+  function seaHint(n) {
+    return n.player.knowsSea ? { eager: "dreams of the sea", open: "might sail with the right captain", indifferent: "settled here", unwilling: "won't be a pirate", never: "hates pirates" }[n.willingness] : null;
   }
 
   // src/systems/player/needs.ts
@@ -6415,6 +6830,7 @@ button.move { border-color: #5d7a9a; }
   function act(state, rng, f, choice, target2 = 0) {
     const p = state.player;
     if (f.result) return;
+    if (f.turn === 0 && !f.allies && !f.spar) f.allies = alliesFor(state);
     f.turn++;
     if (f.turn === 1 && f.opener === "them") {
       for (const i of activeFoes(f)) foeTurn(state, rng, f, i);
@@ -6482,6 +6898,7 @@ button.move { border-color: #5d7a9a; }
         return;
     }
     if (f.result) return;
+    if (f.allies?.length) alliesTurn(f, rng);
     if (!(f.turn === 1 && f.opener === "you")) for (const i of activeFoes(f)) foeTurn(state, rng, f, i);
     endOfTurn(state, f);
     void foe;
@@ -6732,6 +7149,11 @@ button.move { border-color: #5d7a9a; }
         (f.seen ?? (f.seen = [])).push(mv);
       }
     }
+    const ally = f.allies?.length ? pickAllyTarget(f, rng) : null;
+    if (ally) {
+      hitAlly(f, ally, foe.name, atk.name, atk.power * (def.human ? 1.05 : def.str) * 2, (foe.att ?? def.att) + atk.acc, rng);
+      return;
+    }
     const w = weaponOf(p);
     const wdef = w ? gearDef(w) : null;
     const stance = f.stance ? MOVES[f.stance] : null;
@@ -6741,6 +7163,7 @@ button.move { border-color: #5d7a9a; }
     const arm = armourOf(p);
     if (arm) dfn -= (gearDef(arm).agiPenalty ?? 0) * 2;
     if (f.defending) dfn += 15;
+    dfn += guardBonus(f);
     if (f.fearless) dfn += f.fearless.bonus;
     if (p.map && isNight(state)) dfn += [0, 0, 5, 10][talent(p, "nightOwl")];
     if (f.down) dfn -= 15;
@@ -6863,182 +7286,6 @@ button.move { border-color: #5d7a9a; }
       f.result = "fled";
       f.log.push("Exhausted, both sides break apart.");
     }
-  }
-
-  // src/systems/growth/mentors.ts
-  var FIGHTER_STYLE = {
-    guard: "swordsman",
-    marine: "swordsman",
-    woodcutter: "swordsman",
-    butcher: "swordsman",
-    hunter: "sniper",
-    dockhand: "brawler",
-    labourer: "brawler",
-    miner: "brawler",
-    smith: "brawler",
-    sailor: "brawler",
-    saltworker: "brawler"
-  };
-  var FIGHTER_PROF = {
-    guard: "sabre",
-    marine: "sabre",
-    woodcutter: "axe",
-    butcher: "knife",
-    hunter: "bow"
-  };
-  function hash2(a, b2) {
-    let h = a * 2654435761;
-    for (let i = 0; i < b2.length; i++) h = Math.imul(h ^ b2.charCodeAt(i), 16777619);
-    return (h >>> 0) % 1e3;
-  }
-  function fighterOf(n) {
-    if (n.fighter) return n.fighter;
-    const style = n.profession ? FIGHTER_STYLE[n.profession] : void 0;
-    if (!style) return null;
-    const pr = powerRating(n.attributes, n.skills);
-    const level = Math.max(1, Math.min(40, Math.round((pr - 6) / 2.2)));
-    const tier = maxMoveTier(level);
-    const moves = MOVE_IDS.filter((m) => {
-      const d = MOVES[m];
-      if (d.style !== style || d.tier > tier) return false;
-      if (START_MOVES.includes(m)) return true;
-      if (d.profs && !d.profs.includes(FIGHTER_PROF[n.profession] ?? "fists")) return false;
-      return (d.sources?.length ?? 0) > 0 && hash2(n.id, m) < 550;
-    });
-    return { style, level, moves, prof: FIGHTER_PROF[n.profession] ?? null };
-  }
-  function lessonName(l) {
-    return l.kind === "skill" ? SKILLS[l.skill].name : styleName(l.style);
-  }
-  function lessonsFrom(state, n) {
-    const p = state.player;
-    const out = [];
-    const skills = new Set(n.profession ? PROF_SKILLS[n.profession] ?? [] : []);
-    for (const sk of Object.keys(n.skills)) if ((n.skills[sk] ?? 0) >= 45) skills.add(sk);
-    for (const sk of skills) {
-      const lvl = Math.floor(n.skills[sk] ?? 0);
-      if (lvl >= 20 && lvl >= p.skills[sk].level + 8) out.push({ kind: "skill", skill: sk, level: lvl });
-    }
-    const f = fighterOf(n);
-    if (f && f.level >= p.combat.styles[f.style].level + 2) out.push({ kind: "style", style: f.style, level: f.level });
-    return out;
-  }
-  function lessonFee(n, l) {
-    return Math.round(6 + l.level * 0.4 + (n.personality === "greedy" ? 6 : 0));
-  }
-  var STRICT = ["diligent", "commanding", "ruthless", "proud", "traditional", "hotheaded"];
-  var GENTLE = ["compassionate", "calm", "cheerful", "generous", "forgiving", "humble"];
-  function lessonBlocker(state, n, l) {
-    const p = state.player;
-    const c2 = n.player.closeness;
-    const day3 = toDate(state.time).dayIndex;
-    if (ageOf(n, day3) < 16) return "They're just a kid themselves.";
-    if (n.player.lastLessonDay === day3) return "One lesson a day. Come back tomorrow.";
-    if (c2 < 5) return "They don't know you well enough to teach you.";
-    if (gapFactor(state, n) === 0 && c2 < 25) return "They don't take a kid like you seriously. Be their friend first.";
-    if (c2 < 25) {
-      if (n.personality === "proud" || n.personality === "traditional" || n.personality === "loner") return "They only teach people they trust. Be their friend first.";
-      const fee = lessonFee(n, l);
-      if (p.money < fee) return `They want ${fee} b for a lesson.`;
-    }
-    const w = whereIs(state, n);
-    if (w?.doing === "working" && l.kind === "style") return "Not while they're working.";
-    if (p.needs.energy < 20) return "You're too tired for a lesson.";
-    return null;
-  }
-  function takeLesson(state, rng, n, l) {
-    const p = state.player;
-    const day3 = toDate(state.time).dayIndex;
-    const out = [];
-    const friend = n.player.closeness >= 25;
-    if (!friend) {
-      const fee = lessonFee(n, l);
-      p.money -= fee;
-      n.money += fee;
-      out.push(`You pay ${n.first} ${fee} b.`);
-    }
-    n.player.lastLessonDay = day3;
-    const strict = STRICT.includes(n.personality);
-    const gentle = GENTLE.includes(n.personality);
-    const quality = (1.5 + Math.min(0.3, n.attributes.intelligence / 150) + (strict ? 0.2 : 0)) * (n.mood < 30 ? 0.8 : 1);
-    if (l.kind === "skill") {
-      const breaks = l.level >= 60 ? l.level : void 0;
-      const up = trainSkill(p, l.skill, 4 * quality * boostMult(p, state.time, "study"), state.time, l.level, breaks);
-      out.push(`${n.first} shows you how they do it. ${strict ? "Again. And again. No praise." : gentle ? "Patiently, step by step." : "Sharp, practical advice."}`);
-      if (up) out.push(`${SKILLS[l.skill].name} is now ${p.skills[l.skill].level}.`);
-    } else {
-      const f = fighterOf(n);
-      const xp = gainStyleXp(p, l.style, (25 + l.level * 1.5) * quality);
-      out.push(`${n.first} drills you in ${styleName(l.style)} until your arms shake. (+${Math.round(xp)} ${styleName(l.style)} XP)`);
-      if (f.prof) gainProf(p, f.prof, 1.5);
-      const teachable = f.moves.filter((m2) => !p.combat.moves[m2] && MOVES[m2].sources?.includes("mentor") && MOVES[m2].tier <= maxMoveTier(p.combat.styles[l.style].level));
-      const m = teachable[0];
-      if (m) {
-        const key = `teach:${m}`;
-        count(p, key);
-        const need = MOVES[m].tier >= 3 ? 5 : 3;
-        if ((p.combat.counters[key] ?? 0) >= need) {
-          learnMove(p, m);
-          out.push(`At last it clicks: ${n.first} has taught you ${MOVES[m].name}!`);
-        } else out.push(`${n.first} is teaching you ${MOVES[m].name}. (${p.combat.counters[key]} of ${need} lessons)`);
-      }
-      if (strict && rng.chance(0.1)) out.push(`${n.first} doesn't pull a punch: ${injure(p, rng, "bruise")}.`);
-      if (l.level >= 35 && n.player.closeness >= 55) {
-        const st = p.combat.styles[l.style];
-        count(p, `master:${l.style}`);
-        if ((p.combat.counters[`master:${l.style}`] ?? 0) >= 10 && (st.bonusCap ?? 0) < 10) {
-          st.bonusCap = 10;
-          out.push(`${n.first} looks at you for a long time. "You were never meant to get this far. Good. Let's go further." (Your ${styleName(l.style)} limit rises by 10.)`);
-        }
-      }
-    }
-    changeCloseness(n, 1 + (gentle ? 0.5 : 0));
-    return out;
-  }
-  function sparBlocker(state, n) {
-    const f = fighterOf(n);
-    const day3 = toDate(state.time).dayIndex;
-    if (!f) return "They don't fight.";
-    if (n.player.closeness < 5) return "They don't know you well enough.";
-    if (n.player.lastSparDay === day3) return "You've already sparred today.";
-    if (n.injured > 0 || n.sick > 0) return "They're in no state to fight.";
-    if (whereIs(state, n)?.doing === "working") return "Not while they're working.";
-    if (state.player.needs.energy < 25) return "You're too tired.";
-    return null;
-  }
-  function npcFoe(n) {
-    const f = fighterOf(n);
-    const lvl = f?.level ?? 1;
-    return {
-      name: n.first,
-      maxHp: 30 + n.attributes.toughness * 1.2,
-      att: 15 + n.attributes.agility + (n.skills.dodge ?? 0) * 0.5 + lvl * 0.8,
-      def: 12 + n.attributes.agility * 0.7 + (n.skills.dodge ?? 0) * 0.4 + lvl * 0.5,
-      power: 2 + n.attributes.strength / 7 + lvl * 0.06,
-      moves: f?.moves ?? []
-    };
-  }
-  function startSpar(state, n) {
-    const p = state.player;
-    n.player.lastSparDay = toDate(state.time).dayIndex;
-    return startFightWith(p, "villager", 1, null, { spar: { npc: n.id, why: "friendly" } }, npcFoe(n));
-  }
-  function insightChecks(p, f, rng) {
-    const out = [];
-    for (const m of new Set(f.seen ?? [])) {
-      const def = MOVES[m];
-      if (p.combat.moves[m] || !def.sources?.includes("insight")) continue;
-      if (def.tier > maxMoveTier(p.combat.styles[def.style].level)) continue;
-      const key = `insight:${m}`;
-      count(p, key);
-      const seen = p.combat.counters[key] ?? 1;
-      const chance = (0.06 + p.attributes.perception.level / 300 + p.attributes.intelligence.level / 400) * (1 + seen / 2) * (f.spar ? 1.5 : 1);
-      if (rng.chance(Math.min(0.9, chance))) {
-        learnMove(p, m);
-        out.push(`You watched how they did it, and you think you can do it too. You've learned ${def.name}!`);
-      } else if (seen === 1) out.push(`You notice how they used ${def.name}. If you see it again, you might work it out.`);
-    }
-    return out;
   }
 
   // src/systems/economy.ts
@@ -7404,8 +7651,8 @@ button.move { border-color: #5d7a9a; }
     return null;
   }
   function hire(state, p, id) {
-    const day3 = dayIndexOf(state.time);
-    p.jobs[id] = { shifts: 0, hiredDay: day3, lastShiftDay: day3 };
+    const day4 = dayIndexOf(state.time);
+    p.jobs[id] = { shifts: 0, hiredDay: day4, lastShiftDay: day4 };
     const j = JOBS[id];
     return `You're hired as a ${j.name.toLowerCase()}. Shifts start at ${j.shiftStart}:00 and last ${j.shiftHours} hours.`;
   }
@@ -7562,7 +7809,7 @@ button.move { border-color: #5d7a9a; }
     };
   }
   function makeContract(state, rng, kind) {
-    const day3 = today(state);
+    const day4 = today(state);
     const is = state.island;
     const hasSite = (k2) => is.sites.some((s) => s.kind === k2);
     const season = toDate(state.time).season;
@@ -7581,7 +7828,7 @@ button.move { border-color: #5d7a9a; }
         const big = cr === fauna.big;
         const p = posterFor(state, rng, big ? ["headWoodcutter"] : [], big ? ["woodcutter", "hunter"] : ["farmer", "landowner", "gardener"]);
         const t = zoneOf(cr, big);
-        const c2 = base(state, "hunt", `Hunt: a ${def.name.toLowerCase()}`, `A ${def.name.toLowerCase()} ${why}. It's somewhere in ${zoneWord(t)}. Kill it.`, p, def.tier, TIER_PAY[def.tier] * payMult, day3 + 15);
+        const c2 = base(state, "hunt", `Hunt: a ${def.name.toLowerCase()}`, `A ${def.name.toLowerCase()} ${why}. It's somewhere in ${zoneWord(t)}. Kill it.`, p, def.tier, TIER_PAY[def.tier] * payMult, day4 + 15);
         c2.creature = cr;
         return c2;
       }
@@ -7596,20 +7843,20 @@ button.move { border-color: #5d7a9a; }
         const def = CREATURES[cr];
         const p = posterFor(state, rng, ["militiaCaptain"], ["farmer", "landowner", "butcher"]);
         const tier = def.tier + 1;
-        const c2 = base(state, "cull", `Cull: ${def.plural}`, `${cap3(def.plural)} took ${rng.int(2, 5)} animals this month. Break up the pack. Tier ${tier}: they hunt together.`, p, tier, TIER_PAY[tier] * payMult, day3 + 20);
+        const c2 = base(state, "cull", `Cull: ${def.plural}`, `${cap3(def.plural)} took ${rng.int(2, 5)} animals this month. Break up the pack. Tier ${tier}: they hunt together.`, p, tier, TIER_PAY[tier] * payMult, day4 + 20);
         c2.creature = cr;
         return c2;
       }
       case "clearBase": {
         const p = posterFor(state, rng, ["militiaCaptain", "mayor"], ["guard", "official"]);
-        const c2 = base(state, "clearBase", "Clear the bandit camp", "Bandits camp somewhere in the woods and rob anyone on the road. Break them: beat their crews.", p, 4, TIER_PAY[4] * 2 * payMult, day3 + 40, 2);
+        const c2 = base(state, "clearBase", "Clear the bandit camp", "Bandits camp somewhere in the woods and rob anyone on the road. Break them: beat their crews.", p, 4, TIER_PAY[4] * 2 * payMult, day4 + 40, 2);
         c2.creature = FAUNA[state.village.area].bandits;
         c2.site = is.sites.find((s) => s.kind === "banditCamp").id;
         return c2;
       }
       case "investigate": {
         const p = posterFor(state, rng, ["harbourmaster", "militiaCaptain", "marineOfficer"], ["official", "guard"]);
-        const c2 = base(state, "investigate", "Investigate: lights on the beach", "Someone lands boats at night somewhere on the coast. Find out where and who, and report back. Don't get seen.", p, 3, TIER_PAY[3] * payMult, day3 + 25);
+        const c2 = base(state, "investigate", "Investigate: lights on the beach", "Someone lands boats at night somewhere on the coast. Find out where and who, and report back. Don't get seen.", p, 3, TIER_PAY[3] * payMult, day4 + 25);
         c2.site = is.sites.find((s) => s.kind === "smugglerCove").id;
         return c2;
       }
@@ -7619,7 +7866,7 @@ button.move { border-color: #5d7a9a; }
         const loc = rng.pick(locs);
         const p = posterFor(state, rng, ["merchantsHead"], ["merchant", "miller", "landowner", "farmer"]);
         const nights = rng.int(2, 3);
-        const c2 = base(state, "guard", `Guard the ${LOCATIONS[loc].name.toLowerCase()}`, `Things go missing at night from the ${LOCATIONS[loc].name.toLowerCase()}. Keep watch from 22:00 to dawn for ${nights} nights.`, p, 2, 14 * nights * payMult, day3 + 12, nights);
+        const c2 = base(state, "guard", `Guard the ${LOCATIONS[loc].name.toLowerCase()}`, `Things go missing at night from the ${LOCATIONS[loc].name.toLowerCase()}. Keep watch from 22:00 to dawn for ${nights} nights.`, p, 2, 14 * nights * payMult, day4 + 12, nights);
         c2.location = loc;
         c2.creature = "thief";
         return c2;
@@ -7636,7 +7883,7 @@ button.move { border-color: #5d7a9a; }
         const [good, qty, profs, why] = rng.pick(options);
         const p = posterFor(state, rng, good === "medicine" ? ["doctor"] : [], profs);
         const value = Math.max(GOODS[good].base, state.village.goods[good].price) * qty;
-        const c2 = base(state, "gather", `Wanted: ${qty} ${GOODS[good].name.toLowerCase()}`, `Bring ${qty} ${GOODS[good].unit}${qty > 1 ? "s" : ""} of ${GOODS[good].name.toLowerCase()} ${why}.`, p, 1, Math.max(8, value * 1.6 * payMult), day3 + rng.int(8, 18), qty);
+        const c2 = base(state, "gather", `Wanted: ${qty} ${GOODS[good].name.toLowerCase()}`, `Bring ${qty} ${GOODS[good].unit}${qty > 1 ? "s" : ""} of ${GOODS[good].name.toLowerCase()} ${why}.`, p, 1, Math.max(8, value * 1.6 * payMult), day4 + rng.int(8, 18), qty);
         c2.good = good;
         c2.qty = qty;
         return c2;
@@ -7649,7 +7896,7 @@ button.move { border-color: #5d7a9a; }
         const tier = t === "deep" || t === "cliffs" ? 2 : 1;
         const dist = Math.hypot(s.x - is.vx, s.y - is.vy);
         const p = posterFor(state, rng, [], ["merchant", "shopkeeper", "clergy", "doctor", "innkeeper", "fisher"]);
-        const c2 = base(state, "deliver", `Deliver a parcel: ${SITES[s.kind].name.toLowerCase()}`, `Take a parcel to the ${SITES[s.kind].name.toLowerCase()} (${zoneWord(t)}, about ${Math.round(dist * 0.5)} km). Don't open it.`, p, tier, (8 + dist * 2.5) * tier * payMult, day3 + 6);
+        const c2 = base(state, "deliver", `Deliver a parcel: ${SITES[s.kind].name.toLowerCase()}`, `Take a parcel to the ${SITES[s.kind].name.toLowerCase()} (${zoneWord(t)}, about ${Math.round(dist * 0.5)} km). Don't open it.`, p, tier, (8 + dist * 2.5) * tier * payMult, day4 + 6);
         c2.site = s.id;
         return c2;
       }
@@ -7663,11 +7910,11 @@ button.move { border-color: #5d7a9a; }
   }
   function contractsDaily(state, rng) {
     const b2 = state.board;
-    const day3 = today(state);
+    const day4 = today(state);
     for (const c2 of b2.contracts) {
-      if (c2.status === "open" && (day3 - c2.posted > 14 || c2.deadline !== null && day3 > c2.deadline - 2)) c2.status = "expired";
-      if ((c2.status === "accepted" || c2.status === "ready") && c2.deadline !== null && day3 > c2.deadline) failContract(state, c2, "The deadline passed.");
-      if (c2.kind === "find" && c2.status === "accepted" && !c2.carrying && c2.doom !== void 0 && day3 > c2.doom) {
+      if (c2.status === "open" && (day4 - c2.posted > 14 || c2.deadline !== null && day4 > c2.deadline - 2)) c2.status = "expired";
+      if ((c2.status === "accepted" || c2.status === "ready") && c2.deadline !== null && day4 > c2.deadline) failContract(state, c2, "The deadline passed.");
+      if (c2.kind === "find" && c2.status === "accepted" && !c2.carrying && c2.doom !== void 0 && day4 > c2.doom) {
         c2.need = -1;
       }
     }
@@ -7946,14 +8193,14 @@ button.move { border-color: #5d7a9a; }
   }
   function fire(state, rng, key) {
     const p = state.player;
-    const day3 = today(state);
+    const day4 = today(state);
     switch (key) {
       case "firstJob": {
         const jobs = villageJobs(state).filter((j2) => !hireBlocker(state, p, j2) && !p.jobs[j2]);
         if (!jobs.length) return;
         const j = rng.pick(jobs);
         const def = JOBS[j];
-        const boss = living(state).find((n) => n.profession === def.profession && ageOf(n, day3) >= 20);
+        const boss = living(state).find((n) => n.profession === def.profession && ageOf(n, day4) >= 20);
         const who = boss ? `${fullName(boss)}, the ${jobName(boss)},` : "A foreman";
         push(
           state,
@@ -7984,7 +8231,7 @@ button.move { border-color: #5d7a9a; }
         const physical = attrs.strength.level + attrs.endurance.level + attrs.agility.level >= attrs.intelligence.level * 3;
         const roles = physical ? ["militiaCaptain", "headWoodcutter"] : ["teacher", "doctor", "shrineKeeper"];
         let m = roles.map((r) => state.people.roles[r]).map((id) => id !== void 0 ? npcById(state, id) : void 0).find((n) => n && n.alive && !n.gone);
-        if (!m) m = living(state).find((n) => n.profession === (physical ? "hunter" : "clergy")) ?? living(state).find((n) => ageOf(n, day3) > 40);
+        if (!m) m = living(state).find((n) => n.profession === (physical ? "hunter" : "clergy")) ?? living(state).find((n) => ageOf(n, day4) > 40);
         if (!m) return;
         push(
           state,
@@ -7998,12 +8245,12 @@ button.move { border-color: #5d7a9a; }
       }
       case "stranger": {
         const name = rng.pick(["Garr", "Old Bastian", "Morrow"]);
-        state.board.visitors.push({ key: "marine", name, arrived: day3, leaves: day3 + 40, step: 0 });
+        state.board.visitors.push({ key: "marine", name, arrived: day4, leaves: day4 + 40, step: 0 });
         push(state, "strangerArrives", "A stranger at the tavern", `A one-armed old man in a faded Marine coat has taken the corner table at ${state.village.tavernName}. People say he's looking for something. You could find him there.`, OK);
         return;
       }
       case "lostChild": {
-        const parents = living(state).filter((n) => ageOf(n, day3) >= 28 && ageOf(n, day3) <= 50 && n.household !== 0);
+        const parents = living(state).filter((n) => ageOf(n, day4) >= 28 && ageOf(n, day4) <= 50 && n.household !== 0);
         if (!parents.length) return;
         const parent = rng.pick(parents);
         const child = rng.pick(["Pip", "Lina", "Tam", "Mo", "Rosie", "Bram"]);
@@ -8032,8 +8279,8 @@ button.move { border-color: #5d7a9a; }
       }
       case "firstFestival": {
         const pol = state.people.policy;
-        if (pol.festivalDay < day3) pol.festivalDay = day3 + 4;
-        push(state, "festival", "The spring festival", `Lanterns are going up across the square. The ${state.people.roles.shrineKeeper !== void 0 ? "shrine keeper" : "mayor"} has announced the festival in ${pol.festivalDay - day3} days: music, dancing, food on sticks, and the year's first boat race.`, OK);
+        if (pol.festivalDay < day4) pol.festivalDay = day4 + 4;
+        push(state, "festival", "The spring festival", `Lanterns are going up across the square. The ${state.people.roles.shrineKeeper !== void 0 ? "shrine keeper" : "mayor"} has announced the festival in ${pol.festivalDay - day4} days: music, dancing, food on sticks, and the year's first boat race.`, OK);
         return;
       }
       case "raidWarning": {
@@ -8062,7 +8309,7 @@ button.move { border-color: #5d7a9a; }
       case "shipwreck": {
         const wreck = state.island.sites.find((s) => s.kind === "wreck");
         if (!wreck) return;
-        state.island.lastStorm = day3;
+        state.island.lastStorm = day4;
         const item = newItem(state, rng.pick(["brassSpyglass", "carvedIdol", "silverCompass"]), 0.9 + rng.next() * 0.2);
         loseItem(state, rng, item, null, "a drowned merchant captain", { kind: "site", id: wreck.id }, `Lost when a merchant ship broke up on the shoals.${wreck.known ? "" : " Somewhere off the cliffs."}`);
         push(state, "shipwreck", "A ship on the rocks", `A merchant ship broke up on the shoals in the night. Nobody survived. By morning, half the village is down at the shore watching the wreckage. The rest is still out there${wreck.known ? ", on the old wreck site" : ""}, waiting for low tide.`, OK);
@@ -8084,10 +8331,10 @@ button.move { border-color: #5d7a9a; }
           posterName: doc !== void 0 ? fullName(npcById(state, doc)) : "The shrine",
           tier: 2,
           pay: 70,
-          deadline: day3 + 8,
+          deadline: day4 + 8,
           status: "open",
           haggled: false,
-          posted: day3,
+          posted: day4,
           progress: 0,
           need: 4,
           good: "medicine",
@@ -8099,7 +8346,7 @@ button.move { border-color: #5d7a9a; }
       }
       case "famousVisitor": {
         const name = rng.pick(["Hook-Hand Vesna", "Darro the Quiet", "Iron Tilda"]);
-        state.board.visitors.push({ key: "bountyHunter", name, arrived: day3, leaves: day3 + 3, step: 0 });
+        state.board.visitors.push({ key: "bountyHunter", name, arrived: day4, leaves: day4 + 3, step: 0 });
         addDeed(state, { who: name, whoId: null, what: "passed through with a bounty in a sack", tier: 5, where: "the harbour", kind: "battle" });
         push(state, "famous", "A famous visitor", `${name}, a bounty hunter whose name is in the newspapers, has taken a room at ${state.village.tavernName} for a few nights. Everyone pretends not to stare.`, OK);
         return;
@@ -8111,14 +8358,14 @@ button.move { border-color: #5d7a9a; }
         return;
       }
       case "wanderingSmith": {
-        state.board.visitors.push({ key: "smith", name: "Old Haldis", arrived: day3, leaves: day3 + 7, step: 0 });
+        state.board.visitors.push({ key: "smith", name: "Old Haldis", arrived: day4, leaves: day4 + 7, step: 0 });
         const item = newItem(state, "fineCutlass", 1, "Haldis's cutlass");
-        state.board.listings.push({ id: state.board.nextId++, item: { kind: "gear", item }, seller: null, sellerName: "Old Haldis, a wandering smith", price: 380, until: day3 + 7 });
+        state.board.listings.push({ id: state.board.nextId++, item: { kind: "gear", item }, seller: null, sellerName: "Old Haldis, a wandering smith", price: 380, until: day4 + 7 });
         push(state, "smith", "A wandering smith", "Old Haldis, a travelling smith, has set up a grindstone by the square for a week. She'll sharpen any blade for 10 b, and one of her own cutlasses is on the listing board.", OK);
         return;
       }
       case "oldSailor": {
-        state.board.visitors.push({ key: "sailor", name: "Ned Saltash", arrived: day3, leaves: day3 + 10, step: 0 });
+        state.board.visitors.push({ key: "sailor", name: "Ned Saltash", arrived: day4, leaves: day4 + 10, step: 0 });
         push(state, "sailor", "An old sailor's stories", `An old sailor, Ned Saltash, is drinking away his last coins at ${state.village.tavernName}. He says he knows where things are hidden on this island. He says a lot of things.`, OK);
         return;
       }
@@ -8133,7 +8380,7 @@ button.move { border-color: #5d7a9a; }
     }
     if (!cands.length) return null;
     const tile = rng.pick(cands);
-    const day3 = today(state);
+    const day4 = today(state);
     return {
       id: state.board.nextId++,
       kind: "find",
@@ -8143,14 +8390,14 @@ button.move { border-color: #5d7a9a; }
       posterName,
       tier: 2,
       pay: 40,
-      deadline: day3 + 6,
+      deadline: day4 + 6,
       status: "open",
       haggled: false,
-      posted: day3,
+      posted: day4,
       progress: 0,
       need: 1,
       tile,
-      doom: day3 + 3
+      doom: day4 + 3
     };
   }
   function resolveStory(state, rng, eventId, choice) {
@@ -8415,7 +8662,7 @@ button.move { border-color: #5d7a9a; }
   var BANK_DEPOSIT_RATE = 4e-3;
   var BANK_LOAN_RATE = 0.03;
   var LENDER_LOAN_RATE = 0.08;
-  function day(state) {
+  function day2(state) {
     return toDate(state.time).dayIndex;
   }
   function initMoney(state) {
@@ -8486,7 +8733,7 @@ button.move { border-color: #5d7a9a; }
     return `You take out ${a} b. (Savings left: ${Math.floor(m.deposit)} b)`;
   }
   function guarantors(state) {
-    const d = day(state);
+    const d = day2(state);
     return living(state).filter((n) => n.player.closeness >= 55 && n.money >= 40 && Math.floor((d - n.born) / 120) >= 18);
   }
   function loanTerms(state, security) {
@@ -8524,7 +8771,7 @@ button.move { border-color: #5d7a9a; }
       if (p.combat.equipped.weapon === c2.uid) p.combat.equipped.weapon = null;
       if (p.combat.equipped.armour === c2.uid) p.combat.equipped.armour = null;
     }
-    const d = day(state);
+    const d = day2(state);
     m.loans.push({ id: m.nextLoanId++, principal: a, owed: a, rate: t.rate, taken: d, due: d + t.days, collateral, guarantor: g?.id ?? null, stage: 0 });
     m.cash -= a;
     p.money += a;
@@ -8551,7 +8798,7 @@ button.move { border-color: #5d7a9a; }
     const m = state.money;
     m.loans = m.loans.filter((x) => x !== l);
     if (!paid) return "";
-    const late = day(state) > l.due;
+    const late = day2(state) > l.due;
     m.standing += late ? 0 : 1;
     for (const c2 of l.collateral) p.combat.gear.push(c2);
     const g = l.guarantor !== null ? npcById(state, l.guarantor) : void 0;
@@ -8563,7 +8810,7 @@ button.move { border-color: #5d7a9a; }
     const p = state.player;
     if (!p) return [];
     const out = [];
-    const d = day(state);
+    const d = day2(state);
     if (m.kind === "bank" && m.deposit > 0) {
       const i = m.deposit * BANK_DEPOSIT_RATE / 7;
       m.deposit += i;
@@ -8644,7 +8891,7 @@ button.move { border-color: #5d7a9a; }
     if (choice === "time") {
       const chance = 0.25 + p.skills.persuasion.level / 120 + p.attributes.charisma.level / 200 - (l.stage >= 3 ? 0.2 : 0);
       if (rng.chance(chance)) {
-        l.due = day(state) + 7;
+        l.due = day2(state) + 7;
         l.stage = 1;
         l.owed = Math.round(l.owed * 1.03 * 100) / 100;
         return [`They look at each other. "A week. Plus three percent. Don't make us come back."`];
@@ -8689,25 +8936,25 @@ button.move { border-color: #5d7a9a; }
 
   // src/systems/people/daily.ts
   var clamp6 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
-  function peopleDay(state, rng, day3, quiet = false) {
+  function peopleDay(state, rng, day4, quiet = false) {
     const pp = state.people;
     if (!pp || pp.npcs.length === 0) return;
     const v = state.village;
     const log = (text) => {
       if (!quiet) addLog(state, "people", text);
     };
-    const season = seasonOfDay(day3);
+    const season = seasonOfDay(day4);
     const inc = incomeMultiplier(v) * (1 - pp.policy.tax);
     const foodSat = v.needSatisfaction.food;
     for (const n of living(state)) {
-      const age = ageOf(n, day3);
-      if (n.player.lastTalkDay !== day3) {
+      const age = ageOf(n, day4);
+      if (n.player.lastTalkDay !== day4) {
         n.player.talksToday = 0;
         n.player.giftsToday = 0;
       }
       if (n.profession && age >= 15) {
         const pay = CLASS_INFO[n.cls].income * 1.6 * inc * (pp.policy.guildPay[n.profession] ?? 1);
-        const striking = (pp.policy.strikes[n.profession] ?? -1) > day3;
+        const striking = (pp.policy.strikes[n.profession] ?? -1) > day4;
         n.money += striking ? 0 : pay;
       }
       const spendRate = n.personality === "greedy" || n.personality === "cautious" ? 0.85 : n.personality === "reckless" || n.personality === "generous" ? 1.05 : 0.95;
@@ -8718,8 +8965,8 @@ button.move { border-color: #5d7a9a; }
       if (n.money < 5 && age >= 18) target2 -= 15;
       if (n.sick || n.injured) target2 -= 15;
       if (pp.policy.tax > 0.12) target2 -= (pp.policy.tax - 0.12) * 150;
-      if (pp.policy.curfewUntil > day3) target2 -= n.personality === "freespirit" || n.personality === "reckless" ? 12 : 4;
-      if (pp.policy.festivalDay === day3) target2 += 20;
+      if (pp.policy.curfewUntil > day4) target2 -= n.personality === "freespirit" || n.personality === "reckless" ? 12 : 4;
+      if (pp.policy.festivalDay === day4) target2 += 20;
       const friends = n.ties.filter((t) => t.score > 30).length;
       target2 += Math.min(10, friends * 3);
       if (n.personality === "cheerful") target2 += 10;
@@ -8733,7 +8980,7 @@ button.move { border-color: #5d7a9a; }
           n.sick = rng.int(3, 10);
           addGossip(state, { about: n.id, text: `${fullName(n)} is sick in bed.`, witnesses: householdOf(state, n), heat: 0.5 });
           if (age > 65 && rng.chance(v.features.clinic ? 0.08 : 0.15)) {
-            die(state, rng, n, day3, "died after a short illness", log);
+            die(state, rng, n, day4, "died after a short illness", log);
             continue;
           }
         }
@@ -8744,7 +8991,7 @@ button.move { border-color: #5d7a9a; }
         addGossip(state, { about: n.id, text: `${fullName(n)} got hurt at work. ${n.injured > 9 ? "Badly." : "Nothing too bad."}`, witnesses: householdOf(state, n), heat: 0.7 });
       }
       if (age >= 70 && rng.chance(4e-4 * (age - 66))) {
-        die(state, rng, n, day3, "passed away in their sleep", log);
+        die(state, rng, n, day4, "passed away in their sleep", log);
         continue;
       }
       for (const t of n.ties) {
@@ -8767,11 +9014,11 @@ button.move { border-color: #5d7a9a; }
         const main = PROF_SKILLS[n.profession]?.[0];
         if (main) n.skills[main] = Math.min(90, (n.skills[main] ?? 0) + 0.02);
       }
-      if ((day3 - n.born) % 120 === 0) {
+      if ((day4 - n.born) % 120 === 0) {
         if (age === 15 && !n.profession) startWork(state, rng, n, log);
       }
       if (state.world.trader && (n.goal === "leave" || n.goal === "sea") && age >= 17 && n.money > 150 && rng.chance(0.01) && n.household !== 0) {
-        leave(state, rng, n, day3, `left the island on the ${state.world.trader.ship}`, log);
+        leave(state, rng, n, day4, `left the island on the ${state.world.trader.ship}`, log);
         continue;
       }
     }
@@ -8795,7 +9042,7 @@ button.move { border-color: #5d7a9a; }
       }
     }
     spreadGossip(state, rng);
-    questsDaily(state, rng, day3);
+    questsDaily(state, rng, day4);
     for (const n of living(state)) {
       const sw = n.ties.find((t) => t.kind === "sweetheart" && t.score > 75);
       if (!sw || n.id > sw.id || !rng.chance(4e-3)) continue;
@@ -8809,11 +9056,11 @@ button.move { border-color: #5d7a9a; }
       log(`${fullName(n)} and ${fullName(o)} got married. Half the village was there.`);
       if (!quiet) pp.events.push({ title: "A wedding", text: `${fullName(n)} and ${fullName(o)} were married today at the shrine. There was dancing until the lanterns burned out.`, t: state.time });
     }
-    if ((day3 + 1) % DAYS_PER_SEASON === 0) {
-      leadersMonthly(state, rng, day3, quiet);
+    if ((day4 + 1) % DAYS_PER_SEASON === 0) {
+      leadersMonthly(state, rng, day4, quiet);
       const alive = living(state).length;
       const want = Math.max(40, Math.min(80, Math.round(40 + v.population / 20)));
-      if (alive < want && rng.chance(0.6)) newcomer(state, rng, day3, log);
+      if (alive < want && rng.chance(0.6)) newcomer(state, rng, day4, log);
     }
   }
   var DANGER = {
@@ -8868,13 +9115,13 @@ button.move { border-color: #5d7a9a; }
       n.role = null;
     }
   }
-  function die(state, rng, n, day3, how, log) {
+  function die(state, rng, n, day4, how, log) {
     n.alive = false;
-    n.gone = { day: day3, why: how };
+    n.gone = { day: day4, why: how };
     const role = n.role;
     clearRole(state, n);
     state.village.population = Math.max(60, state.village.population - 1);
-    log(`${fullName(n)} ${how}, aged ${ageOf(n, day3)}.${role ? ` The village needs a new ${ROLES[role].name.toLowerCase()}.` : ""}`);
+    log(`${fullName(n)} ${how}, aged ${ageOf(n, day4)}.${role ? ` The village needs a new ${ROLES[role].name.toLowerCase()}.` : ""}`);
     for (const t of n.ties) {
       const o = npcById(state, t.id);
       if (o && t.score > 30) o.mood = Math.max(0, o.mood - 25);
@@ -8882,8 +9129,8 @@ button.move { border-color: #5d7a9a; }
     if (n.player.met && n.player.closeness > 25) state.people.events.push({ title: "A death in the village", text: `${fullName(n)} ${how}. You knew them.`, t: state.time });
     removeTiesTo(state, rng, n.id);
   }
-  function leave(state, rng, n, day3, how, log) {
-    n.gone = { day: day3, why: how };
+  function leave(state, rng, n, day4, how, log) {
+    n.gone = { day: day4, why: how };
     clearRole(state, n);
     state.village.population = Math.max(60, state.village.population - 1);
     log(`${fullName(n)} ${how}.`);
@@ -8899,16 +9146,16 @@ button.move { border-color: #5d7a9a; }
     if (gone) gone.ties = [];
     for (const o of living(state)) fixGoalTargets({ rng, people: state.people }, o);
   }
-  function newcomer(state, rng, day3, log) {
+  function newcomer(state, rng, day4, log) {
     const prof = pickJob(state, rng);
     const cls = prof ? PROFESSIONS[prof].cls : "poor";
     const hh = Math.max(0, ...state.people.npcs.map((n2) => n2.household)) + 1;
-    const n = makeNewcomer(state, rng, day3, prof, cls, hh);
+    const n = makeNewcomer(state, rng, day4, prof, cls, hh);
     state.people.npcs.push(n);
     log(`A newcomer, ${fullName(n)}, has settled in the village${prof ? ` to work as a ${PROFESSIONS[prof].name.toLowerCase()}` : ""}.`);
     addGossip(state, { about: n.id, text: `There's a new face in the village: ${fullName(n)}. Nobody knows where they came from.`, witnesses: living(state).slice(0, 3).map((x) => x.id), heat: 1 });
   }
-  function makeNewcomer(state, rng, day3, prof, cls, hh) {
+  function makeNewcomer(state, rng, day4, prof, cls, hh) {
     const sex = rng.chance(0.5) ? "m" : "f";
     const age = rng.int(18, 45);
     const goals = Object.keys(GOALS);
@@ -8917,7 +9164,7 @@ button.move { border-color: #5d7a9a; }
       first: rng.pick(sex === "m" ? MALE_NAMES : FEMALE_NAMES),
       family: rng.pick(FAMILY_NAMES),
       sex,
-      born: day3 - Math.round(age * DAYS_PER_YEAR),
+      born: day4 - Math.round(age * DAYS_PER_YEAR),
       household: hh,
       home: cls === "poor" ? "backAlleys" : "lanes",
       profession: prof,
@@ -9009,6 +9256,7 @@ button.move { border-color: #5d7a9a; }
     p.stats.daysAlive++;
     for (const t of checkTalents(state)) state.people.events.push({ title: "A new talent", text: t, t: state.time });
     for (const t of buildingDaily(state, rng)) state.people.events.push({ title: "Building", text: t, t: state.time });
+    for (const t of followersDaily(state, rng)) state.people.events.push({ title: "Your followers", text: t, t: state.time });
     for (const g of Object.keys(p.inventory)) {
       const q = p.inventory[g] ?? 0;
       const left = q * (1 - GOODS[g].spoil);
@@ -9063,12 +9311,12 @@ button.move { border-color: #5d7a9a; }
     return null;
   }
   function bidders(state, rng, lot) {
-    const day3 = today(state);
+    const day4 = today(state);
     const v = lot.value;
     const isWeapon = lot.item.kind === "gear" && gearDef(lot.item.item).slot === "weapon";
     const isGoods = lot.item.kind === "goods";
     const pool = living(state).filter((n) => {
-      if (ageOf(n, day3) < 18 || n.money < v * 0.3 || n.id === lot.seller || n.household === 0) return false;
+      if (ageOf(n, day4) < 18 || n.money < v * 0.3 || n.id === lot.seller || n.household === 0) return false;
       if (isGoods) return ["merchant", "shopkeeper", "innkeeper", "brewer", "baker"].includes(n.profession ?? "");
       if (isWeapon) return ["hunter", "guard", "woodcutter", "sailor", "marine"].includes(n.profession ?? "") || n.cls === "wealthy";
       return n.cls === "middle" || n.cls === "wealthy";
@@ -9243,7 +9491,7 @@ button.move { border-color: #5d7a9a; }
     return `You bought ${lotName(l.item)} for ${l.price} b.`;
   }
   function listingsDaily(state, rng) {
-    const day3 = today(state);
+    const day4 = today(state);
     const keep = [];
     for (const l of state.board.listings) {
       const value = lotValue(state, l.item);
@@ -9254,13 +9502,13 @@ button.move { border-color: #5d7a9a; }
           addLog(state, "you", `Your ${lotName(l.item)} sold on the listing board for ${l.price} b.`);
           continue;
         }
-        if (day3 >= l.until) {
+        if (day4 >= l.until) {
           receive(state, l.item);
           addLog(state, "you", `Your listing for ${lotName(l.item)} expired; it's back in your things.`);
           continue;
         }
       } else {
-        if (day3 >= l.until || rng.chance(0.06)) continue;
+        if (day4 >= l.until || rng.chance(0.06)) continue;
       }
       keep.push(l);
     }
@@ -9313,9 +9561,9 @@ button.move { border-color: #5d7a9a; }
   }
   function ordersDaily(state, rng) {
     const v = state.village;
-    const day3 = today(state);
+    const day4 = today(state);
     for (const o of state.board.orders) {
-      if (o.buyer !== -1 || o.filled >= o.qty || day3 >= o.until) continue;
+      if (o.buyer !== -1 || o.filled >= o.qty || day4 >= o.until) continue;
       const g = v.goods[o.good];
       const ratio = o.price / Math.max(0.01, g.price);
       if (ratio < 0.95) continue;
@@ -9329,14 +9577,14 @@ button.move { border-color: #5d7a9a; }
       v.coin += n * o.price;
     }
     const npcOrders = state.board.orders.filter((o) => o.buyer !== -1);
-    for (const o of npcOrders) if (day3 >= o.until) state.board.orders = state.board.orders.filter((x) => x.id !== o.id);
+    for (const o of npcOrders) if (day4 >= o.until) state.board.orders = state.board.orders.filter((x) => x.id !== o.id);
     if (npcOrders.length < 3 && rng.chance(0.2)) {
       const wants = [["hides", ["tanner", "tailor"]], ["meat", ["innkeeper", "butcher"]], ["honey", ["baker", "herbalist"]], ["fish", ["fish_salter", "innkeeper"]], ["firewood", ["baker", "smith"]], ["medicine", ["doctor", "herbalist"]]];
       const [good, profs] = rng.pick(wants);
       const buyer = living(state).find((n) => n.profession && profs.includes(n.profession) && n.money > 30);
       if (buyer) {
         const price = Math.round(Math.max(GOODS[good].base, v.goods[good].price) * (1.25 + rng.next() * 0.3) * 10) / 10;
-        state.board.orders.push({ id: state.board.nextId++, buyer: buyer.id, buyerName: fullName(buyer), good, qty: rng.int(2, 6), filled: 0, price, until: day3 + rng.int(7, 14), held: 0, escrow: 0 });
+        state.board.orders.push({ id: state.board.nextId++, buyer: buyer.id, buyerName: fullName(buyer), good, qty: rng.int(2, 6), filled: 0, price, until: day4 + rng.int(7, 14), held: 0, escrow: 0 });
       }
     }
   }
@@ -9834,10 +10082,10 @@ button.move { border-color: #5d7a9a; }
         id: "strike",
         base: (s) => s.people.policy.tax > 0.12 ? 2 : 0.15,
         likes: { hotheaded: 3, proud: 2, vengeful: 2, idealist: 1.5, reckless: 1 },
-        run: (s, rng, n, day3) => {
-          const until = day3 + rng.int(2, 4);
+        run: (s, rng, n, day4) => {
+          const until = day4 + rng.int(2, 4);
           for (const p of profs) s.people.policy.strikes[p] = until;
-          return { title: `The ${who} are on strike`, text: `${fullName(n)} has called the ${who} out on strike for ${until - day3} days. Nobody in those trades will work. Expect shortages.` };
+          return { title: `The ${who} are on strike`, text: `${fullName(n)} has called the ${who} out on strike for ${until - day4} days. Nobody in those trades will work. Expect shortages.` };
         }
       },
       {
@@ -9879,10 +10127,10 @@ button.move { border-color: #5d7a9a; }
         id: "festival",
         base: (s) => festivalAllowed(s) ? s.village.prosperity > 60 ? 0.9 : 0.4 : 0,
         likes: { cheerful: 3, gregarious: 2, traditional: 1.5, generous: 1 },
-        run: (s, rng, n, day3) => {
-          s.people.policy.festivalDay = day3 + rng.int(5, 12);
+        run: (s, rng, n, day4) => {
+          s.people.policy.festivalDay = day4 + rng.int(5, 12);
           s.village.coin = Math.max(0, s.village.coin * 0.985);
-          return { title: "A festival is coming", text: `Mayor ${fullName(n)} has announced a festival in the square in ${s.people.policy.festivalDay - day3} days. Food, music, and nobody working.` };
+          return { title: "A festival is coming", text: `Mayor ${fullName(n)} has announced a festival in the square in ${s.people.policy.festivalDay - day4} days. Food, music, and nobody working.` };
         }
       },
       {
@@ -9950,9 +10198,9 @@ button.move { border-color: #5d7a9a; }
         id: "curfew",
         base: (s) => s.people.policy.curfewUntil < Math.floor(s.time / 1440) ? s.village.prosperity < 50 ? 1.5 : 0.4 : 0,
         likes: { commanding: 2, cautious: 2, ruthless: 2, suspicious: 1.5 },
-        run: (s, rng, n, day3) => {
-          s.people.policy.curfewUntil = day3 + rng.int(7, 14);
-          return { title: "Curfew", text: `Militia captain ${fullName(n)} has ordered a curfew: nobody out after 22:00 for the next ${s.people.policy.curfewUntil - day3} days. The tavern closes early. Patrols will fine anyone they catch.` };
+        run: (s, rng, n, day4) => {
+          s.people.policy.curfewUntil = day4 + rng.int(7, 14);
+          return { title: "Curfew", text: `Militia captain ${fullName(n)} has ordered a curfew: nobody out after 22:00 for the next ${s.people.policy.curfewUntil - day4} days. The tavern closes early. Patrols will fine anyone they catch.` };
         }
       },
       {
@@ -10034,9 +10282,9 @@ button.move { border-color: #5d7a9a; }
         id: "festival",
         base: (s) => festivalAllowed(s) ? 0.7 : 0,
         likes: { traditional: 3, cheerful: 2, generous: 1 },
-        run: (s, rng, n, day3) => {
-          s.people.policy.festivalDay = day3 + rng.int(4, 10);
-          return { title: "A sea festival", text: `${fullName(n)} of the shrine announced the sea festival in ${s.people.policy.festivalDay - day3} days. Offerings, music and food in the square.` };
+        run: (s, rng, n, day4) => {
+          s.people.policy.festivalDay = day4 + rng.int(4, 10);
+          return { title: "A sea festival", text: `${fullName(n)} of the shrine announced the sea festival in ${s.people.policy.festivalDay - day4} days. Offerings, music and food in the square.` };
         }
       },
       { id: "nothing", base: () => 1.5, likes: { calm: 1, humble: 1 }, run: () => null }
@@ -10061,11 +10309,11 @@ button.move { border-color: #5d7a9a; }
     merchantsHead: guildChoices("merchantsHead")
   };
   function festivalAllowed(s) {
-    const day3 = Math.floor(s.time / 1440);
+    const day4 = Math.floor(s.time / 1440);
     const f = s.people.policy.festivalDay;
-    return f < 0 || f < day3 && day3 - f > 50;
+    return f < 0 || f < day4 && day4 - f > 50;
   }
-  function leadersMonthly(state, rng, day3, quiet = false) {
+  function leadersMonthly(state, rng, day4, quiet = false) {
     const pp = state.people;
     for (const p of Object.keys(pp.policy.guildPay)) if (rng.chance(0.3)) delete pp.policy.guildPay[p];
     if (pp.policy.clinicPrice !== 1 && rng.chance(0.4)) pp.policy.clinicPrice = 1;
@@ -10080,7 +10328,7 @@ button.move { border-color: #5d7a9a; }
       scored.sort((a, b2) => b2.u - a.u);
       const pick = scored[0];
       if (!pick || pick.u <= 0) continue;
-      const out = pick.c.run(state, rng, n, day3);
+      const out = pick.c.run(state, rng, n, day4);
       if (out && !quiet) {
         addLog(state, "people", out.text);
         if (!out.minor) pp.events.push({ title: out.title, text: out.text, t: state.time });
@@ -10091,8 +10339,8 @@ button.move { border-color: #5d7a9a; }
   var OPEN_ROLES = /* @__PURE__ */ new Set(["mayor", "harbourmaster", "militiaCaptain", "moneylender", "auctionMaster", "innkeeper"]);
   function pickSuccessor(state, role) {
     const def = ROLES[role];
-    const day3 = Math.floor(state.time / 1440);
-    const candidates = living(state).filter((n) => !n.role && n.household !== 0 && ageOf(n, day3) >= 22 && ageOf(n, day3) <= 72);
+    const day4 = Math.floor(state.time / 1440);
+    const candidates = living(state).filter((n) => !n.role && n.household !== 0 && ageOf(n, day4) >= 22 && ageOf(n, day4) <= 72);
     const best = (c2) => c2.sort((a, b2) => (b2.skills.leadership ?? 0) + b2.attributes.charisma - (a.skills.leadership ?? 0) - a.attributes.charisma)[0];
     for (const prof of def.from) {
       const c2 = candidates.filter((n) => n.profession === prof);
@@ -10113,9 +10361,9 @@ button.move { border-color: #5d7a9a; }
     return (state.people.policy.strikes[prof] ?? -1) > Math.floor(state.time / 1440);
   }
   function curfewNow(state) {
-    const day3 = Math.floor(state.time / 1440);
+    const day4 = Math.floor(state.time / 1440);
     const hour = Math.floor(state.time % 1440 / 60);
-    return state.people.policy.curfewUntil > day3 && (hour >= 22 || hour < 5);
+    return state.people.policy.curfewUntil > day4 && (hour >= 22 || hour < 5);
   }
   function isFestival(state) {
     return state.people.policy.festivalDay === Math.floor(state.time / 1440);
@@ -10521,7 +10769,7 @@ button.move { border-color: #5d7a9a; }
   }
   var MAX_CACHES = 3;
   var MAX_BASES = 2;
-  var day2 = (s) => toDate(s.time).dayIndex;
+  var day3 = (s) => toDate(s.time).dayIndex;
   function sdef(id) {
     return STRUCTURES[id];
   }
@@ -10846,7 +11094,7 @@ button.move { border-color: #5d7a9a; }
       }
       threats(state, rng, b2);
     }
-    const d = day2(state);
+    const d = day3(state);
     for (const b2 of B2.bases) {
       if (b2.owned || !b2.structure || !["hut", "cabin"].includes(b2.structure)) continue;
       const near = Math.hypot(b2.x - state.island.vx, b2.y - state.island.vy) <= 12;
@@ -10994,10 +11242,10 @@ button.move { border-color: #5d7a9a; }
     const used = [];
     for (const key of RANDOM_EVENTS) {
       for (let i = 0; i < 20; i++) {
-        const day3 = startDay + rng.int(14, 110);
-        if (used.every((d) => Math.abs(d - day3) >= 7)) {
-          used.push(day3);
-          b2.schedule[String(day3)] = key;
+        const day4 = startDay + rng.int(14, 110);
+        if (used.every((d) => Math.abs(d - day4) >= 7)) {
+          used.push(day4);
+          b2.schedule[String(day4)] = key;
           break;
         }
       }
@@ -11129,6 +11377,11 @@ button.move { border-color: #5d7a9a; }
       const s = raw;
       if (s.player) s.player.building = newBuilding();
       raw.saveVersion = 13;
+    }
+    if (raw.saveVersion === 13) {
+      const s = raw;
+      if (s.player) s.player.followers = [];
+      raw.saveVersion = 14;
     }
     return raw;
   }
@@ -11420,6 +11673,7 @@ button.move { border-color: #5d7a9a; }
       boosters: {},
       buffs: [],
       building: newBuilding(),
+      followers: [],
       map: null,
       fight: null,
       encounter: null,
@@ -11949,9 +12203,9 @@ button.move { border-color: #5d7a9a; }
     return acts;
   }
   function classmates(state, rng) {
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     const kids = living(state).filter((n2) => {
-      const a = Math.floor((day3 - n2.born) / 120);
+      const a = Math.floor((day4 - n2.born) / 120);
       return a >= 10 && a <= 17 && n2.household !== PLAYER_HOUSEHOLD;
     });
     if (!kids.length) return [];
@@ -12870,8 +13124,8 @@ button.move { border-color: #5d7a9a; }
   function findChild(state, id) {
     const c2 = state.board.contracts.find((x) => x.id === id);
     if (!c2) return [];
-    const day3 = toDate(state.time).dayIndex;
-    if (c2.doom !== void 0 && day3 > c2.doom) {
+    const day4 = toDate(state.time).dayIndex;
+    if (c2.doom !== void 0 && day4 > c2.doom) {
       c2.status = "failed";
       remember2(state.player, `Found the lost child too late`);
       state.people.events.push({ title: "Too late", text: `You find ${c2.title.replace("Find ", "")} under a fallen tree. Too late. You carry them home anyway.`, t: state.time });
@@ -12927,6 +13181,12 @@ button.move { border-color: #5d7a9a; }
       const lessons = lessonsFrom(state, n);
       if (lessons.length) add("lesson", `Ask for a lesson\u2026 (${lessons.map(lessonName).join(", ")})`, lessons.every((l) => lessonBlocker(state, n, l)) ? lessonBlocker(state, n, lessons[0]) : null);
       if (fighterOf(n)) add("spar", "Ask to spar", sparBlocker(state, n));
+      if (isFollower(state, n)) add("dismiss", "Tell them to go home");
+      else {
+        if (c2 >= 25) add("follow", "Ask them to come out with you", recruitBlocker(state, n, "friend"));
+        add("hire", `Hire them to come with you (${wageFor(n)} b a week)`, recruitBlocker(state, n, "hired"));
+      }
+      add("sea", "Would you ever go to sea?", c2 < 25 ? "You'd need to be friends to ask that." : null);
       const q = n.player.quest;
       if (q?.status === "offered") {
         add("accept", `Accept their favour: ${questSummary(state, n)}`);
@@ -12986,6 +13246,18 @@ button.move { border-color: #5d7a9a; }
         const adv2 = advancePlayer(state, rng, 120, { kind: "train", effort: l.kind === "style" ? 1.6 : 0.9 });
         return { ...r, advance: adv2 };
       }
+      case "follow":
+      case "hire": {
+        const text = recruit(state, n, kind === "follow" ? "friend" : "hired");
+        r = { lines: [{ who: "you", text: kind === "follow" ? "Come out to the island with me?" : `I'll pay you ${wageFor(n)} b a week to come with me.` }, { who: "them", text }], minutes: 0 };
+        break;
+      }
+      case "dismiss":
+        r = { lines: [{ who: "note", text: dismiss(state, n.id) }], minutes: 0 };
+        break;
+      case "sea":
+        r = { lines: [{ who: "you", text: "Would you ever go to sea? For real, I mean." }, { who: "them", text: askAboutSea(state, n) }], minutes: 0 };
+        break;
       case "spar":
         state.player.fight = startSpar(state, n);
         r = { lines: [{ who: "them", text: "Alright. Don't cry if I knock you down." }], minutes: 0 };
@@ -13241,8 +13513,8 @@ ${e.stack ?? ""}` : String(e);
       const blob = new Blob([serialize(this.state)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      const day3 = dayIndexOf(this.state.time) + 1;
-      a.download = `grandline-${this.state.village.name}-day${day3}.json`;
+      const day4 = dayIndexOf(this.state.time) + 1;
+      a.download = `grandline-${this.state.village.name}-day${day4}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
       toast("Save exported.");
@@ -13726,11 +13998,11 @@ ${e.stack ?? ""}` : String(e);
   function marketTab(s) {
     const v = s.village;
     const t = s.world.trader;
-    const day3 = toDate(s.time).dayIndex;
+    const day4 = toDate(s.time).dayIndex;
     const traderPanel = t ? `<section class="panel trader"><h2>Trader in port</h2>
         <p><b>${esc(t.ship)}</b>, ${esc(t.captain)}. Leaving in ${t.daysLeft} day${t.daysLeft === 1 ? "" : "s"}.</p>
         <p class="fine">So far bought ${fmtCoin(t.boughtValue)} of local goods and sold ${fmtCoin(t.soldValue)} of imports. Outside prices are shown while the ship is here.</p></section>` : `<section class="panel trader"><h2>No trader in port</h2>
-        <p class="fine">The harbourmaster expects the next ship ${s.world.nextTraderDay <= day3 ? "any day now" : `in about ${s.world.nextTraderDay - day3} day${s.world.nextTraderDay - day3 === 1 ? "" : "s"}`}. Storms delay ships.</p></section>`;
+        <p class="fine">The harbourmaster expects the next ship ${s.world.nextTraderDay <= day4 ? "any day now" : `in about ${s.world.nextTraderDay - day4} day${s.world.nextTraderDay - day4 === 1 ? "" : "s"}`}. Storms delay ships.</p></section>`;
     const groups = CATEGORY_ORDER.map((cat) => {
       const goods = GOOD_IDS.filter((g) => GOODS[g].category === cat);
       if (goods.length === 0) return "";
@@ -13769,11 +14041,11 @@ ${e.stack ?? ""}` : String(e);
     let html = "";
     let lastDay = -1;
     for (const e of entries) {
-      const day3 = Math.floor(e.t / MINUTES_PER_DAY);
-      if (day3 !== lastDay) {
+      const day4 = Math.floor(e.t / MINUTES_PER_DAY);
+      if (day4 !== lastDay) {
         if (lastDay !== -1) html += "</ul>";
-        html += `<h3 class="news-day">${esc(formatDate(e.t))}${day3 % DAYS_PER_SEASON === 0 ? " \xB7 new season" : ""}</h3><ul class="news">`;
-        lastDay = day3;
+        html += `<h3 class="news-day">${esc(formatDate(e.t))}${day4 % DAYS_PER_SEASON === 0 ? " \xB7 new season" : ""}</h3><ul class="news">`;
+        lastDay = day4;
       }
       html += `<li class="news-${e.kind}">${esc(e.text)}</li>`;
     }
@@ -13863,10 +14135,29 @@ ${e.stack ?? ""}` : String(e);
     ${sub || `<div class="talk-opts">${opts2.map((o) => `<button data-say="${o.kind}" ${o.blocked ? "disabled" : ""} title="${esc(o.blocked ?? "")}">${esc(o.label)}${o.blocked ? `<span class="fine"> \xB7 ${esc(o.blocked)}</span>` : ""}</button>`).join("")}</div>`}
   </section></div>`;
   }
+  function followersPanel(state) {
+    const p = state.player;
+    const d = toDate(state.time).dayIndex;
+    const rows = p.followers.map((f) => {
+      const n = npcById(state, f.npc);
+      if (!n) return "";
+      const ft = fighterOf(n);
+      const status = n.injured > 0 ? `<span class="bad">hurt (${n.injured} days)</span>` : n.sick > 0 ? `<span class="bad">sick</span>` : "ready";
+      const pay = f.kind === "hired" ? d > f.paidUntil ? `<span class="bad">wages ${d - f.paidUntil} days late</span>` : `paid ${f.paidUntil - d + 1} more days` : "a friend";
+      return `<tr><td><b>${esc(fullName(n))}</b><div class="fine">${esc(ft ? `${STYLES[ft.style].name} ${ft.level}` : "no fighter")} \xB7 ${status}${seaHint(n) ? ` \xB7 ${esc(seaHint(n))}` : ""}</div></td>
+      <td>${bar(f.morale / 100, `morale ${Math.round(f.morale)}`)}<div class="fine">${pay}</div></td>
+      <td><select data-order="${n.id}">${["fight", "guard", "back"].map((o) => `<option value="${o}" ${f.order === o ? "selected" : ""}>${{ fight: "Attack", guard: "Guard me", back: "Stay back" }[o]}</option>`).join("")}</select></td>
+      <td class="btns">${f.kind === "hired" ? `<button class="mini" data-pay="${n.id}" ${p.money < f.wage ? "disabled" : ""}>Pay a week (${f.wage} b)</button>` : ""}<button class="mini" data-dismiss="${n.id}">Send home</button></td></tr>`;
+    }).join("");
+    return `<section class="panel"><h2>With you <span class="fine">(${p.followers.length} of ${MAX_FOLLOWERS})</span></h2>
+    ${rows ? `<table class="table">${rows}</table>` : ""}
+    <p class="fine">Close friends will come out to the island with you for nothing; anyone else you can hire by the week (talk to them). They fight beside you, can get hurt or killed, and remember what you do. Orders: attack, guard you (enemies go for them more, you're harder to hit), or stay back (they don't fight).</p>
+  </section>`;
+  }
   function peopleTab(state) {
     const pp = state.people;
     const pol = pp.policy;
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     const roles = Object.keys(pp.roles).map((r) => {
       const n = npcById(state, pp.roles[r]);
       if (!n) return "";
@@ -13874,12 +14165,12 @@ ${e.stack ?? ""}` : String(e);
     }).join("");
     const rules = [];
     rules.push(`Tax on wages: <b>${Math.round(pol.tax * 100)}%</b>${pol.tax > 0.1 ? " (high)" : pol.tax < 0.07 ? " (low)" : ""}`);
-    if (pol.curfewUntil > day3) rules.push(`<b>Curfew</b> after 22:00 until ${esc(formatDate(pol.curfewUntil * MINUTES_PER_DAY))}. Patrols fine people out at night.`);
-    if (pol.festivalDay >= day3) rules.push(`<b>Festival</b> ${pol.festivalDay === day3 ? "today" : `on ${esc(formatDate(pol.festivalDay * MINUTES_PER_DAY))}`} in the square.`);
+    if (pol.curfewUntil > day4) rules.push(`<b>Curfew</b> after 22:00 until ${esc(formatDate(pol.curfewUntil * MINUTES_PER_DAY))}. Patrols fine people out at night.`);
+    if (pol.festivalDay >= day4) rules.push(`<b>Festival</b> ${pol.festivalDay === day4 ? "today" : `on ${esc(formatDate(pol.festivalDay * MINUTES_PER_DAY))}`} in the square.`);
     if (pol.harbourFee !== 1) rules.push(`Harbour fees ${pol.harbourFee > 1 ? "high: traders come less often" : "low: traders come more often"}.`);
     if (state.village.features.clinic && pol.clinicPrice !== 1) rules.push(`Clinic prices \xD7${pol.clinicPrice}.`);
     if (state.village.features.school) rules.push(`School lessons: ${pol.schoolFee === 0 ? "free" : `${pol.schoolFee} b`}.`);
-    const strikes = Object.entries(pol.strikes).filter(([, d]) => (d ?? -1) > day3).map(([p]) => PROFESSIONS[p].name.toLowerCase() + "s");
+    const strikes = Object.entries(pol.strikes).filter(([, d]) => (d ?? -1) > day4).map(([p]) => PROFESSIONS[p].name.toLowerCase() + "s");
     if (strikes.length) rules.push(`<b>On strike:</b> ${esc(strikes.join(", "))}.`);
     const raised = Object.keys(pol.guildPay).map((p) => PROFESSIONS[p].name.toLowerCase() + "s");
     if (raised.length) rules.push(`Better guild pay for ${esc(raised.join(", "))}.`);
@@ -13906,6 +14197,7 @@ ${e.stack ?? ""}` : String(e);
     }).join("");
     const total = living(state).length;
     return `<div class="people-grid">
+    ${followersPanel(state)}
     <section class="panel">
       <h2>People you know <span class="fine">(${known.length} of ${total})</span></h2>
       <p class="fine">Talk to people where they are. Learn their routines by asking about them. Friends ask for personal favours; doing them is the only way to become close friends. People much stronger than you won't take you seriously.</p>
@@ -13935,6 +14227,15 @@ ${e.stack ?? ""}` : String(e);
     <div class="row gap"><button id="event-ok" class="primary">OK${more ? ` (${more} more)` : ""}</button>${more ? `<button id="event-all">Dismiss all</button>` : ""}</div>
   </section></div>`;
   }
+  function wireFollowers(root2, message) {
+    const s = app.state;
+    if (!s?.player) return;
+    root2.querySelectorAll("[data-order]").forEach((sel) => {
+      sel.onchange = () => app.change(() => setOrder(s, Number(sel.dataset.order), sel.value));
+    });
+    onClickAll(root2, "[data-pay]", (el) => app.change(() => message([payWages(s, Number(el.dataset.pay))])));
+    onClickAll(root2, "[data-dismiss]", (el) => app.change(() => message([dismiss(s, Number(el.dataset.dismiss))])));
+  }
 
   // src/systems/combat/outcomes.ts
   function where(state) {
@@ -13957,6 +14258,10 @@ ${e.stack ?? ""}` : String(e);
     }
     const picked = recoverAmmo(p, f, rng);
     if (picked) lines.push(picked);
+    if (f.allies?.length) {
+      if (f.result === "fled") lines.push(...leftBehind(state, f, rng));
+      lines.push(...alliesAfter(state, f, rng, f.result === "lost" || f.result === "surrendered"));
+    }
     const g = f.groupId !== null ? groupAt(state, f.groupId) : void 0;
     if (g) {
       const left = f.foes.map((x, i) => ({ x, i })).filter(({ x }) => !x.out || x.out === "fled");
@@ -14119,7 +14424,7 @@ ${e.stack ?? ""}` : String(e);
     const p = state.player;
     const def = CREATURES[f.foes[0].creature];
     const lines = [];
-    const day3 = toDate(state.time).dayIndex;
+    const day4 = toDate(state.time).dayIndex;
     const label = f.foes.length > 1 ? def.plural : `a ${def.name.toLowerCase()}`;
     if (p.dead) return { title: "Dead", lines };
     const crisis = p.health.blood <= 0 || p.health.parts.head <= -10 || p.health.parts.chest <= -20;
@@ -14136,9 +14441,11 @@ ${e.stack ?? ""}` : String(e);
       const friends = living(state).filter((n) => n.player.closeness >= 55).length;
       chance += Math.min(0.1, friends * 0.03);
       if (!def.mauls) chance = 0.9;
+      const standing = (f.allies ?? []).find((a) => !a.out);
+      if (standing) chance = Math.max(chance, 0.85);
       if (rng.chance(chance)) {
         const pool = [...playerFamily(state), ...living(state).filter((n) => n.player.closeness >= 25), ...living(state).filter((n) => n.profession === "hunter" || n.profession === "woodcutter")];
-        const rescuer = pool.length ? rng.pick(pool) : null;
+        const rescuer = standing ? npcById(state, standing.npc) ?? null : pool.length ? rng.pick(pool) : null;
         const who = rescuer ? `${rescuer.first} ${rescuer.family}` : "A passing woodcutter";
         for (const x of f.foes) x.out = "fled";
         lines.push(`${who} heard the noise and drove ${label} off. You were carried back to the village.`);
@@ -14185,7 +14492,7 @@ ${e.stack ?? ""}` : String(e);
     lines.push(...robbed(state, rng, "You wake up with a split lip and empty pockets."));
     const camp = state.island.sites.find((s) => s.kind === "banditCamp");
     if (camp && p.map && CREATURES[f.foes[0].creature].home === "banditCamp" && rng.chance(0.4)) {
-      p.captive = { by: f.foes[0].creature, siteId: camp.id, since: day3, ransom: 40 + rng.int(0, 60), escapes: 0, worked: 0 };
+      p.captive = { by: f.foes[0].creature, siteId: camp.id, since: day4, ransom: 40 + rng.int(0, 60), escapes: 0, worked: 0 };
       if (p.map) {
         p.map.x = camp.x;
         p.map.y = camp.y;
@@ -14456,6 +14763,7 @@ ${e.stack ?? ""}` : String(e);
       <p class="fine">Turn ${f.turn} \xB7 Range: <b>${esc(RANGE_NAMES[f.range])}</b> \xB7 ${esc(w ? gearDef(w).name : "Bare hands")}${w && gearDef(w).ammo ? ` (${p.combat.ammo[gearDef(w).ammo] ?? 0} ${esc(AMMO[gearDef(w).ammo].name.toLowerCase())})` : ""}${f.stance ? ` \xB7 ${esc(MOVES[f.stance].name)}` : ""}${f.down ? " \xB7 <b>You're down</b>" : ""}</p></div></header>
     <div class="ranges">${RANGES.map((r) => `<span class="${r === f.range ? "on" : ""}">${esc(RANGE_NAMES[r])}</span>`).join("")}</div>
     <div class="foes">${foes}</div>
+    ${f.allies?.length ? `<div class="allies fine">With you: ${f.allies.map((a) => `<span class="ally ${a.out ? "out" : ""}"><b>${esc(a.name)}</b> ${a.out ? esc(a.out === "down" ? "down" : a.out) : bar(Math.max(0, a.hp) / a.maxHp, `${Math.max(0, Math.round(a.hp))}`)}</span>`).join(" ")}</div>` : ""}
     <div class="you-fight">
       <span>Stamina ${bar(Math.max(0, f.stamina) / f.maxStamina, `${Math.round(f.stamina)} / ${f.maxStamina}`)}</span>
       <span>Momentum <b>${"\u25CF".repeat(f.momentum)}${"\u25CB".repeat(5 - f.momentum)}</b></span>
@@ -15050,7 +15358,7 @@ ${e.stack ?? ""}` : String(e);
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.6.2")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.6.3")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -15361,8 +15669,8 @@ ${e.stack ?? ""}` : String(e);
     const p = state.player;
     const b2 = state.board;
     const here = atBoard(state);
-    const day3 = toDate(state.time).dayIndex;
-    const nextMarket = day3 + (state.village.marketDay - day3 % 7 + 7) % 7;
+    const day4 = toDate(state.time).dayIndex;
+    const nextMarket = day4 + (state.village.marketDay - day4 % 7 + 7) % 7;
     const ab = auctionBlocker(state);
     const sellables = [
       ...p.combat.gear.filter((g) => g.uid !== p.combat.equipped.weapon || true).map((g) => ({ key: `g${g.uid}`, label: `${itemName(g)} (~${itemValue(g)} b)`, item: { kind: "gear", item: g } })),
@@ -15682,6 +15990,9 @@ ${e.stack ?? ""}` : String(e);
     wireMoney(c2, (lines) => {
       lastMessages = lines;
     });
+    wireFollowers(c2, (lines) => {
+      lastMessages = lines;
+    });
     wireBuilding(c2, (lines) => {
       if (app.state?.player?.map) app.mapMessages.push(...lines);
       else lastMessages = lines;
@@ -15884,6 +16195,7 @@ ${e.stack ?? ""}` : String(e);
       <button id="dbg-books">Five books, Literacy 40</button>
       <button id="dbg-talents">Earn every talent (level 1)</button>
       <button id="dbg-debt">An overdue loan (collectors come)</button>
+      <button id="dbg-follow">Two close friends follow you</button>
       <button id="dbg-builder">Builder: skills 50, tools, 2000 b, ladder unlocked</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
@@ -15973,6 +16285,15 @@ ${e.stack ?? ""}` : String(e);
       });
       byId("dbg-xp").onclick = () => app.change(() => {
         for (const st of Object.values(p.combat.styles)) st.xp += 500;
+      });
+      byId("dbg-follow").onclick = () => app.change(() => {
+        const d = toDate(s0.time).dayIndex;
+        const pool = s0.people.npcs.filter((n) => !n.gone && !n.role && n.injured <= 0 && n.sick <= 0 && (d - n.born) / 120 >= 16 && (d - n.born) / 120 <= 50 && !p.followers.some((f) => f.npc === n.id));
+        for (const n of pool.slice(0, 2 - p.followers.length)) {
+          n.player.met = true;
+          n.player.closeness = 60;
+          lastMessages = [recruit(s0, n, "friend")];
+        }
       });
       byId("dbg-builder").onclick = () => app.change(() => {
         for (const k of ["construction", "carpentry", "climbing", "camping", "stealth", "trapping", "farming", "shipwright"]) p.skills[k].level = Math.max(p.skills[k].level, 50);

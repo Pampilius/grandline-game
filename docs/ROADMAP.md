@@ -59,7 +59,7 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 ## Milestone 7 — Building, money and followers
 - [x] Building ladder (cache → treehouse → hut → cabin → dock), fittings, upkeep, raids
 - [x] Bank / moneylender
-- [ ] Followers (up to 2), hired help, pirate willingness
+- [x] Followers (up to 2), hired help, pirate willingness
 - [ ] Crime, suspicion, jail
 
 ## Milestone 8 — Leaving

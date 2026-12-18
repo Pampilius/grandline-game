@@ -143,6 +143,12 @@ function migrate(raw: { saveVersion: number }): GameState {
     if (s.player) s.player.building = newBuilding();
     raw.saveVersion = 13;
   }
+  if (raw.saveVersion === 13) {
+    // v0.6.2: followers.
+    const s = raw as unknown as GameState;
+    if (s.player) s.player.followers = [];
+    raw.saveVersion = 14;
+  }
   return raw as GameState;
 }
 
