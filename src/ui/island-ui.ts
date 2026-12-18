@@ -71,6 +71,8 @@ export function islandSvg(state: GameState): string {
     out.push(`<g class="map-group ${cls}${selectedGroup === g.id ? " sel" : ""}${g.contract !== undefined ? " contract" : ""}" data-group="${g.id}"><circle cx="${g.x * CELL}" cy="${g.y * CELL}" r="${CELL * 0.42}"/><text x="${g.x * CELL}" y="${g.y * CELL + 4}">${g.hp.length}</text><title>${esc(groupName(g))}</title></g>`);
   }
   // Camp and you.
+  for (const v of state.sea?.vessels ?? []) if (v.where === "out" && v.out && v.id !== p.map?.afloat) out.push(`<text x="${v.out.x * CELL + CELL / 2}" y="${v.out.y * CELL + CELL * 0.8}" class="map-site boat"><title>Your ${esc(v.name)}</title>⛵</text>`);
+  if (p.map?.afloat !== undefined) out.push(`<text x="${(p.map.x + 0.5) * CELL}" y="${p.map.y * CELL - 2}" class="map-site boat"><title>You're on the water</title>⛵</text>`);
   if (p.camp) out.push(`<text x="${p.camp.x * CELL + CELL / 2}" y="${p.camp.y * CELL - 2}" class="map-site">${p.camp.fire ? "🔥" : "⛺"}</text>`);
   const you = playerTile(state);
   out.push(`<circle cx="${(you.x + 0.5) * CELL}" cy="${(you.y + 0.5) * CELL}" r="${CELL * 0.38}" class="map-you"/>`);

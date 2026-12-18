@@ -8,8 +8,12 @@ import { defaultOptions, generateGame } from "../src/systems/generator";
 import { createPlayer } from "../src/systems/player/creation";
 import {
   addVessel, buyFromShed, buyProvisions, crewBlocker, crewCount, hireHand, provisionsNeeded, refreshShed, sailBlocker, sailChecks, seaDaily,
-  setSail, signOn, signOnTrader, stowAway, traderOptions,
+  setSail, signOn, signOnTrader, stowAway, traderOptions, orderShip, payBalance, buyOffer,
 } from "../src/systems/sea/ships";
+import { nearestWater } from "../src/systems/sea/rowing";
+import { findPath, leaveVillage, setDestination } from "../src/systems/island/travel";
+import { islandTick, mapActions, performMapAction } from "../src/systems/island/map";
+import { terrainAt } from "../src/systems/island/generate";
 import { createTrader } from "../src/systems/traders";
 import { living } from "../src/systems/people/gossip";
 import { ageOf } from "../src/systems/people/generate";
@@ -173,6 +177,104 @@ describe("the sea", () => {
     delete raw.sea;
     const loaded = deserialize(JSON.stringify(raw));
     expect(loaded.sea.vessels).toEqual([]);
+    expect(validateState(loaded)).toEqual([]);
+  });
+});
+
+describe("buying ships and rowing", () => {
+  it("the shipyard sells small ships; orders through a trader arrive, or don't", () => {
+    const { s, rng } = game(20, { shipyard: "include" });
+    const p = s.player!;
+    refreshShed(s, rng);
+    const i = s.sea.shed.findIndex((o) => o.kind === "ship" && !o.used);
+    expect(i).toBeGreaterThanOrEqual(0);
+    p.location = "boatShed";
+    p.money = 100000;
+    expect(buyFromShed(s, rng, i)).toMatch(/shipyard/);
+    p.location = "shipyard";
+    expect(buyFromShed(s, rng, i, "Albatross")).toMatch(/Albatross/);
+    let honest = 0, crooked = 0;
+    for (let seed = 100; seed < 140; seed++) {
+      const g = game(seed);
+      const q = g.s.player!;
+      q.location = "harbour";
+      q.money = 20000;
+      g.s.world.trader = createTrader(g.s, g.rng);
+      expect(orderShip(g.s, g.rng, "ship")).toMatch(/Captain/);
+      const owed = g.s.sea.commission!.price - g.s.sea.commission!.paid;
+      for (let d = 0; d < 200 && g.s.sea.commission && g.s.sea.commission.waitingUntil === null; d++) {
+        g.s.world.trader = d % 12 < 3 ? (g.s.world.trader ?? createTrader(g.s, g.rng)) : null;
+        g.s.time += MINUTES_PER_DAY;
+        seaDaily(g.s, g.rng);
+      }
+      if (g.s.sea.commission?.waitingUntil !== null && g.s.sea.commission) {
+        q.money = owed + 10;
+        expect(payBalance(g.s, g.rng)).toMatch(/yours/);
+        honest++;
+        expect(g.s.sea.vessels[0]!.origin).toBe("commissioned");
+      } else crooked++;
+      expect(validateState(g.s)).toEqual([]);
+    }
+    expect(honest).toBeGreaterThan(20);
+    expect(crooked).toBeGreaterThan(0);
+  });
+  it("used ships come up for sale at the docks", () => {
+    const { s, rng } = game(21);
+    const p = s.player!;
+    for (let d = 0; d < 400 && !s.sea.offer; d++) { s.time += MINUTES_PER_DAY; seaDaily(s, rng); }
+    expect(s.sea.offer).not.toBeNull();
+    p.location = "harbour";
+    p.money = 40000;
+    expect(buyOffer(s, rng, "Old Faithful")).toMatch(/Old Faithful/);
+    expect(s.sea.vessels[0]!.condition).toBeLessThan(60);
+    expect(sailBlocker(s, s.sea.vessels[0]!)).toBeTruthy();
+  });
+  it("row out from the village, land on a beach, come back to the boat, row home", () => {
+    for (const seed of [30, 31, 32, 33]) {
+      const { s, rng } = game(seed);
+      const p = s.player!;
+      const v = addVessel(s, rng, "rowboat", "bought", 100, 70, "Wren");
+      s.weather.kind = "Clear";
+      leaveVillage(s);
+      const launch = mapActions(s).find((a) => a.id === `launch-${v.id}`)!;
+      expect(launch.blocked).toBeNull();
+      performMapAction(s, rng, launch);
+      expect(p.map!.afloat).toBe(v.id);
+      // Find a beach a good way along the coast, reachable by water.
+      const is = s.island;
+      let target: { x: number; y: number } | null = null;
+      for (let y = 0; y < is.h && !target; y++) for (let x = 0; x < is.w && !target; x++) {
+        if (terrainAt(is, x, y) !== "beach" || Math.hypot(x - is.vx, y - is.vy) < 8) continue;
+        if (findPath(s, p.map!, { x, y })) target = { x, y };
+      }
+      expect(target, `seed ${seed}: no beach reachable by water`).not.toBeNull();
+      expect(setDestination(s, target!.x, target!.y)).toMatch(/away/);
+      for (let i = 0; i < 300 && p.map!.path.length && !p.dead; i++) { p.needs.hunger = 80; p.needs.energy = 80; islandTick(s, rng, 30); p.fight = null; p.encounter = null; }
+      expect(p.map!.afloat).toBeUndefined();
+      expect(v.where).toBe("out");
+      const board = mapActions(s).find((a) => a.id === `board-${v.id}`)!;
+      expect(board).toBeDefined();
+      s.island.groups = []; p.fight = null; p.encounter = null;
+      performMapAction(s, rng, board);
+      expect(p.map!.afloat).toBe(v.id);
+      const w = nearestWater(s, is.vx, is.vy)!;
+      setDestination(s, w.x, w.y);
+      for (let i = 0; i < 300 && p.map!.path.length && !p.dead; i++) { p.needs.hunger = 80; p.needs.energy = 80; islandTick(s, rng, 30); p.fight = null; p.encounter = null; }
+      const home = mapActions(s).find((a) => a.id === "rowHome")!;
+      expect(home).toBeDefined();
+      performMapAction(s, rng, home);
+      expect(p.map).toBeNull();
+      expect(v.where).toBe("harbour");
+      expect(validateState(s)).toEqual([]);
+    }
+  });
+  it("saves from before orders and offers load", () => {
+    const { s } = game(22);
+    const raw = JSON.parse(serialize(s));
+    raw.saveVersion = 16;
+    delete raw.sea.commission; delete raw.sea.offer; delete raw.sea.traderHere;
+    const loaded = deserialize(JSON.stringify(raw));
+    expect(loaded.sea.commission).toBeNull();
     expect(validateState(loaded)).toEqual([]);
   });
 });

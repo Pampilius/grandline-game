@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.7.2 — 2026-12-18 — Milestone 8, part 2: Buying ships, and rowing round the island
+- **The shipyard** (villages that have one) sells small sailing ships, new (~36,000 b) or now and then
+  used. The boat shed still sells rowboats and sloops.
+- **Order a ship from abroad.** When a trader is in port, its captain can carry an order to the
+  shipbuilders: 30% down, the ship comes two to four trader visits later, and you pay the rest within
+  14 days or she's sold to someone else. Most captains are honest. Some aren't, and your deposit
+  vanishes with them (greedier captains are likelier crooks). Now and then a ship is lost at sea on the
+  way, and the builders refund half.
+- **Used ships for sale.** Every so often someone at the docks sells a battered sloop or small ship at
+  40–70% of new: a captain too old for the sea, a widow, a merchant in debt. The offer lasts 10 days.
+  She'll need repairs before she can leave.
+- **Take your boat out on the island map.** At the village edge: "Take the … out". Click along the
+  coast to row (or sail a sloop: Sailing 10); you cross the shoals at any tide, and nothing on land
+  can follow you onto the water. Click a beach to land: the boat stays pulled up where you left her,
+  so you come back to push off again. Row into the village docks or tie up at your own dock. Fish
+  over the side for better catches. Storms are rough on a small boat, and nobody rows a rowboat
+  into one.
+- Debug: a rowboat at the docks. Saves load.
+
 ## v0.7.1 — 2026-12-18 — Milestone 8, part 1: Vessels, crew and setting sail
 - **Boats you own.** The boat shed sells rowboats and fishing sloops, new or used (used ones are cheap
   and battered). Name her when you buy. She's moored at the docks for a weekly fee (three weeks unpaid

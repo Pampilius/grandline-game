@@ -122,6 +122,8 @@ export interface MapPos {
   progress: number;
   /** Explore/search mode: slower, reveals more. */
   careful: boolean;
+  /** Out on the water in this vessel of yours (Milestone 8). */
+  afloat?: number;
 }
 
 export interface CombatPlayerState {

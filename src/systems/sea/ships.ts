@@ -25,8 +25,10 @@ export interface Vessel {
   condition: number;
   /** 0–100: how well she was built. Below 40 she may founder. */
   quality: number;
-  /** "harbour" (the village docks) or the id of your base with a dock. */
-  where: "harbour" | number;
+  /** "harbour" (the village docks), the id of your base with a dock, or "out" on the island's shore. */
+  where: "harbour" | number | "out";
+  /** Where she is when she's "out": pulled up on a beach, or under you on the water. */
+  out?: { x: number; y: number };
   origin: Origin;
   /** Unpaid mooring fees at the docks. */
   owed: number;
@@ -49,6 +51,27 @@ export interface ShedOffer {
   condition: number;
   quality: number;
   price: number;
+}
+
+/** A ship ordered from the shipbuilders abroad through a trader captain. */
+export interface Commission {
+  kind: VesselKind;
+  name: string;
+  price: number;
+  paid: number;
+  /** Trader visits still to come before she arrives. */
+  visits: number;
+  captain: string;
+  /** A crooked agent never comes back. Hidden. */
+  crooked: boolean;
+  /** She's here, waiting for the balance, until this day. */
+  waitingUntil: number | null;
+}
+
+/** A used ship someone in the village (or passing through) wants to sell. */
+export interface UsedOffer extends ShedOffer {
+  seller: string;
+  until: number;
 }
 
 export type DepartHow = "sailed" | "sailor" | "stowaway" | "pirates" | "stolen";
@@ -76,6 +99,10 @@ export interface SeaState {
   shed: ShedOffer[];
   shedWeek: number;
   departed: Departure | null;
+  commission: Commission | null;
+  offer: UsedOffer | null;
+  /** Was a trader in port yesterday (to notice arrivals)? */
+  traderHere: boolean;
 }
 
 export const HAND_WAGE = 30;
@@ -83,7 +110,7 @@ export const ADVANCE_WEEKS = 4;
 const day = (s: GameState) => toDate(s.time).dayIndex;
 
 export function newSea(): SeaState {
-  return { vessels: [], nextId: 1, crew: [], hands: 0, handsPaidUntil: 0, provisions: 0, shed: [], shedWeek: -1, departed: null };
+  return { vessels: [], nextId: 1, crew: [], hands: 0, handsPaidUntil: 0, provisions: 0, shed: [], shedWeek: -1, departed: null, commission: null, offer: null, traderHere: false };
 }
 
 // ---------- Prices ----------
@@ -111,7 +138,7 @@ export function repairCost(state: GameState, v: Vessel): number {
   return Math.round(((100 - v.condition) / 100) * newPrice(state, v.kind) * 0.3);
 }
 
-export function vesselsAt(state: GameState, where: "harbour" | number): Vessel[] {
+export function vesselsAt(state: GameState, where: Vessel["where"]): Vessel[] {
   return state.sea.vessels.filter((v) => v.where === where);
 }
 
@@ -123,10 +150,13 @@ export function seagoing(state: GameState): Vessel[] {
 export function refreshShed(state: GameState, rng: Rng): void {
   const s = state.sea;
   s.shed = [];
-  if (!state.village.locations.includes("boatShed")) return;
-  for (const kind of ["rowboat", "sloop"] as VesselKind[]) {
+  if (!state.village.locations.includes("boatShed") && !state.village.locations.includes("shipyard")) return;
+  const kinds: VesselKind[] = ["rowboat", "sloop"];
+  if (state.village.locations.includes("shipyard")) kinds.push("ship");
+  for (const kind of kinds) {
+    if (kind !== "ship" && !state.village.locations.includes("boatShed")) continue;
     s.shed.push({ kind, used: false, condition: 100, quality: rng.int(65, 85), price: newPrice(state, kind) });
-    if (rng.chance(kind === "rowboat" ? 0.5 : 0.25)) {
+    if (rng.chance(kind === "rowboat" ? 0.5 : kind === "sloop" ? 0.25 : 0.2)) {
       const condition = rng.int(30, 70);
       const frac = 0.4 + (condition - 30) / 40 * 0.3;
       s.shed.push({ kind, used: true, condition, quality: rng.int(40, 75), price: Math.round((newPrice(state, kind) * frac) / 10) * 10 });
@@ -138,7 +168,7 @@ export function shedBlocker(state: GameState, i: number): string | null {
   const p = state.player!;
   const o = state.sea.shed[i];
   if (!o) return "It's been sold.";
-  if (p.location !== "boatShed") return "Go to the boat shed.";
+  if (p.location !== VESSELS[o.kind].soldAt) return VESSELS[o.kind].soldAt === "shipyard" ? "Go to the shipyard." : "Go to the boat shed.";
   if (p.money < o.price) return "You can't afford it.";
   return null;
 }
@@ -219,6 +249,128 @@ export function moveVessel(state: GameState, id: number, to: "harbour" | number)
 /** The first of your docks, if you've built one. */
 export function ownDock(state: GameState): number | null {
   return state.player!.building.bases.find((b) => b.structure === "dock")?.id ?? null;
+}
+
+// ---------- Ordering a ship from abroad, through a trader ----------
+export const DEPOSIT = 0.3;
+
+export function commissionKinds(state: GameState): VesselKind[] {
+  const out: VesselKind[] = ["ship"];
+  if (!state.village.locations.includes("boatShed")) out.unshift("sloop");
+  return out;
+}
+
+export function commissionPrice(state: GameState, kind: VesselKind): number {
+  return Math.round((newPrice(state, kind) * 1.15) / 10) * 10;
+}
+
+export function commissionBlocker(state: GameState, kind: VesselKind): string | null {
+  const p = state.player!;
+  if (p.location !== "harbour") return "Go to the docks.";
+  if (!state.world.trader) return "There's no trader in port.";
+  if (state.sea.commission) return "You already have a ship on order.";
+  if (p.money < Math.ceil(commissionPrice(state, kind) * DEPOSIT)) return `The deposit is ${Math.ceil(commissionPrice(state, kind) * DEPOSIT)} b.`;
+  return null;
+}
+
+export function orderShip(state: GameState, rng: Rng, kind: VesselKind, name?: string): string {
+  const why = commissionBlocker(state, kind);
+  if (why) return why;
+  const p = state.player!;
+  const t = state.world.trader!;
+  const price = commissionPrice(state, kind);
+  const deposit = Math.ceil(price * DEPOSIT);
+  p.money -= deposit;
+  const clean = (name ?? "").replace(/[<>"&]/g, "").trim().slice(0, 24) || rng.pick(SHIP_NAMES);
+  state.sea.commission = {
+    kind, name: clean, price, paid: deposit, visits: rng.int(2, 4), captain: t.captain,
+    crooked: rng.chance(0.06 + (t.margin - 0.1) * 1.3), waitingUntil: null,
+  };
+  return `Captain ${t.captain} writes it all down: a ${VESSELS[kind].name.toLowerCase()} called the ${clean}, from the shipbuilders abroad, ${price} b in all. "${deposit} now. She'll come with one of the next few traders." You'll have to trust them.`;
+}
+
+export function payBalance(state: GameState, rng: Rng): string {
+  const p = state.player!;
+  const c = state.sea.commission;
+  if (!c || c.waitingUntil === null) return "Nothing's waiting for you.";
+  if (p.location !== "harbour") return "Go to the docks.";
+  const owe = c.price - c.paid;
+  if (p.money < owe) return `You owe ${owe} b on her.`;
+  p.money -= owe;
+  const v = addVessel(state, rng, c.kind, "commissioned", 100, rng.int(70, 90), c.name);
+  state.sea.commission = null;
+  return `You pay the last ${owe} b. The ${v.name} is yours: new rope, new canvas, smelling of pitch.`;
+}
+
+function commissionDaily(state: GameState, rng: Rng, out: string[]): void {
+  const s = state.sea;
+  const d = day(state);
+  const c = s.commission;
+  const arrived = !!state.world.trader && !s.traderHere;
+  s.traderHere = !!state.world.trader;
+  if (c && c.waitingUntil !== null && d > c.waitingUntil) {
+    out.push(`Nobody paid for the ${c.name}, so she was sold to someone else. Your ${c.paid} b deposit is gone.`);
+    s.commission = null;
+    return;
+  }
+  if (!c || !arrived || c.waitingUntil !== null) return;
+  c.visits--;
+  if (c.visits > 0) { out.push(`The ${state.world.trader!.ship} brings word: your ${c.name} is ${c.visits === 1 ? "nearly ready" : "still on the slipway"}.`); return; }
+  if (c.crooked) {
+    out.push(`You ask every trader about the ${c.name}. Nobody has heard of her, or of an agent called Captain ${c.captain}. Your ${c.paid} b is gone.`);
+    s.commission = null;
+    return;
+  }
+  if (rng.chance(0.03)) {
+    const back = Math.floor(c.paid / 2);
+    state.player!.money += back;
+    out.push(`Terrible news: the ${c.name} was lost in a storm on her way to you. The shipbuilders send back half your deposit (${back} b).`);
+    s.commission = null;
+    return;
+  }
+  c.waitingUntil = d + 14;
+  out.push(`Your ship has come! The ${c.name} is at the docks. Pay the ${c.price - c.paid} b you still owe within 14 days, or she's sold to someone else.`);
+}
+
+// ---------- Used ships offered for sale ----------
+const SELLERS = [
+  "An old captain who says his knees won't take another voyage",
+  "A widow whose husband's boat is rotting at the quay",
+  "A merchant who owes money and needs coin fast",
+  "A captain passing through who lost half his crew to fever",
+];
+
+function offerDaily(state: GameState, rng: Rng, out: string[]): void {
+  const s = state.sea;
+  const d = day(state);
+  if (s.offer && d > s.offer.until) { s.offer = null; return; }
+  if (s.offer || !rng.chance(0.015)) return;
+  const kind: VesselKind = state.village.level >= 2 && rng.chance(0.3) ? "ship" : "sloop";
+  const frac = 0.4 + rng.next() * 0.3;
+  const condition = rng.int(25, 55);
+  s.offer = { kind, used: true, condition, quality: rng.int(40, 75), price: Math.round((newPrice(state, kind) * frac) / 10) * 10, seller: rng.pick(SELLERS), until: d + 10 };
+  out.push(`At the docks: ${s.offer.seller.charAt(0).toLowerCase()}${s.offer.seller.slice(1)} is selling a ${VESSELS[kind].name.toLowerCase()} for ${s.offer.price} b. She needs work. The offer stands for 10 days.`);
+}
+
+export function offerBlocker(state: GameState): string | null {
+  const p = state.player!;
+  const o = state.sea.offer;
+  if (!o) return "Nothing's for sale.";
+  if (p.location !== "harbour") return "Go to the docks.";
+  if (p.money < o.price) return "You can't afford it.";
+  return null;
+}
+
+export function buyOffer(state: GameState, rng: Rng, name?: string): string {
+  const why = offerBlocker(state);
+  if (why) return why;
+  const o = state.sea.offer!;
+  const p = state.player!;
+  p.money -= o.price;
+  state.village.coin += o.price;
+  state.sea.offer = null;
+  const v = addVessel(state, rng, o.kind, "used", o.condition, o.quality, name);
+  return `You shake on it: ${o.price} b, and the ${VESSELS[o.kind].name.toLowerCase()} is yours. You name her the ${v.name}. She needs work.`;
 }
 
 // ---------- The crew ----------
@@ -396,7 +548,7 @@ export function sailChecks(state: GameState, v: Vessel): SailCheck[] {
   const atBoat = v.where === "harbour" ? p.location === "harbour" : !!p.map && p.building.bases.some((b) => b.id === v.where && b.x === p.map!.x && b.y === p.map!.y);
   return [
     { label: `She can leave the island (${RANGE_TEXT[def.range]})`, ok: def.range !== "coast", why: "A rowboat can't leave the island." },
-    { label: `You're aboard (${v.where === "harbour" ? "the village docks" : "your dock"})`, ok: atBoat, why: "Go to where she's moored." },
+    { label: `You're aboard (${v.where === "harbour" ? "at the village docks" : v.where === "out" ? "she's pulled up on the shore" : "at your dock"})`, ok: atBoat && v.where !== "out", why: v.where === "out" ? "Moor her at the docks or your dock first." : "Go to where she's moored." },
     { label: `Seaworthy (condition ${Math.round(v.condition)}%, needs 60%)`, ok: v.condition >= 60 && !v.impounded, why: v.impounded ? "The harbourmaster is holding her." : "She'd never make it. Repair her first." },
     { label: `Crew ${crew} of ${def.crew} needed`, ok: crew >= def.crew, why: "Sign on more crew." },
     { label: `Provisions ${state.sea.provisions} of ${need} person-days`, ok: state.sea.provisions >= need, why: "Buy provisions at the docks." },
@@ -564,6 +716,8 @@ export function seaDaily(state: GameState, rng: Rng): string[] {
   const d = day(state);
   const week = Math.floor(d / 7);
   if (s.shedWeek !== week) { s.shedWeek = week; refreshShed(state, rng); }
+  commissionDaily(state, rng, out);
+  offerDaily(state, rng, out);
   const storm = state.weather.kind === "Storm";
   for (const v of s.vessels) if (typeof v.where === "number" && !p.building.bases.some((b) => b.id === v.where)) {
     v.where = "harbour";

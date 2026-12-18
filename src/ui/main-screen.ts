@@ -1,5 +1,5 @@
 import { departedScreen, seaPanel, wireSea } from "./sea-ui";
-import { debugSloop, newSea } from "../systems/sea/ships";
+import { addVessel, debugSloop, newSea } from "../systems/sea/ships";
 import { debugJail } from "../systems/crime/crime";
 import { fencePanel, jailScreen, wireCrime, wireJail } from "./crime-ui";
 import { recruit as recruitFollower } from "../systems/people/followers";
@@ -388,6 +388,7 @@ function debugPanel(): string {
       <button id="dbg-talents">Earn every talent (level 1)</button>
       <button id="dbg-debt">An overdue loan (collectors come)</button>
       <button id="dbg-follow">Two close friends follow you</button>
+      <button id="dbg-rowboat">A rowboat at the docks</button>
       <button id="dbg-sloop">A sloop at the docks, a deckhand, provisions, Sailing 20, fair weather</button>
       <button id="dbg-suspect">Suspicion 80 (the militia take an interest)</button>
       <button id="dbg-arrest">Thrown in jail (3 days, burglary)</button>
@@ -460,6 +461,7 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-rowboat").onclick = () => app.change(() => { addVessel(s0, app.rng!, "rowboat", "bought", 100, 75); lastMessages = ["A rowboat is moored at the docks. Head out onto the map and take her out."]; });
     byId("dbg-sloop").onclick = () => app.change(() => { if (p.map) enterVillage(s0); p.location = "harbour"; s0.weather.kind = "Clear"; lastMessages = [debugSloop(s0, app.rng!)]; });
     byId("dbg-suspect").onclick = () => app.change(() => { s0.crime.suspicion = 80; });
     byId("dbg-arrest").onclick = () => app.change(() => { if (p.map) enterVillage(s0); lastMessages = debugJail(s0); });

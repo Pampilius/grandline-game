@@ -64,8 +64,40 @@ export function sightRange(state: GameState, p: Player, x: number, y: number): n
 }
 
 // ---------- Paths (A* over 8 neighbours, cost = minutes) ----------
-function stepMinutes(state: GameState, p: Player, is: Island, x: number, y: number, diag: boolean): number {
+/** Sea within 2 tiles of land: where a small boat can go. */
+export function coastalWater(is: Island, x: number, y: number): boolean {
   const t = terrainAt(is, x, y);
+  if (t === "shoals") return true;
+  if (t !== "sea") return false;
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -2; dx <= 2; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= is.w || ny >= is.h) continue;
+      const nt = terrainAt(is, nx, ny);
+      if (nt !== "sea" && nt !== "shoals") return true;
+    }
+  return false;
+}
+
+/** Tiles an hour on the water: oars for a rowboat, a sail for a sloop. */
+export function rowTilesPerHour(state: GameState, p: Player): number {
+  const v = state.sea?.vessels.find((x) => x.id === p.map?.afloat);
+  let kmh = v?.kind === "rowboat" ? 2.6 + p.skills.sailing.level / 30 + p.attributes.strength.level / 40 : 4 + p.skills.sailing.level / 15;
+  if (isNight(state)) kmh *= 0.8;
+  const w = state.weather.kind;
+  if (w === "Storm") kmh *= 0.5;
+  else if (w === "Fog") kmh *= 0.8;
+  return kmh / KM_PER_TILE;
+}
+
+function stepMinutes(state: GameState, p: Player, is: Island, x: number, y: number, diag: boolean, goal = false): number {
+  const t = terrainAt(is, x, y);
+  if (p.map?.afloat !== undefined) {
+    // On the water: coastal sea and shoals at rowing speed; land only to step ashore at the end.
+    if (coastalWater(is, x, y)) return (60 / rowTilesPerHour(state, p)) * (diag ? 1.41 : 1);
+    if (t === "sea") return Infinity;
+    return goal ? 15 : Infinity;
+  }
   if (t === "sea") return Infinity;
   // Unknown ground: you don't know what it is, plan as if it were forest edge.
   const tt = isKnown(is, x, y) ? t : t === "shoals" ? "shoals" : "edge";
@@ -75,7 +107,7 @@ function stepMinutes(state: GameState, p: Player, is: Island, x: number, y: numb
 export function findPath(state: GameState, from: { x: number; y: number }, to: { x: number; y: number }): number[] | null {
   const is = state.island;
   const p = state.player!;
-  if (terrainAt(is, to.x, to.y) === "sea") return null;
+  if (terrainAt(is, to.x, to.y) === "sea" && !(p.map?.afloat !== undefined && coastalWater(is, to.x, to.y))) return null;
   const W = is.w;
   const start = from.y * W + from.x, goal = to.y * W + to.x;
   const g = new Map<number, number>([[start, 0]]);
@@ -96,7 +128,7 @@ export function findPath(state: GameState, from: { x: number; y: number }, to: {
         const nx = cx + dx, ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= is.h) continue;
         const nk = ny * W + nx;
-        const c = stepMinutes(state, p, is, nx, ny, dx !== 0 && dy !== 0);
+        const c = stepMinutes(state, p, is, nx, ny, dx !== 0 && dy !== 0, nk === goal);
         if (!Number.isFinite(c)) continue;
         const ng = (g.get(cur) ?? 0) + c;
         if (ng < (g.get(nk) ?? Infinity)) {
@@ -119,7 +151,7 @@ export function pathMinutes(state: GameState, path: number[], from: { x: number;
   let px = from.x, py = from.y;
   for (const k of path) {
     const x = k % is.w, y = Math.floor(k / is.w);
-    m += stepMinutes(state, state.player!, is, x, y, x !== px && y !== py);
+    m += stepMinutes(state, state.player!, is, x, y, x !== px && y !== py, k === path[path.length - 1]);
     px = x; py = y;
   }
   return Math.round(m);
@@ -158,7 +190,7 @@ export function setDestination(state: GameState, x: number, y: number): string {
   const p = state.player!;
   if (!p.map) return "You're in the village.";
   const path = findPath(state, p.map, { x, y });
-  if (!path) return "You can't get there on foot.";
+  if (!path) return p.map.afloat !== undefined ? "You can't row there: too far from shore, or inland." : "You can't get there on foot.";
   p.map.path = path;
   p.map.progress = 0;
   p.camp = null;
@@ -184,23 +216,41 @@ export function walk(state: GameState, rng: Rng, minutes: number): { walked: num
     const next = pos.path[0]!;
     const nx = next % is.w, ny = Math.floor(next / is.w);
     const t = terrainAt(is, nx, ny);
-    if (t === "shoals" && !shoalsOpen(state)) {
+    const afloat = pos.afloat !== undefined;
+    if (t === "shoals" && !shoalsOpen(state) && !afloat) {
       events.push("The tide is in. The shoals are under water; you can't go on until it falls.");
       pos.path = [];
       break;
     }
-    const need = stepMinutes(state, p, is, nx, ny, nx !== pos.x && ny !== pos.y) * (pos.careful ? 1.5 : 1);
+    const need = stepMinutes(state, p, is, nx, ny, nx !== pos.x && ny !== pos.y, pos.path.length === 1) * (pos.careful ? 1.5 : 1);
+    if (!Number.isFinite(need)) { pos.path = []; break; }
     const use = Math.min(left, need - pos.progress);
     pos.progress += use;
     left -= use;
     walked += use;
     if (pos.progress >= need - 1e-6) {
+      const boat = afloat ? state.sea.vessels.find((v) => v.id === pos.afloat) : undefined;
+      if (afloat && !coastalWater(is, nx, ny)) {
+        // Stepping ashore: the boat is pulled up where the water ends.
+        if (boat) { boat.where = "out"; boat.out = { x: pos.x, y: pos.y }; }
+        delete pos.afloat;
+        events.push(`You run the ${boat?.name ?? "boat"} up on the shore and step out.`);
+      }
       pos.x = nx;
       pos.y = ny;
       pos.path.shift();
       pos.progress = 0;
+      if (pos.afloat !== undefined && boat) {
+        boat.out = { x: nx, y: ny };
+        trainSkill(p, "sailing", 0.12, state.time, boat.kind === "rowboat" ? 20 : 35);
+        if (state.weather.kind === "Storm" && rng.chance(boat.kind === "rowboat" ? 0.05 : 0.025)) {
+          boat.condition = Math.max(1, boat.condition - rng.int(6, 15));
+          p.needs.energy = Math.max(0, p.needs.energy - 8);
+          events.push(`A wave nearly swamps the ${boat.name}. You bail until your arms burn (condition ${Math.round(boat.condition)}%).`);
+        }
+      }
       events.push(...arriveAt(state, rng, nx, ny));
-      if (t !== "road" && t !== "village") trainSkill(p, "athletics", 0.08, state.time, 15);
+      if (t !== "road" && t !== "village" && pos.afloat === undefined) trainSkill(p, "athletics", 0.08, state.time, 15);
     }
   }
   return { walked, events, arrived: pos.path.length === 0 };

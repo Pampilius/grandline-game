@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.7.1</title>
+<title>Grand Line v0.7.2</title>
 <style>:root {
   --bg: #0f1a24;
   --panel: #172636;
@@ -2209,7 +2209,7 @@ button.move { border-color: #5d7a9a; }
   var MAX_TALENT_SLOTS = 6;
 
   // src/core/state.ts
-  var SAVE_VERSION = 16;
+  var SAVE_VERSION = 17;
   var PRICE_MIN_FACTOR = 0.3;
   var PRICE_MAX_FACTOR = 3.5;
   var LOG_LIMIT = 400;
@@ -2393,6 +2393,7 @@ button.move { border-color: #5d7a9a; }
         if (bad(v2.quality) || v2.quality < 0 || v2.quality > 100) p.push(`${v2.name} quality invalid`);
         if (bad(v2.owed) || v2.owed < 0) p.push(`${v2.name} mooring owed invalid`);
         if (typeof v2.where === "number" && !state.player?.building.bases.some((b3) => b3.id === v2.where)) p.push(`${v2.name} moored at a missing base`);
+        if (v2.where === "out" && !v2.out) p.push(`${v2.name} is out but nowhere`);
       }
       if (bad(sea.provisions) || sea.provisions < 0) p.push("provisions invalid");
       if (sea.hands < 0 || sea.hands > 8) p.push("deckhands invalid");
@@ -2403,6 +2404,8 @@ button.move { border-color: #5d7a9a; }
         if (!ppl?.npcs.some((n) => n.id === c2.npc)) p.push("crew member missing");
       }
       if (sea.departed && state.player?.map) p.push("departed but out on the island");
+      const af = state.player?.map?.afloat;
+      if (af !== void 0 && !sea.vessels.some((v2) => v2.id === af && v2.where === "out")) p.push("afloat in a boat that isn't out");
     }
     return p;
   }
@@ -4970,8 +4973,35 @@ button.move { border-color: #5d7a9a; }
     if (p.traits.includes("keenEyes")) r *= 1.15;
     return Math.max(1, r);
   }
-  function stepMinutes(state, p, is, x, y, diag) {
+  function coastalWater(is, x, y) {
     const t = terrainAt(is, x, y);
+    if (t === "shoals") return true;
+    if (t !== "sea") return false;
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= is.w || ny >= is.h) continue;
+        const nt = terrainAt(is, nx, ny);
+        if (nt !== "sea" && nt !== "shoals") return true;
+      }
+    return false;
+  }
+  function rowTilesPerHour(state, p) {
+    const v = state.sea?.vessels.find((x) => x.id === p.map?.afloat);
+    let kmh = v?.kind === "rowboat" ? 2.6 + p.skills.sailing.level / 30 + p.attributes.strength.level / 40 : 4 + p.skills.sailing.level / 15;
+    if (isNight(state)) kmh *= 0.8;
+    const w = state.weather.kind;
+    if (w === "Storm") kmh *= 0.5;
+    else if (w === "Fog") kmh *= 0.8;
+    return kmh / KM_PER_TILE;
+  }
+  function stepMinutes(state, p, is, x, y, diag, goal = false) {
+    const t = terrainAt(is, x, y);
+    if (p.map?.afloat !== void 0) {
+      if (coastalWater(is, x, y)) return 60 / rowTilesPerHour(state, p) * (diag ? 1.41 : 1);
+      if (t === "sea") return Infinity;
+      return goal ? 15 : Infinity;
+    }
     if (t === "sea") return Infinity;
     const tt = isKnown(is, x, y) ? t : t === "shoals" ? "shoals" : "edge";
     return 60 / tilesPerHour(state, p, tt) * (diag ? 1.41 : 1);
@@ -4979,7 +5009,7 @@ button.move { border-color: #5d7a9a; }
   function findPath(state, from, to) {
     const is = state.island;
     const p = state.player;
-    if (terrainAt(is, to.x, to.y) === "sea") return null;
+    if (terrainAt(is, to.x, to.y) === "sea" && !(p.map?.afloat !== void 0 && coastalWater(is, to.x, to.y))) return null;
     const W2 = is.w;
     const start = from.y * W2 + from.x, goal = to.y * W2 + to.x;
     const g = /* @__PURE__ */ new Map([[start, 0]]);
@@ -5000,7 +5030,7 @@ button.move { border-color: #5d7a9a; }
           const nx = cx + dx, ny = cy + dy;
           if (nx < 0 || ny < 0 || nx >= W2 || ny >= is.h) continue;
           const nk = ny * W2 + nx;
-          const c2 = stepMinutes(state, p, is, nx, ny, dx !== 0 && dy !== 0);
+          const c2 = stepMinutes(state, p, is, nx, ny, dx !== 0 && dy !== 0, nk === goal);
           if (!Number.isFinite(c2)) continue;
           const ng = (g.get(cur) ?? 0) + c2;
           if (ng < (g.get(nk) ?? Infinity)) {
@@ -5022,7 +5052,7 @@ button.move { border-color: #5d7a9a; }
     let px = from.x, py = from.y;
     for (const k of path) {
       const x = k % is.w, y = Math.floor(k / is.w);
-      m += stepMinutes(state, state.player, is, x, y, x !== px && y !== py);
+      m += stepMinutes(state, state.player, is, x, y, x !== px && y !== py, k === path[path.length - 1]);
       px = x;
       py = y;
     }
@@ -5057,7 +5087,7 @@ button.move { border-color: #5d7a9a; }
     const p = state.player;
     if (!p.map) return "You're in the village.";
     const path = findPath(state, p.map, { x, y });
-    if (!path) return "You can't get there on foot.";
+    if (!path) return p.map.afloat !== void 0 ? "You can't row there: too far from shore, or inland." : "You can't get there on foot.";
     p.map.path = path;
     p.map.progress = 0;
     p.camp = null;
@@ -5080,23 +5110,46 @@ button.move { border-color: #5d7a9a; }
       const next = pos.path[0];
       const nx = next % is.w, ny = Math.floor(next / is.w);
       const t = terrainAt(is, nx, ny);
-      if (t === "shoals" && !shoalsOpen(state)) {
+      const afloat = pos.afloat !== void 0;
+      if (t === "shoals" && !shoalsOpen(state) && !afloat) {
         events.push("The tide is in. The shoals are under water; you can't go on until it falls.");
         pos.path = [];
         break;
       }
-      const need = stepMinutes(state, p, is, nx, ny, nx !== pos.x && ny !== pos.y) * (pos.careful ? 1.5 : 1);
+      const need = stepMinutes(state, p, is, nx, ny, nx !== pos.x && ny !== pos.y, pos.path.length === 1) * (pos.careful ? 1.5 : 1);
+      if (!Number.isFinite(need)) {
+        pos.path = [];
+        break;
+      }
       const use = Math.min(left, need - pos.progress);
       pos.progress += use;
       left -= use;
       walked += use;
       if (pos.progress >= need - 1e-6) {
+        const boat = afloat ? state.sea.vessels.find((v) => v.id === pos.afloat) : void 0;
+        if (afloat && !coastalWater(is, nx, ny)) {
+          if (boat) {
+            boat.where = "out";
+            boat.out = { x: pos.x, y: pos.y };
+          }
+          delete pos.afloat;
+          events.push(`You run the ${boat?.name ?? "boat"} up on the shore and step out.`);
+        }
         pos.x = nx;
         pos.y = ny;
         pos.path.shift();
         pos.progress = 0;
+        if (pos.afloat !== void 0 && boat) {
+          boat.out = { x: nx, y: ny };
+          trainSkill(p, "sailing", 0.12, state.time, boat.kind === "rowboat" ? 20 : 35);
+          if (state.weather.kind === "Storm" && rng.chance(boat.kind === "rowboat" ? 0.05 : 0.025)) {
+            boat.condition = Math.max(1, boat.condition - rng.int(6, 15));
+            p.needs.energy = Math.max(0, p.needs.energy - 8);
+            events.push(`A wave nearly swamps the ${boat.name}. You bail until your arms burn (condition ${Math.round(boat.condition)}%).`);
+          }
+        }
         events.push(...arriveAt(state, rng, nx, ny));
-        if (t !== "road" && t !== "village") trainSkill(p, "athletics", 0.08, state.time, 15);
+        if (t !== "road" && t !== "village" && pos.afloat === void 0) trainSkill(p, "athletics", 0.08, state.time, 15);
       }
     }
     return { walked, events, arrived: pos.path.length === 0 };
@@ -11878,7 +11931,7 @@ button.move { border-color: #5d7a9a; }
   var ADVANCE_WEEKS = 4;
   var day5 = (s2) => toDate(s2.time).dayIndex;
   function newSea() {
-    return { vessels: [], nextId: 1, crew: [], hands: 0, handsPaidUntil: 0, provisions: 0, shed: [], shedWeek: -1, departed: null };
+    return { vessels: [], nextId: 1, crew: [], hands: 0, handsPaidUntil: 0, provisions: 0, shed: [], shedWeek: -1, departed: null, commission: null, offer: null, traderHere: false };
   }
   function materialFactor(state) {
     const g = state.village.goods;
@@ -11903,10 +11956,13 @@ button.move { border-color: #5d7a9a; }
   function refreshShed(state, rng) {
     const s2 = state.sea;
     s2.shed = [];
-    if (!state.village.locations.includes("boatShed")) return;
-    for (const kind of ["rowboat", "sloop"]) {
+    if (!state.village.locations.includes("boatShed") && !state.village.locations.includes("shipyard")) return;
+    const kinds = ["rowboat", "sloop"];
+    if (state.village.locations.includes("shipyard")) kinds.push("ship");
+    for (const kind of kinds) {
+      if (kind !== "ship" && !state.village.locations.includes("boatShed")) continue;
       s2.shed.push({ kind, used: false, condition: 100, quality: rng.int(65, 85), price: newPrice(state, kind) });
-      if (rng.chance(kind === "rowboat" ? 0.5 : 0.25)) {
+      if (rng.chance(kind === "rowboat" ? 0.5 : kind === "sloop" ? 0.25 : 0.2)) {
         const condition = rng.int(30, 70);
         const frac = 0.4 + (condition - 30) / 40 * 0.3;
         s2.shed.push({ kind, used: true, condition, quality: rng.int(40, 75), price: Math.round(newPrice(state, kind) * frac / 10) * 10 });
@@ -11917,7 +11973,7 @@ button.move { border-color: #5d7a9a; }
     const p = state.player;
     const o = state.sea.shed[i];
     if (!o) return "It's been sold.";
-    if (p.location !== "boatShed") return "Go to the boat shed.";
+    if (p.location !== VESSELS[o.kind].soldAt) return VESSELS[o.kind].soldAt === "shipyard" ? "Go to the shipyard." : "Go to the boat shed.";
     if (p.money < o.price) return "You can't afford it.";
     return null;
   }
@@ -11989,6 +12045,127 @@ button.move { border-color: #5d7a9a; }
   }
   function ownDock(state) {
     return state.player.building.bases.find((b2) => b2.structure === "dock")?.id ?? null;
+  }
+  var DEPOSIT = 0.3;
+  function commissionKinds(state) {
+    const out = ["ship"];
+    if (!state.village.locations.includes("boatShed")) out.unshift("sloop");
+    return out;
+  }
+  function commissionPrice(state, kind) {
+    return Math.round(newPrice(state, kind) * 1.15 / 10) * 10;
+  }
+  function commissionBlocker(state, kind) {
+    const p = state.player;
+    if (p.location !== "harbour") return "Go to the docks.";
+    if (!state.world.trader) return "There's no trader in port.";
+    if (state.sea.commission) return "You already have a ship on order.";
+    if (p.money < Math.ceil(commissionPrice(state, kind) * DEPOSIT)) return `The deposit is ${Math.ceil(commissionPrice(state, kind) * DEPOSIT)} b.`;
+    return null;
+  }
+  function orderShip(state, rng, kind, name) {
+    const why = commissionBlocker(state, kind);
+    if (why) return why;
+    const p = state.player;
+    const t = state.world.trader;
+    const price = commissionPrice(state, kind);
+    const deposit2 = Math.ceil(price * DEPOSIT);
+    p.money -= deposit2;
+    const clean = (name ?? "").replace(/[<>"&]/g, "").trim().slice(0, 24) || rng.pick(SHIP_NAMES);
+    state.sea.commission = {
+      kind,
+      name: clean,
+      price,
+      paid: deposit2,
+      visits: rng.int(2, 4),
+      captain: t.captain,
+      crooked: rng.chance(0.06 + (t.margin - 0.1) * 1.3),
+      waitingUntil: null
+    };
+    return `Captain ${t.captain} writes it all down: a ${VESSELS[kind].name.toLowerCase()} called the ${clean}, from the shipbuilders abroad, ${price} b in all. "${deposit2} now. She'll come with one of the next few traders." You'll have to trust them.`;
+  }
+  function payBalance(state, rng) {
+    const p = state.player;
+    const c2 = state.sea.commission;
+    if (!c2 || c2.waitingUntil === null) return "Nothing's waiting for you.";
+    if (p.location !== "harbour") return "Go to the docks.";
+    const owe = c2.price - c2.paid;
+    if (p.money < owe) return `You owe ${owe} b on her.`;
+    p.money -= owe;
+    const v = addVessel(state, rng, c2.kind, "commissioned", 100, rng.int(70, 90), c2.name);
+    state.sea.commission = null;
+    return `You pay the last ${owe} b. The ${v.name} is yours: new rope, new canvas, smelling of pitch.`;
+  }
+  function commissionDaily(state, rng, out) {
+    const s2 = state.sea;
+    const d = day5(state);
+    const c2 = s2.commission;
+    const arrived = !!state.world.trader && !s2.traderHere;
+    s2.traderHere = !!state.world.trader;
+    if (c2 && c2.waitingUntil !== null && d > c2.waitingUntil) {
+      out.push(`Nobody paid for the ${c2.name}, so she was sold to someone else. Your ${c2.paid} b deposit is gone.`);
+      s2.commission = null;
+      return;
+    }
+    if (!c2 || !arrived || c2.waitingUntil !== null) return;
+    c2.visits--;
+    if (c2.visits > 0) {
+      out.push(`The ${state.world.trader.ship} brings word: your ${c2.name} is ${c2.visits === 1 ? "nearly ready" : "still on the slipway"}.`);
+      return;
+    }
+    if (c2.crooked) {
+      out.push(`You ask every trader about the ${c2.name}. Nobody has heard of her, or of an agent called Captain ${c2.captain}. Your ${c2.paid} b is gone.`);
+      s2.commission = null;
+      return;
+    }
+    if (rng.chance(0.03)) {
+      const back = Math.floor(c2.paid / 2);
+      state.player.money += back;
+      out.push(`Terrible news: the ${c2.name} was lost in a storm on her way to you. The shipbuilders send back half your deposit (${back} b).`);
+      s2.commission = null;
+      return;
+    }
+    c2.waitingUntil = d + 14;
+    out.push(`Your ship has come! The ${c2.name} is at the docks. Pay the ${c2.price - c2.paid} b you still owe within 14 days, or she's sold to someone else.`);
+  }
+  var SELLERS = [
+    "An old captain who says his knees won't take another voyage",
+    "A widow whose husband's boat is rotting at the quay",
+    "A merchant who owes money and needs coin fast",
+    "A captain passing through who lost half his crew to fever"
+  ];
+  function offerDaily(state, rng, out) {
+    const s2 = state.sea;
+    const d = day5(state);
+    if (s2.offer && d > s2.offer.until) {
+      s2.offer = null;
+      return;
+    }
+    if (s2.offer || !rng.chance(0.015)) return;
+    const kind = state.village.level >= 2 && rng.chance(0.3) ? "ship" : "sloop";
+    const frac = 0.4 + rng.next() * 0.3;
+    const condition = rng.int(25, 55);
+    s2.offer = { kind, used: true, condition, quality: rng.int(40, 75), price: Math.round(newPrice(state, kind) * frac / 10) * 10, seller: rng.pick(SELLERS), until: d + 10 };
+    out.push(`At the docks: ${s2.offer.seller.charAt(0).toLowerCase()}${s2.offer.seller.slice(1)} is selling a ${VESSELS[kind].name.toLowerCase()} for ${s2.offer.price} b. She needs work. The offer stands for 10 days.`);
+  }
+  function offerBlocker(state) {
+    const p = state.player;
+    const o = state.sea.offer;
+    if (!o) return "Nothing's for sale.";
+    if (p.location !== "harbour") return "Go to the docks.";
+    if (p.money < o.price) return "You can't afford it.";
+    return null;
+  }
+  function buyOffer(state, rng, name) {
+    const why = offerBlocker(state);
+    if (why) return why;
+    const o = state.sea.offer;
+    const p = state.player;
+    p.money -= o.price;
+    state.village.coin += o.price;
+    state.sea.offer = null;
+    const v = addVessel(state, rng, o.kind, "used", o.condition, o.quality, name);
+    return `You shake on it: ${o.price} b, and the ${VESSELS[o.kind].name.toLowerCase()} is yours. You name her the ${v.name}. She needs work.`;
   }
   function crewNpcs(state) {
     return state.sea.crew.map((c2) => npcById(state, c2.npc)).filter((n) => !!n && n.alive && !n.gone);
@@ -12140,7 +12317,7 @@ button.move { border-color: #5d7a9a; }
     const atBoat = v.where === "harbour" ? p.location === "harbour" : !!p.map && p.building.bases.some((b2) => b2.id === v.where && b2.x === p.map.x && b2.y === p.map.y);
     return [
       { label: `She can leave the island (${RANGE_TEXT[def.range]})`, ok: def.range !== "coast", why: "A rowboat can't leave the island." },
-      { label: `You're aboard (${v.where === "harbour" ? "the village docks" : "your dock"})`, ok: atBoat, why: "Go to where she's moored." },
+      { label: `You're aboard (${v.where === "harbour" ? "at the village docks" : v.where === "out" ? "she's pulled up on the shore" : "at your dock"})`, ok: atBoat && v.where !== "out", why: v.where === "out" ? "Moor her at the docks or your dock first." : "Go to where she's moored." },
       { label: `Seaworthy (condition ${Math.round(v.condition)}%, needs 60%)`, ok: v.condition >= 60 && !v.impounded, why: v.impounded ? "The harbourmaster is holding her." : "She'd never make it. Repair her first." },
       { label: `Crew ${crew} of ${def.crew} needed`, ok: crew >= def.crew, why: "Sign on more crew." },
       { label: `Provisions ${state.sea.provisions} of ${need} person-days`, ok: state.sea.provisions >= need, why: "Buy provisions at the docks." },
@@ -12300,6 +12477,8 @@ button.move { border-color: #5d7a9a; }
       s2.shedWeek = week;
       refreshShed(state, rng);
     }
+    commissionDaily(state, rng, out);
+    offerDaily(state, rng, out);
     const storm = state.weather.kind === "Storm";
     for (const v of s2.vessels) if (typeof v.where === "number" && !p.building.bases.some((b2) => b2.id === v.where)) {
       v.where = "harbour";
@@ -12534,6 +12713,13 @@ button.move { border-color: #5d7a9a; }
       const s2 = raw;
       s2.sea = newSea();
       raw.saveVersion = 16;
+    }
+    if (raw.saveVersion === 16) {
+      const s2 = raw;
+      s2.sea.commission = null;
+      s2.sea.offer = null;
+      s2.sea.traderHere = false;
+      raw.saveVersion = 17;
     }
     return raw;
   }
@@ -13487,6 +13673,128 @@ button.move { border-color: #5d7a9a; }
     return msgs;
   }
 
+  // src/systems/sea/rowing.ts
+  function rowable(v) {
+    return v.kind === "rowboat" || v.kind === "sloop";
+  }
+  function rowBlocker(state, v) {
+    const p = state.player;
+    if (v.impounded) return "The harbourmaster is holding her.";
+    if (v.condition < 25) return "She'd sink. Repair her first.";
+    if (v.kind === "sloop" && p.skills.sailing.level < 10) return "You'd need Sailing 10 to handle a sloop alone.";
+    if (state.weather.kind === "Storm" && v.kind === "rowboat") return "Not in a rowboat, not in this storm.";
+    return null;
+  }
+  function boatUnder(state) {
+    const id = state.player?.map?.afloat;
+    return id === void 0 ? void 0 : state.sea.vessels.find((v) => v.id === id);
+  }
+  function nearestWater(state, x, y, r = 4) {
+    const is = state.island;
+    let best = null;
+    let bd = Infinity;
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= is.w || ny >= is.h || !coastalWater(is, nx, ny)) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < bd) {
+          bd = d;
+          best = { x: nx, y: ny };
+        }
+      }
+    return best;
+  }
+  function launchFromHarbour(state, id) {
+    const p = state.player;
+    const v = state.sea.vessels.find((x) => x.id === id && x.where === "harbour");
+    if (!v || !p.map) return ["She's not at the docks."];
+    const why = rowBlocker(state, v);
+    if (why) return [why];
+    const w = nearestWater(state, state.island.vx, state.island.vy);
+    if (!w) return ["There's no water you can reach from here."];
+    return pushOff(state, v, w.x, w.y, `You cast off from the village docks in the ${v.name}.`);
+  }
+  function boardBoat(state, id) {
+    const p = state.player;
+    const v = state.sea.vessels.find((x) => x.id === id);
+    if (!v || !p.map) return ["No boat here."];
+    const why = rowBlocker(state, v);
+    if (why) return [why];
+    let at = v.out;
+    if (typeof v.where === "number") {
+      const b2 = p.building.bases.find((x) => x.id === v.where);
+      at = b2 ? nearestWater(state, b2.x, b2.y, 2) ?? void 0 : void 0;
+    }
+    if (!at) return ["You can't get her into the water from here."];
+    return pushOff(state, v, at.x, at.y, `You push the ${v.name} off and climb in.`);
+  }
+  function pushOff(state, v, x, y, text) {
+    const p = state.player;
+    p.map.x = x;
+    p.map.y = y;
+    p.map.path = [];
+    p.map.progress = 0;
+    p.map.afloat = v.id;
+    p.camp = null;
+    v.where = "out";
+    v.out = { x, y };
+    return [text, v.kind === "rowboat" ? "Click along the coast to row there. Click a beach to land." : "Click along the coast to sail there. Click a beach to land."];
+  }
+  function boatsNearby(state) {
+    const p = state.player;
+    if (!p.map || p.map.afloat !== void 0) return [];
+    const out = state.sea.vessels.filter((v) => v.where === "out" && v.out && Math.hypot(v.out.x - p.map.x, v.out.y - p.map.y) <= 1.5);
+    for (const v of state.sea.vessels) {
+      if (typeof v.where !== "number") continue;
+      const b2 = p.building.bases.find((x) => x.id === v.where);
+      if (b2 && b2.x === p.map.x && b2.y === p.map.y) out.push(v);
+    }
+    return out;
+  }
+  function rowIntoHarbour(state) {
+    const p = state.player;
+    const v = boatUnder(state);
+    if (!v || !p.map) return ["You're not on the water."];
+    if (Math.hypot(p.map.x - state.island.vx, p.map.y - state.island.vy) > 4) return ["The village is too far."];
+    v.where = "harbour";
+    delete v.out;
+    v.since = Math.floor(state.time / 1440);
+    delete p.map.afloat;
+    const t = enterVillage(state);
+    p.location = "harbour";
+    return [`You tie the ${v.name} up at the village docks.`, t];
+  }
+  function dockNear(state) {
+    const p = state.player;
+    if (!p.map) return null;
+    const b2 = p.building.bases.find((x) => x.structure === "dock" && Math.hypot(x.x - p.map.x, x.y - p.map.y) <= 2.5);
+    return b2?.id ?? null;
+  }
+  function mooreAtDock(state) {
+    const p = state.player;
+    const v = boatUnder(state);
+    const id = dockNear(state);
+    if (!v || !p.map || id === null) return ["No dock here."];
+    const b2 = p.building.bases.find((x) => x.id === id);
+    v.where = id;
+    delete v.out;
+    delete p.map.afloat;
+    p.map.x = b2.x;
+    p.map.y = b2.y;
+    p.map.path = [];
+    return [`You tie the ${v.name} up at your dock.`];
+  }
+  function fishFromBoat(state, rng) {
+    const p = state.player;
+    const q = Math.round(Math.max(0, (0.6 + p.skills.fishing.level / 20) * (0.5 + rng.next()) * state.village.resources.fish) * 10) / 10;
+    trainSkill(p, "fishing", 1.8, state.time, 45);
+    trainSkill(p, "sailing", 0.6, state.time, 25);
+    if (q < 0.2) return ["Not a single bite."];
+    p.inventory.fish = Math.round(((p.inventory.fish ?? 0) + q) * 10) / 10;
+    return [`You caught ${q} kg of fish over the side.`];
+  }
+
   // src/systems/island/map.ts
   var CHUNK2 = 15;
   function islandTick(state, rng, minutes, activity, hiding = false) {
@@ -13689,7 +13997,19 @@ button.move { border-color: #5d7a9a; }
     const season = d.season;
     const acts = [];
     const add = (a) => acts.push({ ...a, blocked: a.blocked ?? null });
+    const boat = boatUnder(state);
+    if (boat) {
+      if (Math.hypot(x - state.island.vx, y - state.island.vy) <= 4) add({ id: "rowHome", label: "Row into the village docks", detail: `Tie the ${boat.name} up at the docks and go ashore.`, minutes: 15, activity: { kind: "travel", effort: 1 }, run: (s2) => rowIntoHarbour(s2) });
+      if (dockNear(state) !== null) add({ id: "rowDock", label: "Tie up at your dock", detail: "Free mooring, out of the harbourmaster's sight.", minutes: 10, activity: { kind: "travel", effort: 1 }, run: (s2) => mooreAtDock(s2) });
+      add({ id: "boatFish", label: "Fish over the side (2 h)", detail: "Deeper water than the rocks: better catches.", minutes: 120, activity: { kind: "work", effort: 0.8 }, blocked: state.weather.kind === "Storm" ? "Not in a storm." : null, run: (s2, r) => fishFromBoat(s2, r) });
+      const food0 = edibleInInventory(p);
+      if (food0.length) add({ id: "eat", label: "Eat from your bag", detail: "Eat until full.", minutes: 20, activity: { kind: "rest", effort: 0.7 }, blocked: p.needs.hunger > 92 ? "You're not hungry." : null, run: () => [eatFromBag(p)] });
+      add({ id: "wait", label: "Drift for an hour", detail: "Ship the oars and watch the shore.", minutes: 60, activity: { kind: "idle", effort: 0.6 }, run: () => [] });
+      return acts;
+    }
+    for (const v of boatsNearby(state)) add({ id: `board-${v.id}`, label: `Push off in the ${v.name}`, detail: "Back onto the water. Click along the coast to row.", minutes: 10, activity: { kind: "travel", effort: 1 }, blocked: rowBlocker(state, v), run: (s2) => boardBoat(s2, v.id) });
     if (atVillage(state)) {
+      for (const v of state.sea.vessels.filter((x2) => x2.where === "harbour" && rowable(x2))) add({ id: `launch-${v.id}`, label: `Take the ${v.name} out`, detail: "Row along the coast instead of walking. Nothing on land can follow you onto the water.", minutes: 20, activity: { kind: "travel", effort: 1 }, blocked: rowBlocker(state, v), run: (s2) => launchFromHarbour(s2, v.id) });
       add({ id: "enter", label: "Go into the village", detail: "Back to the streets you know.", minutes: 5, activity: { kind: "travel", effort: 1 }, run: (s2) => [enterVillage(s2)] });
     }
     const food = edibleInInventory(p);
@@ -14742,13 +15062,30 @@ ${e.stack ?? ""}` : String(e);
       const pp = provisionPrice(state);
       parts.push(`<h2>Your boats</h2>
       ${here.length ? `<table class="table">${here.map((v) => `<tr><td>${vesselLine(v)}</td><td class="btns">${v.owed > 0 ? `<button class="mini" data-moor="${v.id}" ${p.money < v.owed ? "disabled" : ""}>Pay mooring (${v.owed} b)</button>` : ""}${dock !== null && !v.impounded ? `<button class="mini" data-todock="${v.id}">Take her to your dock</button>` : ""}</td></tr>`).join("")}</table>` : `<p class="fine">You have nothing moored here.${sea.vessels.length ? " (Your boats are at your dock.)" : ""}</p>`}
+      ${vesselsAt(state, "out").map((v) => `<p class="fine">${vesselLine(v)} is out on the island's shore, where you left her.</p>`).join("")}
       ${dock !== null ? vesselsAt(state, dock).map((v) => `<p class="fine">${vesselLine(v)} is at your dock. <button class="mini" data-toharbour="${v.id}">Bring her round</button></p>`).join("") : ""}
       ${sg.length ? `<h3>Provisions</h3><p class="fine">You have ${sea.provisions} person-days aboard; leaving needs ${need} (${crewCount(state)} people). ${pp} b a person-day.</p>
         <div class="chips">${short > 0 ? `<button class="mini" data-prov="${short}" ${p.money < Math.ceil(short * pp) ? "disabled" : ""}>Buy what's needed (${Math.ceil(short * pp)} b)</button>` : ""}<button class="mini" data-prov="10" ${p.money < Math.ceil(10 * pp) ? "disabled" : ""}>+10 (${Math.ceil(10 * pp)} b)</button></div>` : ""}
       ${handsHtml(state)}
       ${sg.map((v) => sailHtml(state, v)).join("")}`);
+      const c2 = sea.commission;
+      const o = sea.offer;
+      if (o) {
+        const why = offerBlocker(state);
+        parts.push(`<h3>For sale at the docks</h3><p class="fine">${esc(o.seller)}: a used ${esc(VESSELS[o.kind].name.toLowerCase())}, condition ${o.condition}%, ${qualityWord(o.quality)}. Until day ${o.until + 1}.</p>
+        <p class="fine">Name her: <input id="offer-name" maxlength="24" placeholder="(a name, or leave it to luck)"> <button id="buy-offer" ${why ? `disabled title="${esc(why)}"` : ""}>Buy her (${o.price} b)</button></p>`);
+      }
+      if (c2) parts.push(`<h3>Your ship on order</h3><p class="fine">The ${esc(c2.name)}, a ${esc(VESSELS[c2.kind].name.toLowerCase())}, ordered through Captain ${esc(c2.captain)}. ${c2.paid} b paid of ${c2.price} b. ${c2.waitingUntil !== null ? `<b>She's here!</b> Pay the rest by day ${c2.waitingUntil + 1}. <button id="pay-balance" ${p.money < c2.price - c2.paid ? "disabled" : ""}>Pay ${c2.price - c2.paid} b</button>` : `She should come with ${c2.visits > 1 ? `one of the next ${c2.visits} traders` : "the next trader"}.`}</p>`);
+      else if (state.world.trader) {
+        parts.push(`<h3>Order a ship from abroad</h3><p class="fine">Captain ${esc(state.world.trader.captain)} can carry an order to the shipbuilders. ${Math.round(DEPOSIT * 100)}% now, the rest when she arrives, two to four trader visits from now. You'll have to trust the captain.</p>
+        <p class="fine">Name her: <input id="order-name" maxlength="24" placeholder="(a name, or leave it to luck)"></p>
+        <table class="table">${commissionKinds(state).map((k) => {
+          const why = commissionBlocker(state, k);
+          return `<tr><td><b>${esc(VESSELS[k].name)}</b><div class="fine">${esc(VESSELS[k].description)}</div></td><td class="btns"><button data-order="${k}" ${why ? `disabled title="${esc(why)}"` : ""}>Order (${commissionPrice(state, k)} b; ${Math.ceil(commissionPrice(state, k) * DEPOSIT)} now)</button></td></tr>`;
+        }).join("")}</table>`);
+      }
       const to = traderOptions(state);
-      if (to.length) parts.push(`<h3>The ${esc(state.world.trader.ship)}</h3><table class="table">${to.map((o) => `<tr><td><b>${esc(o.label)}</b><div class="fine">${esc(o.detail)}</div></td><td class="btns"><button data-trader="${o.id}" ${o.blocked ? `disabled title="${esc(o.blocked)}"` : ""}>${o.id === "signOn" ? "Ask the captain" : "Go"}</button>${o.blocked ? `<div class="fine">${esc(o.blocked)}</div>` : ""}</td></tr>`).join("")}</table>`);
+      if (to.length) parts.push(`<h3>The ${esc(state.world.trader.ship)}</h3><table class="table">${to.map((o2) => `<tr><td><b>${esc(o2.label)}</b><div class="fine">${esc(o2.detail)}</div></td><td class="btns"><button data-trader="${o2.id}" ${o2.blocked ? `disabled title="${esc(o2.blocked)}"` : ""}>${o2.id === "signOn" ? "Ask the captain" : "Go"}</button>${o2.blocked ? `<div class="fine">${esc(o2.blocked)}</div>` : ""}</td></tr>`).join("")}</table>`);
     }
     if (loc === "tavern" && seagoing(state).length) parts.push(`<h2>Hands for your ship</h2>${handsHtml(state)}`);
     return parts.length ? `<section class="panel sea-panel">${parts.join("")}</section>` : "";
@@ -14856,6 +15193,19 @@ ${e.stack ?? ""}` : String(e);
       if (id === "stowAway" && !confirm("Stow away? If it works, you leave the island for good.")) return;
       if (id === "signOn" && !confirm("Ask to sign on? If the captain says yes, you leave the island for good.")) return;
       app.change(() => message(id === "signOn" ? signOnTrader(s2, app.rng) : stowAway(s2, app.rng)));
+    });
+    const val = (id) => root2.querySelector(`#${id}`)?.value ?? "";
+    const bo = root2.querySelector("#buy-offer");
+    if (bo) bo.onclick = () => {
+      const name = val("offer-name");
+      app.change(() => message([buyOffer(s2, app.rng, name)]));
+    };
+    const pb = root2.querySelector("#pay-balance");
+    if (pb) pb.onclick = () => app.change(() => message([payBalance(s2, app.rng)]));
+    onClickAll(root2, "[data-order]", (el) => {
+      const name = val("order-name");
+      if (!confirm("Pay the deposit? If the captain is crooked, you'll never see it again.")) return;
+      app.change(() => message([orderShip(s2, app.rng, el.dataset.order, name)]));
     });
     const hh = root2.querySelector("#hire-hand");
     if (hh) hh.onclick = () => app.change(() => message([hireHand(s2)]));
@@ -16011,6 +16361,8 @@ ${e.stack ?? ""}` : String(e);
       const cls = hostile(g) ? g.aware && g.state === "hunt" ? "danger" : "hostile" : "calm";
       out.push(`<g class="map-group ${cls}${selectedGroup === g.id ? " sel" : ""}${g.contract !== void 0 ? " contract" : ""}" data-group="${g.id}"><circle cx="${g.x * CELL}" cy="${g.y * CELL}" r="${CELL * 0.42}"/><text x="${g.x * CELL}" y="${g.y * CELL + 4}">${g.hp.length}</text><title>${esc(groupName(g))}</title></g>`);
     }
+    for (const v of state.sea?.vessels ?? []) if (v.where === "out" && v.out && v.id !== p.map?.afloat) out.push(`<text x="${v.out.x * CELL + CELL / 2}" y="${v.out.y * CELL + CELL * 0.8}" class="map-site boat"><title>Your ${esc(v.name)}</title>\u26F5</text>`);
+    if (p.map?.afloat !== void 0) out.push(`<text x="${(p.map.x + 0.5) * CELL}" y="${p.map.y * CELL - 2}" class="map-site boat"><title>You're on the water</title>\u26F5</text>`);
     if (p.camp) out.push(`<text x="${p.camp.x * CELL + CELL / 2}" y="${p.camp.y * CELL - 2}" class="map-site">${p.camp.fire ? "\u{1F525}" : "\u26FA"}</text>`);
     const you = playerTile(state);
     out.push(`<circle cx="${(you.x + 0.5) * CELL}" cy="${(you.y + 0.5) * CELL}" r="${CELL * 0.38}" class="map-you"/>`);
@@ -16727,7 +17079,7 @@ ${e.stack ?? ""}` : String(e);
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.7.1")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.7.2")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -17603,6 +17955,7 @@ ${e.stack ?? ""}` : String(e);
       <button id="dbg-talents">Earn every talent (level 1)</button>
       <button id="dbg-debt">An overdue loan (collectors come)</button>
       <button id="dbg-follow">Two close friends follow you</button>
+      <button id="dbg-rowboat">A rowboat at the docks</button>
       <button id="dbg-sloop">A sloop at the docks, a deckhand, provisions, Sailing 20, fair weather</button>
       <button id="dbg-suspect">Suspicion 80 (the militia take an interest)</button>
       <button id="dbg-arrest">Thrown in jail (3 days, burglary)</button>
@@ -17695,6 +18048,10 @@ ${e.stack ?? ""}` : String(e);
       });
       byId("dbg-xp").onclick = () => app.change(() => {
         for (const st of Object.values(p.combat.styles)) st.xp += 500;
+      });
+      byId("dbg-rowboat").onclick = () => app.change(() => {
+        addVessel(s0, app.rng, "rowboat", "bought", 100, 75);
+        lastMessages = ["A rowboat is moored at the docks. Head out onto the map and take her out."];
       });
       byId("dbg-sloop").onclick = () => app.change(() => {
         if (p.map) enterVillage(s0);

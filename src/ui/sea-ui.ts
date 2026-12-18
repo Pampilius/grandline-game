@@ -4,12 +4,12 @@ import { REP_INFO, type RepTag } from "../data/people";
 // the trader ship), your crew, and the Phase 1 ending. State in, HTML out, plus wiring.
 import type { GameState } from "../core/state";
 import { formatDate } from "../core/time";
-import { RANGE_TEXT, VESSELS } from "../data/ships";
+import { RANGE_TEXT, type VesselKind, VESSELS } from "../data/ships";
 import { fullName } from "../systems/people/generate";
 import { npcById } from "../systems/people/gossip";
 import { ageYears } from "../systems/player/progress";
 import {
-  ADVANCE_WEEKS, buyFromShed, buyProvisions, crewCount, HAND_WAGE, handsAvailable, hireHand, hireHandsBlocker, moveVessel,
+  ADVANCE_WEEKS, buyFromShed, buyOffer, commissionBlocker, commissionKinds, commissionPrice, DEPOSIT, offerBlocker, orderShip, payBalance, buyProvisions, crewCount, HAND_WAGE, handsAvailable, hireHand, hireHandsBlocker, moveVessel,
   ownDock, payCrew, payHands, payMooring, provisionPrice, provisionsNeeded, releaseCrew, repairAtShed, repairCost, resaleValue, sailBlocker,
   sailChecks, seagoing, sellVessel, setSail, shedBlocker, signOnTrader, stowAway, traderOptions, type Vessel, vesselsAt,
 } from "../systems/sea/ships";
@@ -53,11 +53,25 @@ export function seaPanel(state: GameState): string {
     const pp = provisionPrice(state);
     parts.push(`<h2>Your boats</h2>
       ${here.length ? `<table class="table">${here.map((v) => `<tr><td>${vesselLine(v)}</td><td class="btns">${v.owed > 0 ? `<button class="mini" data-moor="${v.id}" ${p.money < v.owed ? "disabled" : ""}>Pay mooring (${v.owed} b)</button>` : ""}${dock !== null && !v.impounded ? `<button class="mini" data-todock="${v.id}">Take her to your dock</button>` : ""}</td></tr>`).join("")}</table>` : `<p class="fine">You have nothing moored here.${sea.vessels.length ? " (Your boats are at your dock.)" : ""}</p>`}
+      ${vesselsAt(state, "out").map((v) => `<p class="fine">${vesselLine(v)} is out on the island's shore, where you left her.</p>`).join("")}
       ${dock !== null ? vesselsAt(state, dock).map((v) => `<p class="fine">${vesselLine(v)} is at your dock. <button class="mini" data-toharbour="${v.id}">Bring her round</button></p>`).join("") : ""}
       ${sg.length ? `<h3>Provisions</h3><p class="fine">You have ${sea.provisions} person-days aboard; leaving needs ${need} (${crewCount(state)} people). ${pp} b a person-day.</p>
         <div class="chips">${short > 0 ? `<button class="mini" data-prov="${short}" ${p.money < Math.ceil(short * pp) ? "disabled" : ""}>Buy what's needed (${Math.ceil(short * pp)} b)</button>` : ""}<button class="mini" data-prov="10" ${p.money < Math.ceil(10 * pp) ? "disabled" : ""}>+10 (${Math.ceil(10 * pp)} b)</button></div>` : ""}
       ${handsHtml(state)}
       ${sg.map((v) => sailHtml(state, v)).join("")}`);
+    const c = sea.commission;
+    const o = sea.offer;
+    if (o) {
+      const why = offerBlocker(state);
+      parts.push(`<h3>For sale at the docks</h3><p class="fine">${esc(o.seller)}: a used ${esc(VESSELS[o.kind].name.toLowerCase())}, condition ${o.condition}%, ${qualityWord(o.quality)}. Until day ${o.until + 1}.</p>
+        <p class="fine">Name her: <input id="offer-name" maxlength="24" placeholder="(a name, or leave it to luck)"> <button id="buy-offer" ${why ? `disabled title="${esc(why)}"` : ""}>Buy her (${o.price} b)</button></p>`);
+    }
+    if (c) parts.push(`<h3>Your ship on order</h3><p class="fine">The ${esc(c.name)}, a ${esc(VESSELS[c.kind].name.toLowerCase())}, ordered through Captain ${esc(c.captain)}. ${c.paid} b paid of ${c.price} b. ${c.waitingUntil !== null ? `<b>She's here!</b> Pay the rest by day ${c.waitingUntil + 1}. <button id="pay-balance" ${p.money < c.price - c.paid ? "disabled" : ""}>Pay ${c.price - c.paid} b</button>` : `She should come with ${c.visits > 1 ? `one of the next ${c.visits} traders` : "the next trader"}.`}</p>`);
+    else if (state.world.trader) {
+      parts.push(`<h3>Order a ship from abroad</h3><p class="fine">Captain ${esc(state.world.trader.captain)} can carry an order to the shipbuilders. ${Math.round(DEPOSIT * 100)}% now, the rest when she arrives, two to four trader visits from now. You'll have to trust the captain.</p>
+        <p class="fine">Name her: <input id="order-name" maxlength="24" placeholder="(a name, or leave it to luck)"></p>
+        <table class="table">${commissionKinds(state).map((k) => { const why = commissionBlocker(state, k); return `<tr><td><b>${esc(VESSELS[k].name)}</b><div class="fine">${esc(VESSELS[k].description)}</div></td><td class="btns"><button data-order="${k}" ${why ? `disabled title="${esc(why)}"` : ""}>Order (${commissionPrice(state, k)} b; ${Math.ceil(commissionPrice(state, k) * DEPOSIT)} now)</button></td></tr>`; }).join("")}</table>`);
+    }
     const to = traderOptions(state);
     if (to.length) parts.push(`<h3>The ${esc(state.world.trader!.ship)}</h3><table class="table">${to.map((o) => `<tr><td><b>${esc(o.label)}</b><div class="fine">${esc(o.detail)}</div></td><td class="btns"><button data-trader="${o.id}" ${o.blocked ? `disabled title="${esc(o.blocked)}"` : ""}>${o.id === "signOn" ? "Ask the captain" : "Go"}</button>${o.blocked ? `<div class="fine">${esc(o.blocked)}</div>` : ""}</td></tr>`).join("")}</table>`);
   }
@@ -163,6 +177,16 @@ export function wireSea(root: ParentNode, message: (lines: string[]) => void): v
     if (id === "stowAway" && !confirm("Stow away? If it works, you leave the island for good.")) return;
     if (id === "signOn" && !confirm("Ask to sign on? If the captain says yes, you leave the island for good.")) return;
     app.change(() => message(id === "signOn" ? signOnTrader(s, app.rng!) : stowAway(s, app.rng!)));
+  });
+  const val = (id: string) => (root.querySelector(`#${id}`) as HTMLInputElement | null)?.value ?? "";
+  const bo = root.querySelector("#buy-offer") as HTMLButtonElement | null;
+  if (bo) bo.onclick = () => { const name = val("offer-name"); app.change(() => message([buyOffer(s, app.rng!, name)])); };
+  const pb = root.querySelector("#pay-balance") as HTMLButtonElement | null;
+  if (pb) pb.onclick = () => app.change(() => message([payBalance(s, app.rng!)]));
+  onClickAll(root, "[data-order]", (el) => {
+    const name = val("order-name");
+    if (!confirm("Pay the deposit? If the captain is crooked, you'll never see it again.")) return;
+    app.change(() => message([orderShip(s, app.rng!, el.dataset.order as VesselKind, name)]));
   });
   const hh = root.querySelector("#hire-hand") as HTMLButtonElement | null;
   if (hh) hh.onclick = () => app.change(() => message([hireHand(s)]));

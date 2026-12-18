@@ -1,3 +1,4 @@
+import { boardBoat, boatsNearby, boatUnder, dockNear, fishFromBoat, launchFromHarbour, mooreAtDock, rowable, rowBlocker, rowIntoHarbour } from "../sea/rowing";
 import { baseHere, baseName, buildOptions, deliver, fdef, materialsText, missing, repair, repairBlocker, sdef, sleepQuality, startStructure, work, workBlocker } from "../building/base";
 import type { FittingId, StructureId } from "../../data/buildings";
 import { newItem, addDeed } from "../board/deeds";
@@ -256,7 +257,20 @@ export function mapActions(state: GameState): MapAction[] {
   const season = d.season;
   const acts: MapAction[] = [];
   const add = (a: Omit<MapAction, "blocked"> & { blocked?: string | null }) => acts.push({ ...a, blocked: a.blocked ?? null });
+  // Out on the water in your own boat.
+  const boat = boatUnder(state);
+  if (boat) {
+    if (Math.hypot(x - state.island.vx, y - state.island.vy) <= 4) add({ id: "rowHome", label: "Row into the village docks", detail: `Tie the ${boat.name} up at the docks and go ashore.`, minutes: 15, activity: { kind: "travel", effort: 1 }, run: (s) => rowIntoHarbour(s) });
+    if (dockNear(state) !== null) add({ id: "rowDock", label: "Tie up at your dock", detail: "Free mooring, out of the harbourmaster's sight.", minutes: 10, activity: { kind: "travel", effort: 1 }, run: (s) => mooreAtDock(s) });
+    add({ id: "boatFish", label: "Fish over the side (2 h)", detail: "Deeper water than the rocks: better catches.", minutes: 120, activity: { kind: "work", effort: 0.8 }, blocked: state.weather.kind === "Storm" ? "Not in a storm." : null, run: (s, r) => fishFromBoat(s, r) });
+    const food0 = edibleInInventory(p);
+    if (food0.length) add({ id: "eat", label: "Eat from your bag", detail: "Eat until full.", minutes: 20, activity: { kind: "rest", effort: 0.7 }, blocked: p.needs.hunger > 92 ? "You're not hungry." : null, run: () => [eatFromBag(p)] });
+    add({ id: "wait", label: "Drift for an hour", detail: "Ship the oars and watch the shore.", minutes: 60, activity: { kind: "idle", effort: 0.6 }, run: () => [] });
+    return acts;
+  }
+  for (const v of boatsNearby(state)) add({ id: `board-${v.id}`, label: `Push off in the ${v.name}`, detail: "Back onto the water. Click along the coast to row.", minutes: 10, activity: { kind: "travel", effort: 1 }, blocked: rowBlocker(state, v), run: (s) => boardBoat(s, v.id) });
   if (atVillage(state)) {
+    for (const v of state.sea.vessels.filter((x) => x.where === "harbour" && rowable(x))) add({ id: `launch-${v.id}`, label: `Take the ${v.name} out`, detail: "Row along the coast instead of walking. Nothing on land can follow you onto the water.", minutes: 20, activity: { kind: "travel", effort: 1 }, blocked: rowBlocker(state, v), run: (s) => launchFromHarbour(s, v.id) });
     add({ id: "enter", label: "Go into the village", detail: "Back to the streets you know.", minutes: 5, activity: { kind: "travel", effort: 1 }, run: (s) => [enterVillage(s)] });
   }
   const food = edibleInInventory(p);

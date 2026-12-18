@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.7.1, Milestone 8 in progress: part 1 of 4 done)_
+_Last updated: 2026-12-18 (v0.7.2, Milestone 8 in progress: parts 1–2 of 4 done)_
 
 ## Where things stand
 - **Milestones 1–7 are done:** a living village; you; people; the island and combat; the board,
@@ -23,9 +23,10 @@ _Last updated: 2026-12-18 (v0.7.1, Milestone 8 in progress: part 1 of 4 done)_
 **Milestone 8 — Leaving, in progress** (`docs/ROADMAP.md`, design 15 §5 has every M8 decision).
 Done: part 1 (v0.7.1): `src/systems/sea/ships.ts` (vessels, the boat shed, mooring, crew, deckhands,
 provisions, setting sail, foundering, signing on / stowing away on the trader, the Phase 1 ending in
-`src/ui/sea-ui.ts`), `src/data/ships.ts`. Next: part 2, buying real ships (the shipyard, commissioning
-through a trader, used ships offered for sale) and rowing round the island on the map; then part 3
-(building at your dock, derelicts, repairs) and part 4 (stealing, taking by force, joining pirates).
+`src/ui/sea-ui.ts`), `src/data/ships.ts`. Part 2 (v0.7.2): the shipyard, trader commissions, used-ship
+offers (`ships.ts`), and rowing on the map (`src/systems/sea/rowing.ts`; `MapPos.afloat`, coastal water
+in `travel.ts`). Next: part 3 (building at your dock, derelicts, repairing yourself), then part 4
+(stealing, taking by force, joining pirates) and v0.8.0.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch

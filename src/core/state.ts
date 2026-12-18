@@ -20,7 +20,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -303,6 +303,7 @@ export function validateState(state: GameState): string[] {
       if (bad(v.quality) || v.quality < 0 || v.quality > 100) p.push(`${v.name} quality invalid`);
       if (bad(v.owed) || v.owed < 0) p.push(`${v.name} mooring owed invalid`);
       if (typeof v.where === "number" && !state.player?.building.bases.some((b) => b.id === v.where)) p.push(`${v.name} moored at a missing base`);
+      if (v.where === "out" && !v.out) p.push(`${v.name} is out but nowhere`);
     }
     if (bad(sea.provisions) || sea.provisions < 0) p.push("provisions invalid");
     if (sea.hands < 0 || sea.hands > 8) p.push("deckhands invalid");
@@ -313,6 +314,8 @@ export function validateState(state: GameState): string[] {
       if (!ppl?.npcs.some((n) => n.id === c.npc)) p.push("crew member missing");
     }
     if (sea.departed && state.player?.map) p.push("departed but out on the island");
+    const af = state.player?.map?.afloat;
+    if (af !== undefined && !sea.vessels.some((v) => v.id === af && v.where === "out")) p.push("afloat in a boat that isn't out");
   }
   return p;
 }

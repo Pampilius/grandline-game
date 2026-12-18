@@ -163,6 +163,14 @@ function migrate(raw: { saveVersion: number }): GameState {
     s.sea = newSea();
     raw.saveVersion = 16;
   }
+  if (raw.saveVersion === 16) {
+    // v0.7.1: commissions and used-ship offers.
+    const s = raw as unknown as GameState;
+    s.sea.commission = null;
+    s.sea.offer = null;
+    s.sea.traderHere = false;
+    raw.saveVersion = 17;
+  }
   return raw as GameState;
 }
 
