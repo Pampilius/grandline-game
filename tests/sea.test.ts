@@ -1,0 +1,178 @@
+// Milestone 8: vessels, crew, provisions, setting sail, and the other ways to sea (design 15).
+import { describe, expect, it } from "vitest";
+import { createRng, type Rng } from "../src/core/rng";
+import { deserialize, serialize } from "../src/core/save";
+import { type GameState, validateState } from "../src/core/state";
+import { MINUTES_PER_DAY, toDate } from "../src/core/time";
+import { defaultOptions, generateGame } from "../src/systems/generator";
+import { createPlayer } from "../src/systems/player/creation";
+import {
+  addVessel, buyFromShed, buyProvisions, crewBlocker, crewCount, hireHand, provisionsNeeded, refreshShed, sailBlocker, sailChecks, seaDaily,
+  setSail, signOn, signOnTrader, stowAway, traderOptions,
+} from "../src/systems/sea/ships";
+import { createTrader } from "../src/systems/traders";
+import { living } from "../src/systems/people/gossip";
+import { ageOf } from "../src/systems/people/generate";
+import { converse, talkOptions } from "../src/systems/people/conversation";
+import { advancePlayer } from "../src/systems/player/time";
+
+function game(seed: number, feats: Record<string, "include" | "exclude"> = {}): { s: GameState; rng: Rng } {
+  const s = generateGame({ ...defaultOptions(seed), level: 3, features: feats });
+  const rng = createRng(s.rngState);
+  s.player = createPlayer(s, {
+    name: "Tester", background: "orphan",
+    attributes: { strength: 5, agility: 5, toughness: 5, endurance: 5, perception: 5, intelligence: 5, charisma: 5 },
+    aptitudes: {}, traits: ["hardy", "clumsy"],
+  }, rng);
+  return { s, rng };
+}
+
+function at(s: GameState, hour: number): void {
+  const d = toDate(s.time);
+  s.time += ((hour - d.hour + 24) % 24) * 60 - d.minute;
+}
+
+describe("the sea", () => {
+  it("the boat shed sells boats; mooring fees pile up and the harbourmaster holds her", () => {
+    const { s, rng } = game(1);
+    const p = s.player!;
+    refreshShed(s, rng);
+    expect(s.sea.shed.some((o) => o.kind === "rowboat" && !o.used)).toBe(true);
+    const i = s.sea.shed.findIndex((o) => o.kind === "rowboat");
+    p.location = "boatShed";
+    expect(buyFromShed(s, rng, i, "Wren")).toMatch(/can't afford|Go to/);
+    p.money = 5000;
+    expect(buyFromShed(s, rng, i, "Wren")).toMatch(/Wren/);
+    const v = s.sea.vessels[0]!;
+    expect(v.where).toBe("harbour");
+    expect(sailBlocker(s, v)).toMatch(/rowboat/i);
+    for (let d = 0; d < 25; d++) { s.time += MINUTES_PER_DAY; seaDaily(s, rng); }
+    expect(v.owed).toBeGreaterThan(0);
+    expect(v.impounded).toBe(true);
+    expect(validateState(s)).toEqual([]);
+  });
+  it("friends sign on only if they'd go to sea; hired hands want a ship and pay up front", () => {
+    const { s } = game(2);
+    const ppl = living(s).filter((n) => !n.role && !n.gone);
+    const eager = ppl.find((n) => n.willingness === "eager")!;
+    const never = ppl.find((n) => n.willingness === "never" || n.willingness === "unwilling")!;
+    eager.player.closeness = 60; never.player.closeness = 80;
+    eager.player.met = true; never.player.met = true;
+    if (eager.personality === "cautious") eager.player.closeness = 75;
+    expect(crewBlocker(s, never, "friend")).toMatch(/never/i);
+    expect(crewBlocker(s, eager, "friend")).toBeNull();
+    expect(signOn(s, eager, "friend")).toMatch(/"/);
+    expect(crewCount(s)).toBe(2);
+    const d = toDate(s.time).dayIndex;
+    const other = ppl.find((n) => n !== eager && n.willingness !== "never" && n.willingness !== "unwilling" && ageOf(n, d) >= 18 && ageOf(n, d) <= 50)!;
+    other.player.closeness = 10;
+    expect(crewBlocker(s, other, "hired")).toMatch(/ship/);
+    // Through conversation, too.
+    expect(talkOptions(s, other).some((o) => o.kind === "crewHire")).toBe(false);
+  });
+  it("setting sail needs a crew, provisions, Sailing and weather; leaving ends Phase 1", () => {
+    const { s, rng } = game(3);
+    const p = s.player!;
+    p.location = "harbour";
+    p.money = 20000;
+    const v = addVessel(s, rng, "sloop", "bought", 100, 80, "Kestrel");
+    expect(sailChecks(s, v).find((c) => /Crew/.test(c.label))!.ok).toBe(false);
+    s.sea.provisions = 0;
+    s.village.workers.sailor = Math.max(4, s.village.workers.sailor ?? 0);
+    expect(hireHand(s)).toMatch(/deckhand/);
+    expect(crewCount(s)).toBe(2);
+    expect(sailBlocker(s, v)).toMatch(/provisions/i);
+    expect(buyProvisions(s, provisionsNeeded(s, "sloop"))).toMatch(/aboard/);
+    s.weather.kind = "Clear";
+    p.skills.sailing.level = 18;
+    expect(sailBlocker(s, v)).toBeNull();
+    const lines = setSail(s, rng, v.id);
+    expect(s.sea.departed).not.toBeNull();
+    expect(s.sea.departed!.vessel!.name).toBe("Kestrel");
+    expect(lines.join(" ")).toMatch(/Kestrel/);
+    expect(validateState(s)).toEqual([]);
+    const loaded = deserialize(serialize(s));
+    expect(loaded.sea.departed!.how).toBe("sailed");
+  });
+  it("a badly built ship can founder", () => {
+    let sank = 0, left = 0;
+    for (let seed = 10; seed < 40; seed++) {
+      const { s, rng } = game(seed);
+      const p = s.player!;
+      p.location = "harbour";
+      const v = addVessel(s, rng, "sloop", "built", 70, 5, "Leaky");
+      s.sea.hands = 1; s.sea.handsPaidUntil = 99; s.sea.provisions = 50; s.weather.kind = "Clear";
+      p.skills.sailing.level = 15;
+      setSail(s, rng, v.id);
+      if (s.sea.departed) left++; else sank++;
+      expect(validateState(s)).toEqual([]);
+    }
+    expect(sank).toBeGreaterThan(5);
+    expect(left).toBeGreaterThan(0);
+  });
+  it("the trader: signing on and stowing away", () => {
+    let sailor = 0, stow = 0, back = 0;
+    for (let seed = 50; seed < 80; seed++) {
+      const { s, rng } = game(seed);
+      const p = s.player!;
+      s.world.trader = createTrader(s, rng);
+      p.location = "harbour";
+      at(s, 14);
+      if (seed % 2) {
+        p.skills.sailing.level = 40;
+        p.startAge = 16;
+        if (traderOptions(s).find((o) => o.id === "signOn")!.blocked) continue;
+        signOnTrader(s, rng);
+        if (s.sea.departed?.how === "sailor") sailor++;
+      } else {
+        expect(traderOptions(s).find((o) => o.id === "stowAway")!.blocked).toMatch(/dark/);
+        at(s, 23);
+        stowAway(s, rng);
+        if (s.sea.departed?.how === "stowaway") stow++; else back++;
+      }
+      expect(validateState(s)).toEqual([]);
+    }
+    expect(sailor).toBeGreaterThan(0);
+    expect(stow).toBeGreaterThan(0);
+    expect(back).toBeGreaterThan(0);
+  });
+  it("boats and a crew over 120 days: storms, mooring, wages; the game holds together", () => {
+    for (const seed of [90, 91, 92]) {
+      const { s, rng } = game(seed, { boatShed: "include" });
+      const p = s.player!;
+      p.money = 3000;
+      addVessel(s, rng, "rowboat", "bought", 100, 70);
+      addVessel(s, rng, "sloop", "used", 50, 50);
+      for (const n of living(s).filter((x) => !x.role && (x.willingness === "eager" || x.willingness === "open")).slice(0, 3)) { n.player.closeness = 75; signOn(s, n, "friend"); }
+      p.location = "harbour";
+      s.village.workers.sailor = Math.max(4, s.village.workers.sailor ?? 0);
+      hireHand(s);
+      for (let d = 0; d < 120 && !p.dead; d++) {
+        p.needs.hunger = 80; p.needs.energy = 80; p.needs.stress = 10;
+        advancePlayer(s, rng, 1440, { kind: "rest", effort: 0.3 });
+        s.people.events = [];
+        s.board.events = [];
+        const probs = validateState(s);
+        if (probs.length) throw new Error(`seed ${seed} day ${d}: ${probs.join("; ")}`);
+      }
+      expect(s.sea.hands).toBe(0); // nobody paid them
+    }
+  }, 120_000);
+  it("crew through conversation, and saves from before the sea load", () => {
+    const { s, rng } = game(4);
+    const d0 = toDate(s.time).dayIndex;
+    const n = living(s).find((x) => !x.role && (x.willingness === "eager" || x.willingness === "open") && x.personality !== "cautious" && ageOf(x, d0) >= 16 && ageOf(x, d0) <= 50)!;
+    n.player.met = true; n.player.closeness = 60;
+    const opt = talkOptions(s, n).find((o) => o.kind === "crew");
+    expect(opt).toBeDefined();
+    const out = converse(s, rng, n.id, "crew");
+    if (!opt!.blocked && !out.lines.some((l) => l.who === "note")) expect(s.sea.crew.length).toBe(1);
+    else expect(signOn(s, n, "friend")).toMatch(/"/);
+    const raw = JSON.parse(serialize(s));
+    raw.saveVersion = 15;
+    delete raw.sea;
+    const loaded = deserialize(JSON.stringify(raw));
+    expect(loaded.sea.vessels).toEqual([]);
+    expect(validateState(loaded)).toEqual([]);
+  });
+});

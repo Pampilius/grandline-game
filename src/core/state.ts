@@ -1,3 +1,4 @@
+import type { SeaState } from "../systems/sea/ships";
 import type { CrimeState } from "../systems/crime/crime";
 import { STRUCTURES } from "../data/buildings";
 import type { MoneyState } from "../systems/money/bank";
@@ -19,7 +20,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -118,6 +119,8 @@ export interface GameState {
   money: MoneyState;
   /** Crime, suspicion and jail (Milestone 7). */
   crime: CrimeState;
+  /** Your boats and ships, your crew, and whether you've left (Milestone 8). */
+  sea: SeaState;
   log: LogEntry[];
 }
 
@@ -288,6 +291,28 @@ export function validateState(state: GameState): string[] {
     if (m.loans.length > 2) p.push("too many loans");
     for (const l of m.loans) if (bad(l.owed) || l.owed < 0 || bad(l.rate)) p.push(`loan ${l.id} invalid`);
     if (m.kind === "lender" && m.deposit > 0) p.push("moneylender holding deposits");
+  }
+  const sea = state.sea;
+  if (!sea) p.push("no sea state");
+  else {
+    const vids = new Set<number>();
+    for (const v of sea.vessels) {
+      if (vids.has(v.id) || v.id >= sea.nextId) p.push(`vessel id ${v.id} invalid`);
+      vids.add(v.id);
+      if (bad(v.condition) || v.condition < 0 || v.condition > 100) p.push(`${v.name} condition invalid`);
+      if (bad(v.quality) || v.quality < 0 || v.quality > 100) p.push(`${v.name} quality invalid`);
+      if (bad(v.owed) || v.owed < 0) p.push(`${v.name} mooring owed invalid`);
+      if (typeof v.where === "number" && !state.player?.building.bases.some((b) => b.id === v.where)) p.push(`${v.name} moored at a missing base`);
+    }
+    if (bad(sea.provisions) || sea.provisions < 0) p.push("provisions invalid");
+    if (sea.hands < 0 || sea.hands > 8) p.push("deckhands invalid");
+    const crewIds = new Set<number>();
+    for (const c of sea.crew) {
+      if (crewIds.has(c.npc)) p.push("someone on the crew twice");
+      crewIds.add(c.npc);
+      if (!ppl?.npcs.some((n) => n.id === c.npc)) p.push("crew member missing");
+    }
+    if (sea.departed && state.player?.map) p.push("departed but out on the island");
   }
   return p;
 }

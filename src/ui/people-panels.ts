@@ -1,3 +1,4 @@
+import { crewPanel } from "./sea-ui";
 import { app } from "./app";
 import { dismiss, MAX_FOLLOWERS, type Order, payWages, seaHint, setOrder } from "../systems/people/followers";
 import { fighterOf } from "../systems/growth/mentors";
@@ -180,6 +181,7 @@ export function peopleTab(state: GameState): string {
   }).join("");
   const total = living(state).length;
   return `<div class="people-grid">
+    ${crewPanel(state)}
     ${followersPanel(state)}
     <section class="panel">
       <h2>People you know <span class="fine">(${known.length} of ${total})</span></h2>

@@ -1,3 +1,4 @@
+import { seaDaily } from "../sea/ships";
 import { crimeDaily } from "../crime/crime";
 import { followersDaily } from "../people/followers";
 import { buildingDaily } from "../building/base";
@@ -88,6 +89,7 @@ function playerDaily(state: GameState, rng: Rng, finishedDay: number): void {
   for (const t of buildingDaily(state, rng)) state.people.events.push({ title: "Building", text: t, t: state.time });
   for (const t of followersDaily(state, rng)) state.people.events.push({ title: "Your followers", text: t, t: state.time });
   if (state.crime) crimeDaily(state, rng);
+  if (state.sea) for (const t of seaDaily(state, rng)) state.people.events.push({ title: "Your boat", text: t, t: state.time });
   // Food in your bag spoils like food in the market.
   for (const g of Object.keys(p.inventory) as GoodId[]) {
     const q = p.inventory[g] ?? 0;

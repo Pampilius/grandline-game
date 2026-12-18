@@ -1,3 +1,4 @@
+import { newSea } from "./sea/ships";
 import { newCrime } from "./crime/crime";
 import { initMoney } from "./money/bank";
 // Village generator (design 02). Everything comes from the seed, so the same seed and
@@ -109,6 +110,7 @@ export function generateGame(opts: VillageOptions): GameState {
     island: emptyIsland(),
     board: emptyBoard(),
     crime: newCrime(),
+    sea: newSea(),
     money: { kind: "lender", cash: 0, lender: null, deposit: 0, loans: [], nextLoanId: 1, standing: 0, earned: 0, lawCase: false },
     log: [],
   };

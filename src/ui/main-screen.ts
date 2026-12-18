@@ -1,3 +1,5 @@
+import { departedScreen, seaPanel, wireSea } from "./sea-ui";
+import { debugSloop, newSea } from "../systems/sea/ships";
 import { debugJail } from "../systems/crime/crime";
 import { fencePanel, jailScreen, wireCrime, wireJail } from "./crime-ui";
 import { recruit as recruitFollower } from "../systems/people/followers";
@@ -62,6 +64,7 @@ function render(): void {
   if (!s.player) return showPlayerCreation();
   if (s.player.dead) return renderDeath();
   if (s.player.captive) return renderCaptive();
+  if (s.sea?.departed) return renderDeparted();
   if (s.crime?.jail) return renderJail();
   root().innerHTML = `
     <header class="bar" id="topbar">${topBar()}</header>
@@ -163,6 +166,7 @@ function wireTab(): void {
   wireTalents(c, (lines) => { lastMessages = lines; });
   wireMoney(c, (lines) => { lastMessages = lines; });
   wireCrime(c, (lines) => { lastMessages = lines; });
+  wireSea(c, (lines) => { lastMessages = lines; });
   wireFollowers(c, (lines) => { lastMessages = lines; });
   wireBuilding(c, (lines) => { if (app.state?.player?.map) app.mapMessages.push(...lines); else lastMessages = lines; });
   wireBoard(c, () => render());
@@ -215,6 +219,23 @@ const islandHooks = {
   render: () => render(),
   message: (lines: string[]) => { lastMessages = lines; app.mapMessages.push(...lines); render(); },
 };
+
+function renderDeparted(): void {
+  const s = app.state!;
+  app.setSpeed(0);
+  app.persist();
+  root().innerHTML = departedScreen(s);
+  byId("dep-export").onclick = () => app.exportSave();
+  byId("dep-new").onclick = () => {
+    s.player = null;
+    s.sea = newSea();
+    lastMessages = [];
+    tab = "here";
+    app.persist();
+    showPlayerCreation();
+  };
+  byId("dep-title").onclick = () => showTitle();
+}
 
 const jailLog: string[] = [];
 function renderJail(): void {
@@ -305,7 +326,7 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, moneyPanel(s) + buildingServicesPanel(s) + fencePanel(s) + peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
+    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, moneyPanel(s) + seaPanel(s) + buildingServicesPanel(s) + fencePanel(s) + peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
     case "map": return s.player ? mapTab(s) : "";
     case "board": return s.player ? boardTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";
@@ -367,6 +388,7 @@ function debugPanel(): string {
       <button id="dbg-talents">Earn every talent (level 1)</button>
       <button id="dbg-debt">An overdue loan (collectors come)</button>
       <button id="dbg-follow">Two close friends follow you</button>
+      <button id="dbg-sloop">A sloop at the docks, a deckhand, provisions, Sailing 20, fair weather</button>
       <button id="dbg-suspect">Suspicion 80 (the militia take an interest)</button>
       <button id="dbg-arrest">Thrown in jail (3 days, burglary)</button>
       <button id="dbg-builder">Builder: skills 50, tools, 2000 b, ladder unlocked</button>
@@ -438,6 +460,7 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-sloop").onclick = () => app.change(() => { if (p.map) enterVillage(s0); p.location = "harbour"; s0.weather.kind = "Clear"; lastMessages = [debugSloop(s0, app.rng!)]; });
     byId("dbg-suspect").onclick = () => app.change(() => { s0.crime.suspicion = 80; });
     byId("dbg-arrest").onclick = () => app.change(() => { if (p.map) enterVillage(s0); lastMessages = debugJail(s0); });
     byId("dbg-follow").onclick = () => app.change(() => {

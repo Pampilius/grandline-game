@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.7.0, Milestone 7 done)_
+_Last updated: 2026-12-18 (v0.7.1, Milestone 8 in progress: part 1 of 4 done)_
 
 ## Where things stand
 - **Milestones 1–7 are done:** a living village; you; people; the island and combat; the board,
@@ -20,11 +20,12 @@ _Last updated: 2026-12-18 (v0.7.0, Milestone 7 done)_
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Milestone 8 — Leaving** (`docs/ROADMAP.md`): every route to a ship (buy, steal, take, derelict,
-build) and Phase 1 complete. Read design 15 (getting a ship) first, then 10 (the dock and slipway),
-14 (stealing a ship is a crime) and 07 (crew: followers' pirate willingness). Hooks from M7: the
-dock and `building.dockPermit`, `askAboutSea` / `n.player.knowsSea`, the bank for a ship loan, the
-crime system for stealing one, the shipwright skill.
+**Milestone 8 — Leaving, in progress** (`docs/ROADMAP.md`, design 15 §5 has every M8 decision).
+Done: part 1 (v0.7.1): `src/systems/sea/ships.ts` (vessels, the boat shed, mooring, crew, deckhands,
+provisions, setting sail, foundering, signing on / stowing away on the trader, the Phase 1 ending in
+`src/ui/sea-ui.ts`), `src/data/ships.ts`. Next: part 2, buying real ships (the shipyard, commissioning
+through a trader, used ships offered for sale) and rowing round the island on the map; then part 3
+(building at your dock, derelicts, repairs) and part 4 (stealing, taking by force, joining pirates).
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch
@@ -34,6 +35,7 @@ crime system for stealing one, the shipwright skill.
 - M7 balance is first-pass: loan rates and collectors, building hours and material costs, base
   threats, follower wages and death rates, crime odds and sentences. Watch feedback.
 - Followers only exist on the island map; they don't help in the village or in jail.
+- Ship prices are first-pass (design 15 §5): tune in `src/data/ships.ts`.
 - Crime is only in the village; you can't rob people you meet in the wilds (that's fighting).
 - M5 balance is first-pass: contract pay, NPC outing death rates, auction bidder budgets
   (`docs/notes/board-model.md`). Bandit raids only happen as the fixed day-34 event so far.

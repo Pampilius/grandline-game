@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.7.1 — 2026-12-18 — Milestone 8, part 1: Vessels, crew and setting sail
+- **Boats you own.** The boat shed sells rowboats and fishing sloops, new or used (used ones are cheap
+  and battered). Name her when you buy. She's moored at the docks for a weekly fee (three weeks unpaid
+  and the harbourmaster chains her to the quay), or at your own dock for free. Boats wear down, storms
+  knock them about, and a wreck of a boat can sink at her moorings. The boatwright repairs and buys back.
+- **A crew, separate from your two followers.** Ask close friends "Will you sail with me when I leave?":
+  only people who'd ever go to sea say yes (eager or open; settled people only for a sworn companion;
+  unwilling people never). Once you own a ship you can sign people on for pay (1.5× their wage, four
+  weeks up front) and hire nameless deckhands at the docks or the tavern. Nobody honest signs on with
+  someone the militia want. Unpaid crew quit. The People tab shows your crew.
+- **Setting sail ends Phase 1.** At the docks, a checklist for each ship that can leave the island:
+  seaworthy, enough crew, provisions for everyone, someone who can sail her, fit weather. A badly
+  built ship can founder on the way out (swim for it). Leaving shows the **Phase 1 ending**: how you
+  left, your ship, who came with you, who you left behind. The save keeps that moment for Phase 2.
+- **Other ways off the island:** sign on with the trader ship (Sailing 20, and the captain has to want
+  you), or stow away on it after dark. If they find you at sea, you work, get beaten, or go over the
+  side: swim back or drown.
+- Ship prices are scaled to the village economy: a rowboat ~900 b, a sloop ~8,000 b, a small ship
+  ~36,000 b (design 15 §5). Debug: a sloop ready to sail. Saves load.
+
 ## v0.7.0 — 2026-12-18 — Milestone 7 complete: Building, money and followers (part 4: Crime)
 Milestone 7 is done: the bank and moneylender (v0.6.1), building (v0.6.2), followers (v0.6.3) and now crime.
 - **Crime is an action where it makes sense:** pick a pocket in a crowd (market, square, tavern,

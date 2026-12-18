@@ -355,6 +355,22 @@ with sync_playwright() as p:
     page.screenshot(path=str(shots / "9c-after-fight.png"), full_page=True)
     settle(page)
 
+    # Leaving: a debug sloop, set sail from the docks, the Phase 1 ending.
+    settle(page)
+    if not page.locator(".death, .captive").count():
+        page.click("#debug")
+        page.click("#dbg-sloop")
+        if page.locator("#dbg-heal").count() and page.locator("#dbg-heal").is_visible():
+            page.click("#debug")
+        page.click('[data-tab="here"]')
+        check(page.locator("[data-sail]").count() > 0, "no set-sail panel at the docks")
+        page.screenshot(path=str(shots / "10-docks.png"), full_page=True)
+        if page.locator("[data-sail]:not([disabled])").count():
+            page.click("[data-sail]")
+            page.wait_for_selector(".departed", timeout=5000)
+            check("phase 1 complete" in page.inner_text("body").lower(), "no Phase 1 ending")
+            page.screenshot(path=str(shots / "11-departed.png"), full_page=True)
+
     if page.locator(".error-box").count():
         errors.append("error box shown: " + page.inner_text(".error-box"))
     browser.close()

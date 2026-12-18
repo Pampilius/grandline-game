@@ -1,3 +1,4 @@
+import { ADVANCE_WEEKS, crewBlocker, crewWage, onCrew, releaseCrew, seagoing, signOn } from "../sea/ships";
 import { askAboutSea, dismiss, isFollower, recruit, recruitBlocker, wageFor } from "./followers";
 // The conversation menu (design 07 §7): what you can say to someone right now, and doing it.
 // Talking takes a minute or two of game time.
@@ -13,7 +14,7 @@ import {
 import type { Npc } from "./types";
 import { fighterOf, lessonBlocker, lessonName, lessonsFrom, sparBlocker, startSpar, takeLesson } from "../growth/mentors";
 
-export type TalkKind = "chat" | "self" | "other" | "rumours" | "gift" | "help" | "insult" | "accept" | "decline" | "complete" | "lesson" | "spar" | "follow" | "hire" | "dismiss" | "sea";
+export type TalkKind = "chat" | "self" | "other" | "rumours" | "gift" | "help" | "insult" | "accept" | "decline" | "complete" | "lesson" | "spar" | "follow" | "hire" | "dismiss" | "sea" | "crew" | "crewHire" | "crewLeave";
 
 export interface TalkOption {
   kind: TalkKind;
@@ -43,6 +44,11 @@ export function talkOptions(state: GameState, n: Npc): TalkOption[] {
       add("hire", `Hire them to come with you (${wageFor(n)} b a week)`, recruitBlocker(state, n, "hired"));
     }
     add("sea", "Would you ever go to sea?", c < 25 ? "You'd need to be friends to ask that." : null);
+    if (onCrew(state, n)) add("crewLeave", "Take them off your crew");
+    else {
+      if (c >= 25) add("crew", "Will you sail with me when I leave?", crewBlocker(state, n, "friend"));
+      if (seagoing(state).length) add("crewHire", `Sign them on as crew (${crewWage(n)} b a week, ${ADVANCE_WEEKS} weeks up front)`, crewBlocker(state, n, "hired"));
+    }
     const q = n.player.quest;
     if (q?.status === "offered") {
       add("accept", `Accept their favour: ${questSummary(state, n)}`);
@@ -91,6 +97,13 @@ export function converse(state: GameState, rng: Rng, npcId: number, kind: TalkKi
       break;
     }
     case "dismiss": r = { lines: [{ who: "note", text: dismiss(state, n.id) }], minutes: 0 }; break;
+    case "crew":
+    case "crewHire": {
+      const text = signOn(state, n, kind === "crew" ? "friend" : "hired");
+      r = { lines: [{ who: "you", text: kind === "crew" ? "When I leave this island, will you come with me?" : `I need hands for my ship. ${crewWage(n)} b a week.` }, { who: "them", text }], minutes: 0 };
+      break;
+    }
+    case "crewLeave": r = { lines: [{ who: "note", text: releaseCrew(state, n.id) }], minutes: 0 }; break;
     case "sea": r = { lines: [{ who: "you", text: "Would you ever go to sea? For real, I mean." }, { who: "them", text: askAboutSea(state, n) }], minutes: 0 }; break;
     case "spar":
       state.player.fight = startSpar(state, n);

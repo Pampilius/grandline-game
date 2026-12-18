@@ -1,3 +1,4 @@
+import { newSea } from "../systems/sea/ships";
 import { newCrime } from "../systems/crime/crime";
 import { newBuilding } from "../systems/building/base";
 import { initMoney } from "../systems/money/bank";
@@ -155,6 +156,12 @@ function migrate(raw: { saveVersion: number }): GameState {
     const s = raw as unknown as GameState;
     s.crime = newCrime();
     raw.saveVersion = 15;
+  }
+  if (raw.saveVersion === 15) {
+    // v0.7.0: boats, ships, crew and leaving.
+    const s = raw as unknown as GameState;
+    s.sea = newSea();
+    raw.saveVersion = 16;
   }
   return raw as GameState;
 }

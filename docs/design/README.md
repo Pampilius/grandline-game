@@ -34,6 +34,12 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-18 (Milestone 8 build, Claude's calls — Zohaib can overrule)**
+- Ship prices follow the confirmed "300–500 days of work" target rather than the 12–25 g in design 15 §1 (which is more than a whole village's coin): rowboat ~900 b, sloop ~8,000 b, small ship ~36,000 b. Full M8 rules are in design 15 §5.
+- Leaving on a sloop counts as finishing Phase 1 (it can reach nearby islands); a rowboat can't leave.
+- The crew is separate from the 2 followers. Friends sign on free if willing (eager or open at Close Friend; indifferent only as Sworn Companion; unwilling never). Hired crew get 1.5× wage, 4 weeks up front. Nameless deckhands come from the village's sailors and dockhands.
+- Sailing away, signing on with the trader and stowing away all end Phase 1 with an ending screen. The save keeps the departed state for Phase 2.
+
 **2026-12-18 (Milestone 7 build, Claude's calls — Zohaib can overrule)**
 - Money: a village with a bank gets a bank (open 9–16): savings earn 0.4% a week, loans 3% a week over 4 weeks. Without one, the richest greedy/ruthless/cunning merchant, landowner or innkeeper is the moneylender: 8% a week over 2 weeks.
 - No loan on your own name before 16. Pledged gear counts for half its value (60% with the lender); a close friend (closeness 55+, adult, with money) can vouch. At most 2 loans.
