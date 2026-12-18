@@ -21,7 +21,9 @@ def check(cond: bool, msg: str) -> None:
 def settle(page) -> None:
     """Deal with whatever the island threw at us (pop-ups, encounters, fights, capture, death)."""
     for _ in range(200):
-        if page.locator("[data-story]").count():
+        if page.locator("[data-jail]").count():
+            page.locator("[data-jail]:not([disabled])").first.click()
+        elif page.locator("[data-story]").count():
             page.locator("[data-story]").last.click()
         elif page.locator("#event-all").count():
             page.click("#event-all")
@@ -46,7 +48,9 @@ def settle(page) -> None:
 
 def dismiss_events(page) -> None:
     for _ in range(20):
-        if page.locator("[data-story]").count():
+        if page.locator("[data-jail]").count():
+            page.locator("[data-jail]:not([disabled])").first.click()
+        elif page.locator("[data-story]").count():
             # Story events: take the last (safe) choice.
             page.locator("[data-story]").last.click()
         elif page.locator("#report-ok").count():
@@ -67,6 +71,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
     page.on("dialog", lambda d: d.accept())
+    page.set_default_timeout(15000)
 
     page.goto(path.as_uri())
     page.wait_for_selector(".title", timeout=15000)
@@ -252,6 +257,34 @@ with sync_playwright() as p:
         page.locator("[data-talent-off]").first.click()
         check(page.locator("[data-talent-on]").count() > 0, "can't swap talents")
     page.screenshot(path=str(shots / "7d-talents.png"), full_page=True)
+
+    # Crime: try a pocket in the square if there's a crowd, then get arrested, see the jail, get out.
+    page.click('[data-tab="here"]')
+    if page.locator('[data-go="market"]').count():
+        page.locator('[data-go="market"]').first.click()
+        dismiss_events(page)
+    pick = page.locator('button.action:not([disabled])', has_text="Pick a pocket")
+    if pick.count():
+        pick.first.click()
+        dismiss_events(page)
+        page.screenshot(path=str(shots / "7d-pickpocket.png"), full_page=True)
+    page.click("#debug")
+    page.click("#dbg-money500")
+    page.click("#dbg-arrest")
+    if page.locator("[data-jail]").count():
+        page.screenshot(path=str(shots / "7e-jail.png"), full_page=True)
+        for _ in range(60):
+            if not page.locator("[data-jail]").count():
+                break
+            page.click('[data-jail="serve"]')
+            if page.locator("#event-ok").count():
+                page.click("#event-ok")
+        check(not page.locator("[data-jail]").count(), "never got out of jail")
+    else:
+        raise AssertionError("debug jail didn't show the jail screen")
+    dismiss_events(page)
+    if page.locator("#dbg-heal").count() and page.locator("#dbg-heal").is_visible():
+        page.click("#debug")
 
     # The island: map tab, head out, do something, then a fight with bandits.
     dismiss_events(page)

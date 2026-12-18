@@ -1,3 +1,4 @@
+import { newCrime } from "./crime/crime";
 import { initMoney } from "./money/bank";
 // Village generator (design 02). Everything comes from the seed, so the same seed and
 // options always give the same village.
@@ -107,6 +108,7 @@ export function generateGame(opts: VillageOptions): GameState {
     people: emptyPeople(),
     island: emptyIsland(),
     board: emptyBoard(),
+    crime: newCrime(),
     money: { kind: "lender", cash: 0, lender: null, deposit: 0, loans: [], nextLoanId: 1, standing: 0, earned: 0, lawCase: false },
     log: [],
   };

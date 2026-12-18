@@ -1,3 +1,4 @@
+import { suspicionSigns } from "../systems/crime/crime";
 import { activeBuffs } from "../systems/growth/boosters";
 // Player-facing panels: the "You" sidebar, the Here tab (actions, shop, jobs), the Character
 // tab and the death screen. State in, HTML out; wiring happens in main-screen.ts.
@@ -49,7 +50,7 @@ export function youSidebar(s: GameState): string {
         <dt>Stress</dt><dd>${bar(1 - p.needs.stress / 100, `${Math.round(p.needs.stress)} / 100 (lower is better)`)}</dd>
         <dt>Carrying</dt><dd>${carryWeight(p).toFixed(1)} / ${carryCapacity(p).toFixed(0)} kg</dd>
       </dl>
-      <div class="conds">${conds.map((c) => `<span class="tag ${c.good ? "good" : "bad"}" title="XP ×${c.xp.toFixed(2)}, work ×${c.perf.toFixed(2)}">${esc(c.name)}</span>`).join("") || `<span class="fine">Nothing unusual.</span>`}${activeBuffs(p, s.time).map((b) => `<span class="tag good" title="${b.hoursLeft} h left">${esc(b.name)}</span>`).join("")}</div>
+      <div class="conds">${conds.map((c) => `<span class="tag ${c.good ? "good" : "bad"}" title="XP ×${c.xp.toFixed(2)}, work ×${c.perf.toFixed(2)}">${esc(c.name)}</span>`).join("") || `<span class="fine">Nothing unusual.</span>`}${s.crime ? suspicionSigns(s).map((t) => `<span class="tag bad" title="The militia have their eye on you.">${esc(t)}</span>`).join("") : ""}${activeBuffs(p, s.time).map((b) => `<span class="tag good" title="${b.hoursLeft} h left">${esc(b.name)}</span>`).join("")}</div>
       ${p.health.injuries.length ? `<h3>Injuries</h3><ul class="plain">${p.health.injuries.map((i) => `<li class="${i.bleeding > 0 ? "bad-text" : ""}">${esc(injuryName(i))}${i.bleeding > 0 ? " · bleeding" : ""}${i.treated ? " · treated" : ""} <span class="fine">${i.daysLeft} d</span></li>`).join("")}</ul>` : ""}
       ${jobsSummary(s, p)}
     </aside>`;

@@ -1,35 +1,40 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.6.3, Milestone 7 in progress: parts 1–3 of 4 done)_
+_Last updated: 2026-12-18 (v0.7.0, Milestone 7 done)_
 
 ## Where things stand
-- **Milestones 1–6 are done:** a living village; you; people; the island and combat; the board,
-  events, deeds and market; and growth: Sniper and weapon skill, per-style loadouts, books,
-  mentors, spars, insight, the retired legend, talents, training methods with soreness and protein,
-  boosters, routines, and the Mountain Highland and Desert Steppe area types.
+- **Milestones 1–7 are done:** a living village; you; people; the island and combat; the board,
+  events, deeds and market; growth (Sniper, loadouts, books, mentors, spars, insight, talents,
+  training, boosters, routines, mountain and desert islands); and M7: the bank and moneylender,
+  building (cache → cabin and dock, fittings, upkeep, raids, land notices), followers (2, friends or
+  hired, orders, wages, pirate willingness) and crime (6 crimes, witnesses, hidden suspicion, the
+  militia, the fence, punishments, the jail screen).
 - Code map: `src/systems/player/` (you), `src/systems/people/` (villagers), `src/systems/island/`
   (map, travel, groups, encounters, activities), `src/systems/combat/` (gear, fights, outcomes),
   `src/systems/board/` (contracts, events, deeds, market), `src/systems/growth/` (books, mentors,
-  talents, training, boosters),
+  talents, training, boosters), `src/systems/money/` (bank), `src/systems/building/` (bases),
+  `src/systems/crime/` (crime, jail), `src/systems/people/followers.ts`,
   `src/systems/` (economy, simulation, traders, weather), `src/ui/` (screens; island UI in
   `island-ui.ts`, board in `board-ui.ts`). Numbers: `docs/notes/*-model.md`.
 - Dev tools: `scripts/people-report.ts`, `scripts/fight-report.ts [kind]`, `scripts/board-report.ts`, `scripts/sim-report.ts <seeds> <days> <area>`, the bot
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Milestone 7 — in progress.** Done: bank and moneylender (v0.6.1, `src/systems/money/bank.ts`); building (v0.6.2, `src/systems/building/base.ts`, `src/data/buildings.ts`). followers (v0.6.3, `src/systems/people/followers.ts`). Next: crime, suspicion and jail.
-
-**Milestone 7 — Building, money and followers** (`docs/ROADMAP.md`): the building ladder (cache →
-treehouse → hut → cabin → dock), the bank / moneylender, followers (up to 2), crime, suspicion and jail.
-Read design 10 (building and camping), 08 (bank), 07 (followers) and 14 (crime) first. Hooks from M6:
-mentors and spar partners are natural first followers; routines could become multi-day schedules
-once you have a base.
+**Milestone 8 — Leaving** (`docs/ROADMAP.md`): every route to a ship (buy, steal, take, derelict,
+build) and Phase 1 complete. Read design 15 (getting a ship) first, then 10 (the dock and slipway),
+14 (stealing a ship is a crime) and 07 (crew: followers' pirate willingness). Hooks from M7: the
+dock and `building.dockPermit`, `askAboutSea` / `n.player.knowsSea`, the bank for a ship loan, the
+crime system for stealing one, the shipwright skill.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch
   feedback. `scripts/fight-report.ts` shows the benchmark numbers.
 - Groups only simulate while you're on the island; they don't raid the village.
-- Gossip doesn't lie yet. No followers yet (M7).
+- Gossip doesn't lie yet.
+- M7 balance is first-pass: loan rates and collectors, building hours and material costs, base
+  threats, follower wages and death rates, crime odds and sentences. Watch feedback.
+- Followers only exist on the island map; they don't help in the village or in jail.
+- Crime is only in the village; you can't rob people you meet in the wilds (that's fighting).
 - M5 balance is first-pass: contract pay, NPC outing death rates, auction bidder budgets
   (`docs/notes/board-model.md`). Bandit raids only happen as the fixed day-34 event so far.
 - Only one camp-clearing / cove investigation at a time; deliveries only go to known sites.

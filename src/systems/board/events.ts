@@ -1,5 +1,6 @@
+import { resolveMilitia } from "../crime/crime";
 import { resolveLandNotice } from "../building/base";
-import { resolveCollectors } from "../money/bank";
+import { resolveBondage, resolveCollectors } from "../money/bank";
 import { FAUNA } from "../../data/fauna";
 // Story events (design 12 §3): opening hooks in the first days, fixed beats, randomly scheduled
 // events, wandering visitors with quest lines, a mandatory raid. Each has choices.
@@ -223,8 +224,10 @@ export function resolveStory(state: GameState, rng: Rng, eventId: number, choice
     return out;
   }
   if (ev.key.startsWith("landNotice:")) return resolveLandNotice(state, Number(ev.key.slice(11)), choice);
+  if (ev.key.startsWith("militia:")) return resolveMilitia(state, rng, ev.key, choice);
   switch (ev.key) {
     case "collectors": return resolveCollectors(state, rng, choice);
+    case "bondage": return resolveBondage(state, rng, choice);
     case "bully":
       if (!npc) return out;
       if (choice === "pay") { const t = Math.min(5, Math.floor(p.money)); p.money -= t; p.needs.stress = Math.min(100, p.needs.stress + 6); out.push(`You hand over ${t} b. They laugh all the way down the lane.`); remember(p, `Paid ${npc.first} to leave you alone`); }

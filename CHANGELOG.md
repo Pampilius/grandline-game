@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.7.0 — 2026-12-18 — Milestone 7 complete: Building, money and followers (part 4: Crime)
+Milestone 7 is done: the bank and moneylender (v0.6.1), building (v0.6.2), followers (v0.6.3) and now crime.
+- **Crime is an action where it makes sense:** pick a pocket in a crowd (market, square, tavern,
+  fish market, docks); steal from a stall while it's open; break into a house in the lanes or the
+  warehouse after 23:00; dig up a grave at night; rob someone alone in the back alleys after dark.
+  Skills: Pickpocketing, Stealth, Lockpicking, Agility, Intimidation, Strength.
+- **Getting seen:** witnesses remember. The victim turns on you, people who saw it think less of
+  you, and the village starts calling you a **Thief** or **Dangerous**. A militiaman nearby means
+  you're taken on the spot; a big crime gets you **wanted**.
+- **Suspicion is hidden.** You only see its signs: *Watched*, *Under suspicion*, *Wanted*. The
+  militia start asking questions (lie, tell the truth, say nothing), then searching you, then come
+  to arrest you. Hard work makes it fade.
+- **Stolen things carry their owner's mark.** The fence at the black market pays 30–60%. An honest
+  shop may recognise them (35%), and a search will find them.
+- **Punishment fits the crime, your record and the judge** (the militia captain, or the mayor):
+  a warning, a fine, a day in the stocks, days in the cells, hard labour in the quarry, or being
+  handed to the Marines. Confessing helps; being caught red-handed and a harsh judge don't. A
+  serious sentence costs you your jobs and your family's trust.
+- **The jail screen:** serve a day, pay bail, ask a friend to pay it, bribe the guard (greedy ones
+  take it), try to escape (you'll be a wanted runaway), or talk to the other prisoners.
+- **Debts go to the law:** three weeks behind on a bank loan and you're wanted. A moneylender
+  doesn't go to the law: he puts you to work.
+- Debug: suspicion 80, and a straight trip to the cells. Saves load.
+
 ## v0.6.3 — 2026-12-18 — Milestone 7, part 3: Followers
 - **Up to 2 people can come out to the island with you.** Close friends come for nothing ("Ask
   them to come out with you"); anyone else you can **hire by the week** (talk to them; paid up

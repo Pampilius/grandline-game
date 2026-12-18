@@ -1,3 +1,4 @@
+import { honestSaleRisk } from "../systems/crime/crime";
 import { basePanel } from "./building-ui";
 // Island, fight, encounter, captivity and fighting-gear UI (Milestone 4). State in, HTML out,
 // plus wiring for the buttons. Game rules live in src/systems/island and src/systems/combat.
@@ -402,7 +403,11 @@ export function wireIsland(root: HTMLElement, hooks: IslandHooks): void {
   // Shops.
   onClickAll(root, "[data-buygear]", (el) => app.change(() => { hooks.message([buyGear(s, p, el.dataset.buygear as GearId)]); }));
   onClickAll(root, "[data-buyammo]", (el) => app.change(() => { hooks.message([buyAmmo(s, p, el.dataset.buyammo as AmmoId)]); }));
-  onClickAll(root, "[data-sellgear]", (el) => app.change(() => { hooks.message([sellGear(s, p, Number(el.dataset.sellgear))]); }));
+  onClickAll(root, "[data-sellgear]", (el) => app.change(() => {
+    const it = p.combat.gear.find((g) => g.uid === Number(el.dataset.sellgear));
+    const risk = it ? honestSaleRisk(s, app.rng!, it) : [];
+    hooks.message(risk.length ? risk : [sellGear(s, p, Number(el.dataset.sellgear))]);
+  }));
   onClickAll(root, "[data-buymap]", (el) => app.change(() => { hooks.message([buyMap(s, app.rng!, el.dataset.buymap as MapId)]); }));
 }
 

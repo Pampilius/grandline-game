@@ -34,6 +34,18 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-18 (Milestone 7 build, Claude's calls — Zohaib can overrule)**
+- Money: a village with a bank gets a bank (open 9–16): savings earn 0.4% a week, loans 3% a week over 4 weeks. Without one, the richest greedy/ruthless/cunning merchant, landowner or innkeeper is the moneylender: 8% a week over 2 weeks.
+- No loan on your own name before 16. Pledged gear counts for half its value (60% with the lender); a close friend (closeness 55+, adult, with money) can vouch. At most 2 loans.
+- Late loans: a reminder 3 days before, a 5% fee at 1 day late, collateral sold and the guarantor pays (and stops liking you) at 7 days, debt collectors (pay / beg for time / run / fight), and at 21 days the bank goes to the law (you're wanted) while the lender takes it out of your hide in work.
+- Building: the ladder is cache (up to 3) → lean-to → treehouse → hut → cabin, plus a dock on a beach (needs a hut and a harbour permit or a hidden cove). At most 2 real bases. Every step needs skills, materials and your hours; materials can be carted from the carpenter, woodcutters or warehouses at shop price plus a carting fee, which makes the site known.
+- A hut or cabin within 12 tiles of the village is on village land: the mayor's men give 7 days to buy the land or pay, or it's torn down.
+- Threats to a base scale with what's kept there and who knows about it: thieves, animals drawn by food (honey above all), bandits for big known houses.
+- Followers: at most 2, only on the island map. Friends come free at closeness 55 (cautious: 70); others are hired weekly (age 16+, wage from their fighting level, greedy ×1.4); proud people won't work for a kid. Orders: attack, guard you, stay back. A week unpaid and they quit, and some steal on the way.
+- Crime: weights pickpocket/stall/fencing 1, grave/debt 2, burglary/warehouse/escape 3, mugging 4. Punishment = weight + priors (max 3) + red-handed − confessed ± the judge's personality: warning → fine → stocks → cells → labour → the Marines (if there's a post).
+- Suspicion is a hidden 0–100 number; the player sees only Watched (30+), Under suspicion (60+), Wanted. It fades with time and hard work.
+- Stolen gear is marked with its owner. The fence pays 30–60%; an honest shop recognises it 35% of the time.
+
 **2026-12-17 (Milestone 6 build, Claude's calls — Zohaib can overrule)**
 - With a ranged weapon in hand you start a fight far away if you saw them first; up close bows and slings are clumsy (−15). Stones are free on beaches; arrows and knives can be picked up after a win.
 - Proficiency is tracked only for Swordsman and Sniper weapon types (Brawler has none, per design 05). It's capped near the style's aptitude ceiling.

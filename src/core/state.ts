@@ -1,3 +1,4 @@
+import type { CrimeState } from "../systems/crime/crime";
 import { STRUCTURES } from "../data/buildings";
 import type { MoneyState } from "../systems/money/bank";
 import { BOOSTERS } from "../data/boosters";
@@ -18,7 +19,7 @@ import type { PeopleState } from "../systems/people/types";
 import type { Island } from "../systems/island/types";
 import type { BoardState } from "../systems/board/types";
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 export const PRICE_MIN_FACTOR = 0.3;
 export const PRICE_MAX_FACTOR = 3.5;
 export const LOG_LIMIT = 400;
@@ -115,6 +116,8 @@ export interface GameState {
   board: BoardState;
   /** Bank or moneylender: your savings and loans (Milestone 7). */
   money: MoneyState;
+  /** Crime, suspicion and jail (Milestone 7). */
+  crime: CrimeState;
   log: LogEntry[];
 }
 
@@ -270,6 +273,13 @@ export function validateState(state: GameState): string[] {
     for (const l of b.listings) if (bad(l.price) || l.price <= 0) p.push(`listing ${l.id} invalid`);
     if (b.lots.length > 30) p.push("too many auction lots");
     if (b.lost.length > 40) p.push("lost items not trimmed");
+  }
+  const cr = state.crime;
+  if (!cr) p.push("no crime state");
+  else {
+    if (bad(cr.suspicion) || cr.suspicion < 0 || cr.suspicion > 100) p.push("suspicion invalid");
+    if (cr.jail && state.player?.map) p.push("in jail and out on the island");
+    if (cr.jail && cr.jail.until < cr.jail.since) p.push("jail time invalid");
   }
   const m = state.money;
   if (!m) p.push("no bank state");

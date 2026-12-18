@@ -45,6 +45,7 @@ export const WARMTH: Partial<Record<PersonalityId, number>> = {
 // ---------- Reputation ----------
 export const REP_TAGS = [
   "hardWorking", "lazy", "kind", "generous", "sociable", "drinker", "studious", "tough", "reliable", "unreliable", "rude", "pious",
+  "thief", "violent",
 ] as const;
 export type RepTag = (typeof REP_TAGS)[number];
 export const REP_INFO: Record<RepTag, { name: string; good: boolean; gossip: string }> = {
@@ -60,29 +61,31 @@ export const REP_INFO: Record<RepTag, { name: string; good: boolean; gossip: str
   unreliable: { name: "Unreliable", good: false, gossip: "{player} promised {other} something and never came through." },
   rude: { name: "Rude", good: false, gossip: "{player} was rude to {other}. In public, too." },
   pious: { name: "Pious", good: true, gossip: "{player} sits in the shrine more than the old folks do." },
+  thief: { name: "Thief", good: false, gossip: "{player} was caught with their hand where it shouldn't be. {other} saw it." },
+  violent: { name: "Dangerous", good: false, gossip: "{player} beat {other} for the money in their pockets." },
 };
 
 /** Which reputation tags each personality likes (+) or dislikes (−) in you. */
 export const VALUES: Partial<Record<PersonalityId, Partial<Record<RepTag, number>>>> = {
-  diligent: { hardWorking: 2, lazy: -2, reliable: 1 },
+  diligent: { hardWorking: 2, lazy: -2, reliable: 1, thief: -2 },
   lazy: { hardWorking: -0.5, sociable: 1, drinker: 0.5 },
-  cautious: { reliable: 1, drinker: -1, rude: -1 },
-  reckless: { tough: 1.5, drinker: 0.5, studious: -0.5 },
+  cautious: { reliable: 1, drinker: -1, rude: -1, thief: -2, violent: -2 },
+  reckless: { tough: 1.5, drinker: 0.5, studious: -0.5, thief: 0.5 },
   ambitious: { hardWorking: 1, tough: 1, lazy: -1.5 },
   calm: { rude: -1, kind: 0.5 },
   hotheaded: { tough: 1.5, rude: -0.5 },
   brave: { tough: 2, kind: 0.5 },
-  timid: { tough: -0.5, kind: 1.5, rude: -2 },
+  timid: { tough: -0.5, kind: 1.5, rude: -2, violent: -3 },
   brooding: { studious: 1, sociable: -0.5 },
   gregarious: { sociable: 2, drinker: 0.5 },
   loner: { sociable: -0.5, studious: 0.5 },
-  commanding: { reliable: 1.5, hardWorking: 1, unreliable: -2 },
+  commanding: { reliable: 1.5, hardWorking: 1, unreliable: -2, thief: -2.5 },
   cheerful: { sociable: 1.5, kind: 1, rude: -1.5 },
-  compassionate: { kind: 2, generous: 1, rude: -2 },
+  compassionate: { kind: 2, generous: 1, rude: -2, violent: -2 },
   ruthless: { tough: 1.5, kind: -0.5 },
   honest: { reliable: 2, unreliable: -2.5 },
-  cunning: { reliable: -0.5, generous: 0.5 },
-  trusting: { kind: 1, unreliable: -2.5 },
+  cunning: { reliable: -0.5, generous: 0.5, thief: 0.5 },
+  trusting: { kind: 1, unreliable: -2.5, thief: -3 },
   suspicious: { generous: -0.5, reliable: 1.5 },
   humble: { kind: 1, rude: -1.5 },
   proud: { tough: 1, lazy: -1, rude: -2 },
@@ -92,7 +95,7 @@ export const VALUES: Partial<Record<PersonalityId, Partial<Record<RepTag, number
   vengeful: { rude: -2.5, unreliable: -1.5 },
   curious: { studious: 2 },
   freespirit: { tough: 0.5, hardWorking: -0.5, sociable: 0.5 },
-  traditional: { pious: 2, hardWorking: 1, drinker: -1.5 },
+  traditional: { pious: 2, hardWorking: 1, drinker: -1.5, thief: -2.5, violent: -1.5 },
   idealist: { kind: 1.5, reliable: 1 },
 };
 

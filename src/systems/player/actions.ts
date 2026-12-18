@@ -1,3 +1,4 @@
+import { commitCrime, crimeOptions } from "../crime/crime";
 import { boostMult } from "../growth/boosters";
 import { AMMO } from "../../data/gear";
 import { type BoosterDef, type BoosterId, BOOSTERS } from "../../data/boosters";
@@ -394,6 +395,11 @@ export function availableActions(state: GameState): Action[] {
   if (loc === "harbour") {
     add({ ...trainingAction("swim", "Swim in the harbour", "Laps between the boats.", 60, { endurance: 1 }, { swimming: 2 }, 25, p, 0.01),
       blocked: state.weather.kind === "Storm" ? "Not in a storm. You'd drown." : null });
+  }
+
+  // Crime (design 14 §3): there's always a way to get money faster.
+  for (const c of crimeOptions(state)) {
+    add({ id: `crime-${c.id}`, label: c.label, detail: `${c.detail} It's a crime.`, minutes: c.minutes, activity: { kind: "work", effort: 1 }, blocked: c.blocked, run: (s, r) => commitCrime(s, r, c.id) });
   }
 
   // Boosters you carry (design 09 §3).

@@ -1,3 +1,4 @@
+import { newCrime } from "../systems/crime/crime";
 import { newBuilding } from "../systems/building/base";
 import { initMoney } from "../systems/money/bank";
 import { newTalents } from "../systems/growth/talents";
@@ -148,6 +149,12 @@ function migrate(raw: { saveVersion: number }): GameState {
     const s = raw as unknown as GameState;
     if (s.player) s.player.followers = [];
     raw.saveVersion = 14;
+  }
+  if (raw.saveVersion === 14) {
+    // v0.6.3: crime and suspicion.
+    const s = raw as unknown as GameState;
+    s.crime = newCrime();
+    raw.saveVersion = 15;
   }
   return raw as GameState;
 }

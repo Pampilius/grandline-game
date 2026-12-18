@@ -56,11 +56,11 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Training methods with ceilings; boosters
 - [x] Mountain Highland and Desert Steppe area types
 
-## Milestone 7 — Building, money and followers
+## Milestone 7 — Building, money and followers ✅ (v0.7.0)
 - [x] Building ladder (cache → treehouse → hut → cabin → dock), fittings, upkeep, raids
 - [x] Bank / moneylender
 - [x] Followers (up to 2), hired help, pirate willingness
-- [ ] Crime, suspicion, jail
+- [x] Crime, suspicion, jail
 
 ## Milestone 8 — Leaving
 - [ ] Every route to a ship (buy, steal, take, derelict, build)

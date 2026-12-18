@@ -245,3 +245,6 @@ button.move { border-color: #5d7a9a; }
 .contract-mark { fill: #ffd36a; font-weight: 800; font-size: 14px; }
 .story { width: min(620px, 100%); }
 .auction { width: min(700px, 100%); }
+
+.jail-opts { display: flex; flex-direction: column; gap: 6px; max-width: 420px; margin: 12px auto; }
+.jail-opts button { text-align: left; }

@@ -1,3 +1,5 @@
+import { debugJail } from "../systems/crime/crime";
+import { fencePanel, jailScreen, wireCrime, wireJail } from "./crime-ui";
 import { recruit as recruitFollower } from "../systems/people/followers";
 import { buildingServicesPanel, wireBuilding } from "./building-ui";
 import { moneyPanel, wireMoney } from "./money-ui";
@@ -60,6 +62,7 @@ function render(): void {
   if (!s.player) return showPlayerCreation();
   if (s.player.dead) return renderDeath();
   if (s.player.captive) return renderCaptive();
+  if (s.crime?.jail) return renderJail();
   root().innerHTML = `
     <header class="bar" id="topbar">${topBar()}</header>
     <nav class="controls">
@@ -159,6 +162,7 @@ function wireTab(): void {
   wireIsland(c, islandHooks);
   wireTalents(c, (lines) => { lastMessages = lines; });
   wireMoney(c, (lines) => { lastMessages = lines; });
+  wireCrime(c, (lines) => { lastMessages = lines; });
   wireFollowers(c, (lines) => { lastMessages = lines; });
   wireBuilding(c, (lines) => { if (app.state?.player?.map) app.mapMessages.push(...lines); else lastMessages = lines; });
   wireBoard(c, () => render());
@@ -211,6 +215,17 @@ const islandHooks = {
   render: () => render(),
   message: (lines: string[]) => { lastMessages = lines; app.mapMessages.push(...lines); render(); },
 };
+
+const jailLog: string[] = [];
+function renderJail(): void {
+  const s = app.state!;
+  app.setSpeed(0);
+  root().innerHTML = jailScreen(s, jailLog);
+  wireJail(root(), jailLog, () => {
+    if (!app.state?.crime.jail) { lastMessages = [...jailLog.slice(-3)]; jailLog.length = 0; tab = "here"; }
+    render();
+  });
+}
 
 function renderCaptive(): void {
   const s = app.state!;
@@ -290,7 +305,7 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, moneyPanel(s) + buildingServicesPanel(s) + peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
+    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, moneyPanel(s) + buildingServicesPanel(s) + fencePanel(s) + peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
     case "map": return s.player ? mapTab(s) : "";
     case "board": return s.player ? boardTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";
@@ -352,6 +367,8 @@ function debugPanel(): string {
       <button id="dbg-talents">Earn every talent (level 1)</button>
       <button id="dbg-debt">An overdue loan (collectors come)</button>
       <button id="dbg-follow">Two close friends follow you</button>
+      <button id="dbg-suspect">Suspicion 80 (the militia take an interest)</button>
+      <button id="dbg-arrest">Thrown in jail (3 days, burglary)</button>
       <button id="dbg-builder">Builder: skills 50, tools, 2000 b, ladder unlocked</button>
       <h3>Board</h3>
       <button id="dbg-contracts">Post 5 contracts</button>
@@ -421,6 +438,8 @@ function wireDebug(): void {
       p.inventory.medicine = (p.inventory.medicine ?? 0) + 2;
     });
     byId("dbg-xp").onclick = () => app.change(() => { for (const st of Object.values(p.combat.styles)) st.xp += 500; });
+    byId("dbg-suspect").onclick = () => app.change(() => { s0.crime.suspicion = 80; });
+    byId("dbg-arrest").onclick = () => app.change(() => { if (p.map) enterVillage(s0); lastMessages = debugJail(s0); });
     byId("dbg-follow").onclick = () => app.change(() => {
       const d = toDate(s0.time).dayIndex;
       const pool = s0.people.npcs.filter((n) => !n.gone && !n.role && n.injured <= 0 && n.sick <= 0 && (d - n.born) / 120 >= 16 && (d - n.born) / 120 <= 50 && !p.followers.some((f) => f.npc === n.id));

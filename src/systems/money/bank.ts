@@ -1,3 +1,5 @@
+import { playerFamily } from "../people/family";
+import { advancePlayer } from "../player/time";
 // Bank and moneylender (design 08 §5). Deposits are safe from robbers and earn a little; loans need
 // security (something pledged, or a friend who vouches), cost real interest, and late payment brings
 // debt collectors, then the law. The bank's own cash is limited by the village's wealth.
@@ -261,7 +263,10 @@ export function moneyDaily(state: GameState, rng: Rng): string[] {
       if (l.owed <= 0.01) { m.cash += l.principal; settle(state, l, false); m.standing -= 1; out.push("The debt is cleared, but your name is mud with the lender."); continue; }
       out.push("They're sending people to collect.");
     }
-    if (late >= 7 && l.owed > 0 && rng.chance(0.35) && !p.map && !state.board.events.some((e) => e.key === "collectors")) collectorsCome(state, l);
+    if (late >= 7 && l.owed > 0 && rng.chance(0.35) && !p.map && !state.board.events.some((e) => e.key === "collectors" || e.key === "bondage")) {
+      if (l.stage >= 3 && m.kind === "lender") pushStory(state, "bondage", "Debt bondage", `${lenderName(state)}'s men take you by the arms. "You'll work it off. Three days on the docks, the lender keeps your pay. Or we visit your family."`, [{ id: "work", label: "Work it off (3 days)" }, { id: "refuse", label: "Refuse" }]);
+      else collectorsCome(state, l);
+    }
     if (late >= 21 && l.stage < 3) {
       l.stage = 3;
       m.standing -= 2;
@@ -319,6 +324,28 @@ function beaten(state: GameState, rng: Rng, bank: boolean): string[] {
   p.needs.stress = Math.min(100, p.needs.stress + 15);
   remember(p, "Beaten by debt collectors");
   return [`They ${bank ? "shove you around" : "beat you"} and empty your pockets${take ? ` (${take} b toward the debt)` : ""}.${rng.chance(0.5) ? " People watched." : ""}`];
+}
+
+/** Debt bondage (design 14 §2): forced work on their terms, or threats to your family. */
+export function resolveBondage(state: GameState, rng: Rng, choice: string): string[] {
+  const p = state.player!;
+  const m = state.money;
+  const l = [...m.loans].sort((a, b) => a.due - b.due)[0];
+  if (!l) return ["They let you go. The debt is gone."];
+  if (choice === "work") {
+    const wage = 3 * 14;
+    l.owed = Math.max(0, Math.round((l.owed - wage) * 100) / 100);
+    m.cash += wage;
+    advancePlayer(state, rng, 3 * 24 * 60, { kind: "work", effort: 1.6 });
+    p.needs.hunger = Math.max(p.needs.hunger, 40);
+    if (l.owed <= 0.01) { settle(state, l, false); m.lawCase = false; return ["Three days hauling crates for nothing. The debt is finally clear."]; }
+    l.due = day(state) + 7;
+    return [`Three days hauling crates for nothing. You still owe ${l.owed.toFixed(0)} b.`];
+  }
+  for (const n of playerFamily(state)) { n.mood = Math.max(0, n.mood - 25); changeCloseness(n, -8); }
+  p.needs.stress = Math.min(100, p.needs.stress + 25);
+  remember(p, "The lender's men threatened your family");
+  return ["That night, someone breaks your family's window. A message."];
 }
 
 /** Debug: send the collectors now. */

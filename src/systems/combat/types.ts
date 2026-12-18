@@ -20,6 +20,8 @@ export interface GearItem {
   owner?: number;
   /** Books: hours read so far. */
   read?: number;
+  /** Stolen: it still has its owner's mark (design 14 §3). */
+  stolen?: boolean;
 }
 
 export interface StyleState {
