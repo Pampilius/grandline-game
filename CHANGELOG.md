@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.9.1 — 2026-12-19 — What an action did
+Zohaib: "if i train it doesn't really say what i gain from doing it."
+- **After every action, a "What it did" card**, in two parts:
+  - **What it did for you:** each skill and attribute it raised and by how much, where it stands
+    now, a bar towards the next level and roughly how many more times it would take. Also style XP
+    (and how close you are to raising the style), weapon proficiency, talents you're working towards
+    (e.g. "Second Wind: 3 of 5, win fights while badly hurt"), and shifts worked at a job.
+  - **What it cost and gave:** money, things gained or used up, energy, hunger, stress, health,
+    soreness, injuries, people who like you more or less, and what the village calls you.
+- **"Last time" in the menus:** once you've done something, its menu entry remembers what it gave
+  you (e.g. "Last time: Strength +0.08, Endurance +0.05"), so you can pick what to train.
+- **The ship's log** gets a "→" line with the gains after each action. Actions out on the island
+  report their gains in "What happened" too.
+
 ## v0.9.0 — 2026-12-19 — Milestone 9 complete: A new look (parts 4–5: the island chart, and time)
 - **Bigger islands, and they vary:** small (26 × 18 km), medium (32 × 22 km) or large (40 × 28 km),
   where the old island was 20 × 14 km. Bigger villages tend to sit on bigger islands. More island

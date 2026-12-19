@@ -394,3 +394,20 @@ details summary { cursor: pointer; margin: .3rem 0; }
 /* On the island the chart takes the full width; what's around you sits below it. */
 .island > .map-panel { flex: 1 1 100%; }
 .island > .map-side { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; align-items: start; }
+
+/* ---------- What an action did ---------- */
+.gains { margin: .2rem 0 .8rem; border: 1px solid var(--rule); background: #fbf4e4; padding: .45rem .6rem; }
+.g-head { font-variant: small-caps; color: var(--muted); font-size: .85rem; letter-spacing: .04em; margin: .15rem 0 .2rem; }
+.gain { display: grid; grid-template-columns: minmax(110px, 1fr) 5.5rem minmax(55px, .6fr) 100px minmax(150px, 1.4fr); gap: .5rem; align-items: center; font-size: .9rem; padding: .08rem 0; border-bottom: 1px dotted #a88f6855; }
+.gain:last-child { border-bottom: 0; }
+.g-amt { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.gain.up .g-amt { color: var(--good); }
+.gain.down .g-amt { color: var(--bad); }
+.gain.k-need.down .g-amt { color: var(--warn); }
+.g-now { color: var(--muted); font-variant-numeric: tabular-nums; }
+.g-bar { height: 7px; border: 1px solid var(--ink-soft); background: #fff8ea; overflow: hidden; }
+.g-bar.empty { border: 0; background: none; }
+.g-bar i { display: block; height: 100%; background: var(--brass); }
+.g-to { color: var(--muted); font-size: .8rem; }
+.k-talent .g-label { color: var(--brass); font-weight: 700; }
+.last-time { color: var(--good); font-size: .78rem; font-style: italic; }

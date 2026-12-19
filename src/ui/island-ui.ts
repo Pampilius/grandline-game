@@ -1,3 +1,5 @@
+import { diffGains, gainsLine, snapshot } from "../systems/player/gains";
+import { rememberGains } from "./gains-ui";
 import { chartColour, chartSelectGroup, followYou, islandCanvasHtml, wireIslandCanvas } from "./island-canvas";
 import { honestSaleRisk } from "../systems/crime/crime";
 import { basePanel } from "./building-ui";
@@ -363,9 +365,15 @@ export function wireIsland(root: HTMLElement, hooks: IslandHooks): void {
     const a = mapActions(s)[Number(el.dataset.mapact)];
     if (!a) return;
     app.setSpeed(0);
+    const before = snapshot(s);
     app.doIt(() => {
       const r = performMapAction(s, app.rng!, a);
       app.mapMessages.push(...r.messages.filter(Boolean), ...r.lines);
+      if (s.player && !s.player.dead) {
+        const g = diffGains(s, before);
+        rememberGains(a.id, g);
+        if (g.length) app.mapMessages.push(`→ ${gainsLine(g)}`);
+      }
     });
   });
   onClickAll(root, "[data-stalk]", (el) => { app.setSpeed(0); app.doIt(() => { app.mapMessages.push(...stalk(s, app.rng!, Number(el.dataset.stalk))); }); });

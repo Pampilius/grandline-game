@@ -1,3 +1,4 @@
+import { gainsCard, lastTime, latestGains } from "./gains-ui";
 import type { Action } from "../systems/player/actions";
 import { villageMap } from "./village-map";
 import { face } from "./portrait";
@@ -87,6 +88,7 @@ export function hereTab(s: GameState, lastMessages: string[], peopleHtml = "", r
         <div class="place-head"><h2>${esc(locName(s, p.location))} <span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></h2><span class="fine">${esc(def.district)}</span></div>
         <p class="fine">${esc(def.description)}</p>
         ${lastMessages.length ? `<div class="msgs">${lastMessages.map((m) => `<p>${esc(m)}</p>`).join("")}</div>` : ""}
+        ${lastMessages.length ? gainsCard(latestGains()) : ""}
         ${verbBar(acts, repeat)}
       </section>
       <div class="here-row">${peopleHtml}${counters(s, [shop ? shopPanel(s, p, shop, open) : "", ...services])}</div>
@@ -142,7 +144,7 @@ function verbBar(acts: Action[], repeat: number): string {
       <div class="ctx-menu" data-menu="${v.id}" hidden>
         <div class="ctx-head"><b>${esc(v.label)}</b><span class="fine">Do it: ${[1, 3, 6].map((n) => `<button class="mini ${repeat === n ? "primary" : ""}" data-repeat="${n}">${n === 1 ? "once" : `${n}×`}</button>`).join(" ")}</span></div>
         ${items.map(({ a, i }, k) => `<button class="action" data-act="${i}" ${a.blocked ? "disabled" : ""} title="${esc(a.blocked ?? a.detail)}">
-          <b>${k < 9 ? `<kbd>${k + 1}</kbd> ` : ""}${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span><span class="dur">${duration(a.minutes)}</span></button>`).join("")}
+          <b>${k < 9 ? `<kbd>${k + 1}</kbd> ` : ""}${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span>${lastTime(a.id) ? `<span class="last-time">Last time: ${esc(lastTime(a.id)!)}</span>` : ""}<span class="dur">${duration(a.minutes)}</span></button>`).join("")}
       </div></div>`;
   }).join("")}</div>
   <p class="fine">Repeated actions stop by themselves if you get hurt, hungry, exhausted, or something happens.</p>`;

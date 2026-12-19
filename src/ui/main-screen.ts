@@ -1,3 +1,5 @@
+import { diffGains, gainsLine, snapshot } from "../systems/player/gains";
+import { rememberGains, setLatestGains } from "./gains-ui";
 import { debugPirates } from "../systems/sea/heist";
 import { debugDerelict, debugDock } from "../systems/sea/shipwright";
 import { departedScreen, seaPanel, wireSea } from "./sea-ui";
@@ -183,13 +185,20 @@ function wireTab(): void {
     const a = availableActions(s)[Number(el.dataset.act)];
     if (!a) return;
     app.setSpeed(0);
+    const before = snapshot(s);
     const out = repeatTimes > 1 ? app.doRepeat(a.id, repeatTimes) : app.doAction(a);
-    if (out) showMessages(out.messages, out.advance.message);
+    if (out) {
+      const g = app.state?.player ? diffGains(app.state, before) : [];
+      setLatestGains(g);
+      rememberGains(a.id, g);
+      showMessages(out.messages, out.advance.message, gainsLine(g));
+    }
   });
   onClickAll(c, "[data-repeat]", (el) => { repeatTimes = Number(el.dataset.repeat); render(); });
   onClickAll(c, "[data-go]", (el) => {
     app.setSpeed(0);
     const out = app.goTo(el.dataset.go as LocationId);
+    setLatestGains([]);
     if (out) {
       tab = "here";
       showMessages(out.messages, out.advance.message);
@@ -203,8 +212,10 @@ function wireTab(): void {
     app.setSpeed(0);
     const s0 = app.state!;
     const n = s0.people.npcs.find((x) => x.id === Number(id));
+    const before = snapshot(s0);
     const out = app.talk(Number(id), kind as TalkKind);
     if (!out) return;
+    if (app.state?.player) setLatestGains(diffGains(app.state, before));
     const who = n ? n.first : "They";
     lastMessages = out.lines.map((l) => (l.who === "you" ? `You: ${l.text}` : l.who === "them" ? `${who}: ${l.text}` : l.text));
     render();
@@ -229,10 +240,11 @@ function trade(kind: "buy" | "sell", g: GoodId, q: string): void {
   });
 }
 
-function showMessages(msgs: string[], extra: string | null): void {
+function showMessages(msgs: string[], extra: string | null, gains = ""): void {
   lastMessages = extra ? [...msgs, extra] : msgs;
   if (app.state?.player) {
     captureLog(app.state);
+    if (gains) logLine(app.state.time, `→ ${gains}`);
     const lb = maybeById("logbook");
     if (lb) lb.innerHTML = logbookHtml();
   }

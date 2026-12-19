@@ -34,6 +34,10 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-19 (Zohaib)** — every action should show what it did and what it helped towards. Built: a "what it
+did" card after each action (growth with progress bars and "~N more like this", then costs and gains),
+"last time" in the menus, and gain lines in the ship's log.
+
 **2026-12-19 (Zohaib, after playing v0.8.0)** — the map is too small (the island and how it's drawn), time
 passes too fast, and the UI looks too much like his other game. Chosen: nautical chart & logbook style;
 much slower clock with auto-pause; PC (mouse + keyboard). Claude's plan, not objected to: village as a

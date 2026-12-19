@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.9.0</title>
+<title>Grand Line v0.9.1</title>
 <style>/* Grand Line: nautical chart & logbook (Milestone 9). Parchment, ink, brass and leather.
    Class names are shared across every screen; colours live in the variables below. */
 :root {
@@ -400,6 +400,23 @@ details summary { cursor: pointer; margin: .3rem 0; }
 /* On the island the chart takes the full width; what's around you sits below it. */
 .island > .map-panel { flex: 1 1 100%; }
 .island > .map-side { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; align-items: start; }
+
+/* ---------- What an action did ---------- */
+.gains { margin: .2rem 0 .8rem; border: 1px solid var(--rule); background: #fbf4e4; padding: .45rem .6rem; }
+.g-head { font-variant: small-caps; color: var(--muted); font-size: .85rem; letter-spacing: .04em; margin: .15rem 0 .2rem; }
+.gain { display: grid; grid-template-columns: minmax(110px, 1fr) 5.5rem minmax(55px, .6fr) 100px minmax(150px, 1.4fr); gap: .5rem; align-items: center; font-size: .9rem; padding: .08rem 0; border-bottom: 1px dotted #a88f6855; }
+.gain:last-child { border-bottom: 0; }
+.g-amt { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.gain.up .g-amt { color: var(--good); }
+.gain.down .g-amt { color: var(--bad); }
+.gain.k-need.down .g-amt { color: var(--warn); }
+.g-now { color: var(--muted); font-variant-numeric: tabular-nums; }
+.g-bar { height: 7px; border: 1px solid var(--ink-soft); background: #fff8ea; overflow: hidden; }
+.g-bar.empty { border: 0; background: none; }
+.g-bar i { display: block; height: 100%; background: var(--brass); }
+.g-to { color: var(--muted); font-size: .8rem; }
+.k-talent .g-label { color: var(--brass); font-weight: 700; }
+.last-time { color: var(--good); font-size: .78rem; font-style: italic; }
 </style>
 </head>
 <body>
@@ -1466,9 +1483,9 @@ details summary { cursor: pointer; margin: .3rem 0; }
   }
   var ISLAND_SIZES = { small: [52, 36], medium: [64, 44], large: [80, 56] };
   function islandSize(state, rng) {
-    const lvl = state.village.level;
+    const lvl2 = state.village.level;
     const r = rng.next();
-    const large = 0.1 + lvl * 0.08, small = Math.max(0.1, 0.45 - lvl * 0.08);
+    const large = 0.1 + lvl2 * 0.08, small = Math.max(0.1, 0.45 - lvl2 * 0.08);
     return r < small ? ISLAND_SIZES.small : r < 1 - large ? ISLAND_SIZES.medium : ISLAND_SIZES.large;
   }
   function generateIsland(state) {
@@ -3398,8 +3415,8 @@ details summary { cursor: pointer; margin: .3rem 0; }
     if (prof) {
       const list2 = PROF_SKILLS[prof] ?? [];
       list2.forEach((k, i) => {
-        const lvl = Math.round(Math.min(85, (10 + years * 1.6) * (1 - i * 0.18) * (0.75 + rng.next() * 0.5)));
-        s2[k] = Math.max(s2[k] ?? 0, lvl);
+        const lvl2 = Math.round(Math.min(85, (10 + years * 1.6) * (1 - i * 0.18) * (0.75 + rng.next() * 0.5)));
+        s2[k] = Math.max(s2[k] ?? 0, lvl2);
       });
     }
     const hobbies = ["fishing", "swimming", "music", "gambling", "cooking", "climbing", "herbalism", "literacy", "athletics", "persuasion", "haggling"];
@@ -3957,9 +3974,9 @@ details summary { cursor: pointer; margin: .3rem 0; }
       for (const [k, v2] of Object.entries(pl.combat.ammo)) if (bad(v2) || v2 < 0) p.push(`ammo ${k} invalid`);
       for (const [k, lo] of Object.entries(pl.combat.loadouts)) {
         if (!lo) continue;
-        const lvl = pl.combat.styles[k]?.level ?? 1;
+        const lvl2 = pl.combat.styles[k]?.level ?? 1;
         const attacks = lo.filter((m2) => !MOVES[m2].stance).length;
-        if (attacks > loadoutSlots(lvl) || lo.length - attacks > 1) p.push(`loadout ${k} too big`);
+        if (attacks > loadoutSlots(lvl2) || lo.length - attacks > 1) p.push(`loadout ${k} too big`);
         for (const m2 of lo) if (!pl.combat.moves[m2] || MOVES[m2].style !== k) p.push(`loadout ${k} has ${m2}`);
       }
       if (pl.fight && pl.fight.foes.some((f) => bad(f.hp))) p.push("fight foe hp invalid");
@@ -4535,12 +4552,12 @@ details summary { cursor: pointer; margin: .3rem 0; }
       const cur = p.talents.levels[id] ?? 0;
       if (cur >= 3) continue;
       const have = talentProgress(state, id);
-      let lvl = cur;
-      while (lvl < 3 && have >= def.need[lvl]) lvl++;
-      if (lvl > cur) {
-        p.talents.levels[id] = lvl;
+      let lvl2 = cur;
+      while (lvl2 < 3 && have >= def.need[lvl2]) lvl2++;
+      if (lvl2 > cur) {
+        p.talents.levels[id] = lvl2;
         if (cur === 0 && p.talents.equipped.length < talentSlots(state)) p.talents.equipped.push(id);
-        out.push(cur === 0 ? `New talent: ${def.name}! ${def.effect[0]}` : `${def.name} is now level ${lvl}: ${def.effect[lvl - 1]}`);
+        out.push(cur === 0 ? `New talent: ${def.name}! ${def.effect[0]}` : `${def.name} is now level ${lvl2}: ${def.effect[lvl2 - 1]}`);
       }
     }
     return out;
@@ -6568,8 +6585,8 @@ details summary { cursor: pointer; margin: .3rem 0; }
     const skills = new Set(n.profession ? PROF_SKILLS[n.profession] ?? [] : []);
     for (const sk of Object.keys(n.skills)) if ((n.skills[sk] ?? 0) >= 45) skills.add(sk);
     for (const sk of skills) {
-      const lvl = Math.floor(n.skills[sk] ?? 0);
-      if (lvl >= 20 && lvl >= p.skills[sk].level + 8) out.push({ kind: "skill", skill: sk, level: lvl });
+      const lvl2 = Math.floor(n.skills[sk] ?? 0);
+      if (lvl2 >= 20 && lvl2 >= p.skills[sk].level + 8) out.push({ kind: "skill", skill: sk, level: lvl2 });
     }
     const f = fighterOf(n);
     if (f && f.level >= p.combat.styles[f.style].level + 2) out.push({ kind: "style", style: f.style, level: f.level });
@@ -6660,13 +6677,13 @@ details summary { cursor: pointer; margin: .3rem 0; }
   }
   function npcFoe(n) {
     const f = fighterOf(n);
-    const lvl = f?.level ?? 1;
+    const lvl2 = f?.level ?? 1;
     return {
       name: n.first,
       maxHp: 30 + n.attributes.toughness * 1.2,
-      att: 15 + n.attributes.agility + (n.skills.dodge ?? 0) * 0.5 + lvl * 0.8,
-      def: 12 + n.attributes.agility * 0.7 + (n.skills.dodge ?? 0) * 0.4 + lvl * 0.5,
-      power: 2 + n.attributes.strength / 7 + lvl * 0.06,
+      att: 15 + n.attributes.agility + (n.skills.dodge ?? 0) * 0.5 + lvl2 * 0.8,
+      def: 12 + n.attributes.agility * 0.7 + (n.skills.dodge ?? 0) * 0.4 + lvl2 * 0.5,
+      power: 2 + n.attributes.strength / 7 + lvl2 * 0.06,
       moves: f?.moves ?? []
     };
   }
@@ -7758,9 +7775,9 @@ details summary { cursor: pointer; margin: .3rem 0; }
   }
   var LEVEL_THRESHOLDS = [0, 250, 400, 600, 800];
   function levelForPopulation(pop) {
-    let lvl = 1;
-    for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) if (pop >= LEVEL_THRESHOLDS[i]) lvl = i + 1;
-    return lvl;
+    let lvl2 = 1;
+    for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) if (pop >= LEVEL_THRESHOLDS[i]) lvl2 = i + 1;
+    return lvl2;
   }
   function monthlyUpdate(v, rng) {
     const report2 = { populationChange: 0, moved: [], levelChange: 0, outflow: 0 };
@@ -7802,13 +7819,13 @@ details summary { cursor: pointer; margin: .3rem 0; }
         if (diff >= 0) break;
       }
     }
-    const lvl = levelForPopulation(v.population);
-    if (lvl > v.level && v.prosperity > 55) {
-      report2.levelChange = lvl - v.level;
-      v.level = lvl;
-    } else if (lvl < v.level && v.prosperity < 45) {
-      report2.levelChange = lvl - v.level;
-      v.level = lvl;
+    const lvl2 = levelForPopulation(v.population);
+    if (lvl2 > v.level && v.prosperity > 55) {
+      report2.levelChange = lvl2 - v.level;
+      v.level = lvl2;
+    } else if (lvl2 < v.level && v.prosperity < 45) {
+      report2.levelChange = lvl2 - v.level;
+      v.level = lvl2;
     }
     return report2;
   }
@@ -9257,7 +9274,7 @@ details summary { cursor: pointer; margin: .3rem 0; }
     return (b2.structure ? sdef(b2.structure).slots : 0) - b2.fittings.length;
   }
   function hasSkills(p, skills) {
-    for (const [sk, lvl] of Object.entries(skills)) if (p.skills[sk].level < lvl) return `Needs ${SKILLS[sk].name} ${lvl}.`;
+    for (const [sk, lvl2] of Object.entries(skills)) if (p.skills[sk].level < lvl2) return `Needs ${SKILLS[sk].name} ${lvl2}.`;
     return null;
   }
   function buildOptions(state) {
@@ -10005,10 +10022,10 @@ details summary { cursor: pointer; margin: .3rem 0; }
       opts2.push({ kind: "move", move: m, label: def.name, detail: `${def.description} ${def.stamina} stamina.`, blocked });
     }
     for (const t of ["secondWind", "fearless"]) {
-      const lvl = talent(p, t);
-      if (!lvl) continue;
+      const lvl2 = talent(p, t);
+      if (!lvl2) continue;
       const def = TALENTS[t];
-      opts2.push({ kind: "talent", talent: t, label: `${def.name} (talent)`, detail: def.effect[lvl - 1], blocked: f.usedTalents?.includes(t) ? "Used this fight." : null });
+      opts2.push({ kind: "talent", talent: t, label: `${def.name} (talent)`, detail: def.effect[lvl2 - 1], blocked: f.usedTalents?.includes(t) ? "Used this fight." : null });
     }
     const ri = RANGES.indexOf(f.range);
     opts2.push({ kind: "closer", label: "Close in", detail: "Move one range band closer.", blocked: ri === 0 ? "You're as close as it gets." : f.down ? "You're on the ground." : null });
@@ -10265,19 +10282,19 @@ details summary { cursor: pointer; margin: .3rem 0; }
   }
   function useTalent(state, f, t) {
     const p = state.player;
-    const lvl = talent(p, t);
-    if (!lvl || f.usedTalents?.includes(t)) return;
+    const lvl2 = talent(p, t);
+    if (!lvl2 || f.usedTalents?.includes(t)) return;
     (f.usedTalents ?? (f.usedTalents = [])).push(t);
     if (t === "secondWind") {
-      f.stamina = Math.min(f.maxStamina, f.stamina + [0, 25, 40, 50][lvl]);
-      f.momentum = Math.min(5, f.momentum + [0, 0, 1, 2][lvl]);
-      if (lvl >= 3) {
+      f.stamina = Math.min(f.maxStamina, f.stamina + [0, 25, 40, 50][lvl2]);
+      f.momentum = Math.min(5, f.momentum + [0, 0, 1, 2][lvl2]);
+      if (lvl2 >= 3) {
         const worst = [...p.health.injuries].sort((a, b2) => b2.bleeding - a.bleeding)[0];
         if (worst) worst.bleeding = 0;
       }
       f.log.push("You find a second wind. Your breath comes back, and your legs with it.");
     } else if (t === "fearless") {
-      f.fearless = { turns: [0, 3, 4, 5][lvl], bonus: [0, 10, 15, 20][lvl] };
+      f.fearless = { turns: [0, 3, 4, 5][lvl2], bonus: [0, 10, 15, 20][lvl2] };
       f.log.push("Something in you goes still and cold. You're not afraid of them.");
     }
   }
@@ -13062,8 +13079,8 @@ details summary { cursor: pointer; margin: .3rem 0; }
     if (dock === null) return "You need a dock and slipway (build one on the shore).";
     const b2 = p.building.bases.find((x) => x.id === dock);
     if (!p.map || p.map.x !== b2.x || p.map.y !== b2.y) return "Go to your dock.";
-    for (const [sk, lvl] of Object.entries(VESSELS[kind].build.skills))
-      if (p.skills[sk].level < lvl) return `Needs ${sk === "shipwright" ? "Shipwright" : "Carpentry"} ${lvl}.`;
+    for (const [sk, lvl2] of Object.entries(VESSELS[kind].build.skills))
+      if (p.skills[sk].level < lvl2) return `Needs ${sk === "shipwright" ? "Shipwright" : "Carpentry"} ${lvl2}.`;
     return null;
   }
   function layKeel(state, rng, kind, name) {
@@ -13888,8 +13905,8 @@ details summary { cursor: pointer; margin: .3rem 0; }
     const traitBonus = traitAttributeBonus(c2.traits);
     const attributes = {};
     for (const a of ATTRIBUTE_IDS) {
-      const lvl = ATTRIBUTE_BASE + (c2.attributes[a] ?? 0) + traitBonus[a] + (bg.attributes?.[a] ?? 0);
-      attributes[a] = { level: Math.max(1, lvl), xp: 0 };
+      const lvl2 = ATTRIBUTE_BASE + (c2.attributes[a] ?? 0) + traitBonus[a] + (bg.attributes?.[a] ?? 0);
+      attributes[a] = { level: Math.max(1, lvl2), xp: 0 };
     }
     const skills = {};
     for (const s2 of SKILL_IDS) {
@@ -15997,6 +16014,183 @@ ${e.stack ?? ""}` : String(e);
   };
   var app = new App();
 
+  // src/systems/player/gains.ts
+  var lvl = (s2) => s2.level + Math.min(0.999, s2.xp / xpToNext(s2.level));
+  function snapshot(state) {
+    const p = state.player;
+    const skills = {};
+    for (const [k, v] of Object.entries(p.skills)) skills[k] = lvl(v);
+    const attrs = {};
+    for (const [k, v] of Object.entries(p.attributes)) attrs[k] = lvl(v);
+    const styles = {};
+    for (const [k, v] of Object.entries(p.combat.styles)) styles[k] = { level: v.level, xp: v.xp };
+    const prof = { ...p.combat.prof };
+    const talents = {};
+    for (const id of Object.keys(TALENTS)) talents[id] = { level: p.talents.levels[id] ?? 0, progress: talentProgress(state, id) };
+    const shifts = {};
+    for (const [k, v] of Object.entries(p.jobs)) if (v) shifts[k] = v.shifts;
+    const closeness = {};
+    for (const n of state.people.npcs) if (n.player.met) closeness[n.id] = n.player.closeness;
+    return {
+      skills,
+      attrs,
+      styles,
+      prof,
+      talents,
+      money: p.money,
+      inv: { ...p.inventory },
+      gear: p.combat.gear.length,
+      hunger: p.needs.hunger,
+      energy: p.needs.energy,
+      stress: p.needs.stress,
+      health: healthFraction(p, state.time),
+      sore: p.body.sore,
+      injuries: p.health.injuries.length,
+      shifts,
+      closeness,
+      deeds: { ...state.people.deeds },
+      time: state.time
+    };
+  }
+  var sign = (n, digits = 0) => `${n >= 0 ? "+" : "\u2212"}${Math.abs(n).toFixed(digits)}`;
+  function diffGains(state, a, b2 = snapshot(state)) {
+    const out = [];
+    const levels = (kind, before, after, name) => {
+      for (const k of Object.keys(after)) {
+        const d = (after[k] ?? 0) - (before[k] ?? 0);
+        if (Math.abs(d) < 5e-3) continue;
+        const now = after[k];
+        const whole = Math.floor(now);
+        out.push({
+          kind,
+          label: name(k),
+          delta: d,
+          amount: sign(d, 2),
+          good: d > 0,
+          now: now.toFixed(2),
+          progress: now - whole,
+          towards: Math.floor(before[k] ?? 0) < whole ? `level ${whole} reached!` : `level ${whole + 1}${d > 0 ? ` (~${Math.max(1, Math.ceil((whole + 1 - now) / d))} more like this)` : ""}`
+        });
+      }
+    };
+    levels("skill", a.skills, b2.skills, (k) => SKILLS[k]?.name ?? k);
+    levels("attr", a.attrs, b2.attrs, (k) => ATTRIBUTES[k]?.name ?? k);
+    for (const k of Object.keys(b2.styles)) {
+      const x0 = a.styles[k], x1 = b2.styles[k];
+      if (!x0) continue;
+      const gained = x1.level > x0.level ? x1.xp + 1 : x1.xp - x0.xp;
+      if (Math.abs(gained) < 0.05 && x1.level === x0.level) continue;
+      const cost = styleCost(x1.level);
+      out.push({
+        kind: "style",
+        label: `${STYLES[k]?.name ?? k} style`,
+        delta: gained,
+        amount: `${sign(gained, 1)} XP`,
+        good: gained > 0,
+        now: `${x1.xp.toFixed(1)} of ${cost} XP`,
+        progress: Math.min(1, x1.xp / Math.max(1, cost)),
+        towards: x1.xp >= cost ? `ready to raise to ${x1.level + 1}` : `raising it to ${x1.level + 1}`
+      });
+    }
+    for (const k of Object.keys(b2.prof)) {
+      const d = (b2.prof[k] ?? 0) - (a.prof[k] ?? 0);
+      if (Math.abs(d) < 0.05) continue;
+      out.push({ kind: "prof", label: `${PROFICIENCIES[k]?.name ?? k} proficiency`, delta: d, amount: sign(d, 1), good: d > 0, now: (b2.prof[k] ?? 0).toFixed(1), progress: (b2.prof[k] ?? 0) / 100, towards: "100" });
+    }
+    for (const id of Object.keys(b2.talents)) {
+      const t0 = a.talents[id], t1 = b2.talents[id];
+      if (!t0 || t1.progress <= t0.progress && t1.level === t0.level) continue;
+      const def = TALENTS[id];
+      const need2 = def.need[Math.min(2, t1.level)] ?? 0;
+      if (t1.level > t0.level) out.push({ kind: "talent", label: def.name, delta: 1, amount: t0.level ? `level ${t1.level}` : "unlocked!", good: true, now: def.effect[t1.level - 1] ?? "" });
+      else if (t1.level < 3) out.push({ kind: "talent", label: def.name, delta: t1.progress - t0.progress, amount: sign(t1.progress - t0.progress), good: true, now: `${t1.progress} of ${need2}`, progress: Math.min(1, t1.progress / Math.max(1, need2)), towards: def.unlock.replace("{n}", String(need2)) });
+    }
+    const dm = b2.money - a.money;
+    if (Math.abs(dm) >= 0.5) out.push({ kind: "money", label: "Money", delta: dm, amount: `${sign(dm)} b`, good: dm > 0, now: `${Math.floor(b2.money)} b` });
+    for (const k of /* @__PURE__ */ new Set([...Object.keys(a.inv), ...Object.keys(b2.inv)])) {
+      const d = (b2.inv[k] ?? 0) - (a.inv[k] ?? 0);
+      if (Math.abs(d) < 0.05) continue;
+      const g = GOODS[k];
+      out.push({ kind: "item", label: g?.name ?? k, delta: d, amount: `${sign(d, d % 1 ? 1 : 0)}${g ? ` ${g.unit}` : ""}`, good: d > 0 });
+    }
+    if (b2.gear !== a.gear) out.push({ kind: "item", label: "Gear", delta: b2.gear - a.gear, amount: `${sign(b2.gear - a.gear)} item${Math.abs(b2.gear - a.gear) > 1 ? "s" : ""}`, good: b2.gear > a.gear });
+    const need = (label, d, upIsGood, now) => {
+      if (Math.abs(d) < 1) return;
+      out.push({ kind: "need", label, delta: d, amount: sign(d), good: upIsGood ? d > 0 : d < 0, now: `${Math.round(now)}` });
+    };
+    need("Energy", b2.energy - a.energy, true, b2.energy);
+    need("Hunger", b2.hunger - a.hunger, true, b2.hunger);
+    need("Stress", b2.stress - a.stress, false, b2.stress);
+    if (Math.abs(b2.health - a.health) >= 0.01) out.push({ kind: "body", label: "Health", delta: b2.health - a.health, amount: `${sign((b2.health - a.health) * 100)}%`, good: b2.health > a.health, now: `${Math.round(b2.health * 100)}%` });
+    if (Math.abs(b2.sore - a.sore) >= 2) out.push({ kind: "body", label: "Soreness", delta: b2.sore - a.sore, amount: sign(b2.sore - a.sore), good: b2.sore < a.sore, now: `${Math.round(b2.sore)}` });
+    if (b2.injuries > a.injuries) out.push({ kind: "body", label: "Injuries", delta: b2.injuries - a.injuries, amount: `+${b2.injuries - a.injuries}`, good: false });
+    for (const k of Object.keys(b2.shifts)) {
+      const d = (b2.shifts[k] ?? 0) - (a.shifts[k] ?? 0);
+      if (d <= 0) continue;
+      out.push({ kind: "job", label: JOBS[k]?.name ?? k, delta: d, amount: `+${d} shift${d > 1 ? "s" : ""}`, good: true, now: `${b2.shifts[k]} worked` });
+    }
+    for (const id of Object.keys(b2.closeness).map(Number)) {
+      const d = (b2.closeness[id] ?? 0) - (a.closeness[id] ?? b2.closeness[id] ?? 0);
+      if (Math.abs(d) < 1) continue;
+      const n = state.people.npcs.find((x) => x.id === id);
+      out.push({ kind: "people", label: n ? n.first : "Someone", delta: d, amount: `${sign(d)} closeness`, good: d > 0, now: `${Math.round(b2.closeness[id] ?? 0)}` });
+    }
+    for (const k of Object.keys(b2.deeds)) {
+      const d = (b2.deeds[k] ?? 0) - (a.deeds[k] ?? 0);
+      if (Math.abs(d) < 1) continue;
+      const info = REP_INFO[k];
+      out.push({ kind: "rep", label: `Known as ${info?.name ?? k}`, delta: d, amount: sign(d), good: (info?.good ?? true) === d > 0 });
+    }
+    const order = ["talent", "skill", "attr", "style", "prof", "job", "money", "item", "people", "rep", "body", "need"];
+    return out.sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind) || Math.abs(y.delta) - Math.abs(x.delta));
+  }
+  function gainsLine(gains) {
+    if (!gains.length) return "";
+    return gains.slice(0, 8).map((g) => g.kind === "money" ? g.amount : `${g.label} ${g.amount}`).join(", ");
+  }
+
+  // src/ui/gains-ui.ts
+  var latest = [];
+  var memory = /* @__PURE__ */ new Map();
+  var KEY = "grandline.lastGains";
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) for (const [k, v] of Object.entries(JSON.parse(raw))) memory.set(k, v);
+  } catch {
+  }
+  function setLatestGains(g) {
+    latest = g;
+  }
+  function latestGains() {
+    return latest;
+  }
+  function rememberGains(actionId, g) {
+    const useful = g.filter((x) => ["skill", "attr", "style", "prof", "talent", "money", "job", "item"].includes(x.kind));
+    if (!useful.length) return;
+    memory.set(actionId, gainsLine(useful));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(memory)));
+    } catch {
+    }
+  }
+  function lastTime(actionId) {
+    return memory.get(actionId);
+  }
+  function gainsCard(g) {
+    if (!g.length) return "";
+    const row = (x) => `<div class="gain ${x.good ? "up" : "down"} k-${x.kind}">
+    <span class="g-label">${esc(x.label)}</span><span class="g-amt">${esc(x.amount)}</span>
+    <span class="g-now">${x.now ? esc(x.now) : ""}</span>
+    ${x.progress !== void 0 ? `<span class="g-bar" title="${esc(`towards ${x.towards ?? ""}`)}"><i style="width:${Math.round(Math.max(0, Math.min(1, x.progress)) * 100)}%"></i></span><span class="g-to">${x.towards ? `\u2192 ${esc(x.towards)}` : ""}</span>` : `<span class="g-bar empty"></span><span class="g-to"></span>`}
+  </div>`;
+    const growth = g.filter((x) => ["talent", "skill", "attr", "style", "prof", "job"].includes(x.kind));
+    const rest = g.filter((x) => !growth.includes(x));
+    return `<div class="gains">
+    ${growth.length ? `<div class="g-head">What it did for you</div>${growth.map(row).join("")}` : `<div class="g-head">Nothing learned this time.</div>`}
+    ${rest.length ? `<div class="g-head">What it cost and gave</div>${rest.map(row).join("")}` : ""}
+  </div>`;
+  }
+
   // src/ui/sea-ui.ts
   var cap5 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   function qualityWord(q) {
@@ -16415,15 +16609,15 @@ ${e.stack ?? ""}` : String(e);
     const used = p.talents.equipped.length;
     const rows = TALENT_IDS.map((id) => {
       const def = TALENTS[id];
-      const lvl = p.talents.levels[id] ?? 0;
+      const lvl2 = p.talents.levels[id] ?? 0;
       const on = p.talents.equipped.includes(id);
       const have = talentProgress(state, id);
-      const next = lvl < 3 ? def.need[lvl] : 0;
-      const btn = lvl ? on ? `<button class="mini" data-talent-off="${id}">Set aside</button>` : `<button class="mini" data-talent-on="${id}" ${used >= slots ? 'disabled title="All slots are full"' : ""}>Use</button>` : "";
-      return `<tr class="${lvl ? "" : "dim"}">
-      <td><b>${esc(def.name)}</b> <span class="fine">${def.kind === "active" ? "active, once a fight" : "passive"}${lvl ? ` \xB7 level ${lvl}` : ""}</span>${on ? ` <span class="tag good">in use</span>` : ""}
-        <div class="fine">${esc(lvl ? def.effect[lvl - 1] : def.effect[0])}</div></td>
-      <td class="fine">${lvl < 3 ? `${esc(unlockText(id, lvl))} ${bar(Math.min(1, have / next), `${Math.floor(have)} / ${next}`)}` : "Mastered"}</td>
+      const next = lvl2 < 3 ? def.need[lvl2] : 0;
+      const btn = lvl2 ? on ? `<button class="mini" data-talent-off="${id}">Set aside</button>` : `<button class="mini" data-talent-on="${id}" ${used >= slots ? 'disabled title="All slots are full"' : ""}>Use</button>` : "";
+      return `<tr class="${lvl2 ? "" : "dim"}">
+      <td><b>${esc(def.name)}</b> <span class="fine">${def.kind === "active" ? "active, once a fight" : "passive"}${lvl2 ? ` \xB7 level ${lvl2}` : ""}</span>${on ? ` <span class="tag good">in use</span>` : ""}
+        <div class="fine">${esc(lvl2 ? def.effect[lvl2 - 1] : def.effect[0])}</div></td>
+      <td class="fine">${lvl2 < 3 ? `${esc(unlockText(id, lvl2))} ${bar(Math.min(1, have / next), `${Math.floor(have)} / ${next}`)}` : "Mastered"}</td>
       <td>${btn}</td></tr>`;
     }).join("");
     return `<section class="panel">
@@ -17275,9 +17469,9 @@ ${def.description}`;
     return n.profession ? `${a} ${who} (${jobName(n)})` : `${a} ${who}`;
   }
   function levelTag(n) {
-    const lvl = levelOf(n.player.closeness);
+    const lvl2 = levelOf(n.player.closeness);
     const cls = n.player.closeness >= 25 ? "good" : n.player.closeness <= -10 ? "bad" : "";
-    return `<span class="tag ${cls}">${esc(lvl)}</span>`;
+    return `<span class="tag ${cls}">${esc(lvl2)}</span>`;
   }
   function peopleHere(state) {
     const p = state.player;
@@ -18517,9 +18711,15 @@ ${def.description}`;
       const a = mapActions(s2)[Number(el.dataset.mapact)];
       if (!a) return;
       app.setSpeed(0);
+      const before = snapshot(s2);
       app.doIt(() => {
         const r = performMapAction(s2, app.rng, a);
         app.mapMessages.push(...r.messages.filter(Boolean), ...r.lines);
+        if (s2.player && !s2.player.dead) {
+          const g = diffGains(s2, before);
+          rememberGains(a.id, g);
+          if (g.length) app.mapMessages.push(`\u2192 ${gainsLine(g)}`);
+        }
       });
     });
     onClickAll(root2, "[data-stalk]", (el) => {
@@ -18690,6 +18890,7 @@ ${def.description}`;
         <div class="place-head"><h2>${esc(locName(s2, p.location))} <span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></h2><span class="fine">${esc(def.district)}</span></div>
         <p class="fine">${esc(def.description)}</p>
         ${lastMessages2.length ? `<div class="msgs">${lastMessages2.map((m) => `<p>${esc(m)}</p>`).join("")}</div>` : ""}
+        ${lastMessages2.length ? gainsCard(latestGains()) : ""}
         ${verbBar(acts, repeat)}
       </section>
       <div class="here-row">${peopleHtml}${counters(s2, [shop ? shopPanel(s2, p, shop, open) : "", ...services])}</div>
@@ -18739,7 +18940,7 @@ ${def.description}`;
       <div class="ctx-menu" data-menu="${v.id}" hidden>
         <div class="ctx-head"><b>${esc(v.label)}</b><span class="fine">Do it: ${[1, 3, 6].map((n) => `<button class="mini ${repeat === n ? "primary" : ""}" data-repeat="${n}">${n === 1 ? "once" : `${n}\xD7`}</button>`).join(" ")}</span></div>
         ${items.map(({ a, i }, k) => `<button class="action" data-act="${i}" ${a.blocked ? "disabled" : ""} title="${esc(a.blocked ?? a.detail)}">
-          <b>${k < 9 ? `<kbd>${k + 1}</kbd> ` : ""}${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span><span class="dur">${duration(a.minutes)}</span></button>`).join("")}
+          <b>${k < 9 ? `<kbd>${k + 1}</kbd> ` : ""}${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span>${lastTime(a.id) ? `<span class="last-time">Last time: ${esc(lastTime(a.id))}</span>` : ""}<span class="dur">${duration(a.minutes)}</span></button>`).join("")}
       </div></div>`;
     }).join("")}</div>
   <p class="fine">Repeated actions stop by themselves if you get hurt, hungry, exhausted, or something happens.</p>`;
@@ -18995,7 +19196,7 @@ ${def.description}`;
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.9.0")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.9.1")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -19657,8 +19858,14 @@ ${def.description}`;
       const a = availableActions(s2)[Number(el.dataset.act)];
       if (!a) return;
       app.setSpeed(0);
+      const before = snapshot(s2);
       const out = repeatTimes > 1 ? app.doRepeat(a.id, repeatTimes) : app.doAction(a);
-      if (out) showMessages(out.messages, out.advance.message);
+      if (out) {
+        const g = app.state?.player ? diffGains(app.state, before) : [];
+        setLatestGains(g);
+        rememberGains(a.id, g);
+        showMessages(out.messages, out.advance.message, gainsLine(g));
+      }
     });
     onClickAll(c2, "[data-repeat]", (el) => {
       repeatTimes = Number(el.dataset.repeat);
@@ -19667,6 +19874,7 @@ ${def.description}`;
     onClickAll(c2, "[data-go]", (el) => {
       app.setSpeed(0);
       const out = app.goTo(el.dataset.go);
+      setLatestGains([]);
       if (out) {
         tab = "here";
         showMessages(out.messages, out.advance.message);
@@ -19685,8 +19893,10 @@ ${def.description}`;
       app.setSpeed(0);
       const s0 = app.state;
       const n = s0.people.npcs.find((x) => x.id === Number(id));
+      const before = snapshot(s0);
       const out = app.talk(Number(id), kind);
       if (!out) return;
+      if (app.state?.player) setLatestGains(diffGains(app.state, before));
       const who = n ? n.first : "They";
       lastMessages = out.lines.map((l) => l.who === "you" ? `You: ${l.text}` : l.who === "them" ? `${who}: ${l.text}` : l.text);
       render3();
@@ -19709,10 +19919,11 @@ ${def.description}`;
       lastMessages = [r.message];
     });
   }
-  function showMessages(msgs, extra) {
+  function showMessages(msgs, extra, gains = "") {
     lastMessages = extra ? [...msgs, extra] : msgs;
     if (app.state?.player) {
       captureLog(app.state);
+      if (gains) logLine(app.state.time, `\u2192 ${gains}`);
       const lb = maybeById("logbook");
       if (lb) lb.innerHTML = logbookHtml();
     }

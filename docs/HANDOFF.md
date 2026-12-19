@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.9.0, Milestone 9 "New look" done)_
+_Last updated: 2026-12-18 (v0.9.1, Milestone 9 "New look" done, plus the action-gains report)_
 
 ## Where things stand
 - **Milestones 1–8 are done (Phase 1 complete).** M8, leaving: vessels and the boat shed, crew,
@@ -30,6 +30,10 @@ _Last updated: 2026-12-18 (v0.9.0, Milestone 9 "New look" done)_
   `src/ui/island-canvas.ts`. Island sizes: `ISLAND_SIZES` in `src/systems/island/generate.ts`.
 - Verb menus: `verbOf` in `player-panels.ts`. Person menus: `people-panels.ts`. Counters: `player-panels.ts`.
 - Ship's log, hotkeys and the clock dial: `main-screen.ts`. Speeds and auto-pause: `app.ts`.
+
+v0.9.1 added the "what it did" report (Zohaib's request, `.../2026-12-19 action feedback.md`):
+`src/systems/player/gains.ts` (snapshot/diff, tested in `tests/gains.test.ts`) and `src/ui/gains-ui.ts`
+(the card, and "last time" per action id, kept in localStorage).
 
 Ask Zohaib for his reaction and what's next: more polish of the new look (the island actions are still a
 button list; conversations, the character sheet and the board could get the same treatment), Phase 1
