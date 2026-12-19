@@ -38,6 +38,10 @@
 passes too fast, and the UI looks too much like his other game. Chosen: nautical chart & logbook style;
 much slower clock with auto-pause; PC (mouse + keyboard). Claude's plan, not objected to: village as a
 drawn map, context menus instead of button lists, hotkeys, scene cards, generated faces. → Milestone 9.
+Built (Claude's calls): speeds 5 / 20 / 100 game minutes a real second; islands small 52×36, medium 64×44,
+large 80×56 tiles (0.5 km each; the old one was 40×28), with site distances, extra sites and animal caps
+scaling with size; on the island the clock pauses on arrival, on sighting a group, at 19:00 and when rain
+or a storm starts; actions grouped Work / Train / Rest / Mingle / Shady; hotkeys letters for tabs and verbs.
 
 **2026-12-18 (Milestone 8 build, Claude's calls — Zohaib can overrule)**
 - Ship prices follow the confirmed "300–500 days of work" target rather than the 12–25 g in design 15 §1 (which is more than a whole village's coin): rowboat ~900 b, sloop ~8,000 b, small ship ~36,000 b. Full M8 rules are in design 15 §5.

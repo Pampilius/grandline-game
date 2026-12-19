@@ -215,3 +215,20 @@ describe("saves", () => {
     expect(validateState(loaded)).toEqual([]);
   });
 });
+
+describe("island sizes (Milestone 9)", () => {
+  it("islands come small, medium and large; bigger ones hold more to find", () => {
+    const sizes = new Map<string, number[]>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = generateGame({ ...defaultOptions(seed), level: (1 + (seed % 3)) as 1 | 2 | 3 });
+      const k = `${s.island.w}x${s.island.h}`;
+      sizes.set(k, [...(sizes.get(k) ?? []), s.island.sites.length]);
+      expect(s.island.w).toBeGreaterThanOrEqual(52);
+      const land = s.island.tiles.split("").filter((c) => c !== "~").length;
+      expect(land).toBeGreaterThan(s.island.w * s.island.h * 0.25);
+    }
+    expect(sizes.size).toBe(3);
+    const avg = (k: string) => { const a = sizes.get(k)!; return a.reduce((x, y) => x + y, 0) / a.length; };
+    expect(avg("80x56")).toBeGreaterThan(avg("52x36"));
+  });
+});

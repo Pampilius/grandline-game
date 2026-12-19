@@ -349,10 +349,10 @@ with sync_playwright() as p:
         check("the island" in page.inner_text("#tab-content").lower(), "map tab missing")
         page.click("#leave-village")
         page.click('[data-tab="here"]')
-        page.wait_for_selector("#island-svg", timeout=5000)
+        page.wait_for_selector("#island-canvas", timeout=5000)
         check("do something here" in page.inner_text("#tab-content").lower(), "island actions missing")
         page.screenshot(path=str(shots / "8-island.png"), full_page=True)
-        box = page.locator("#island-svg").bounding_box()
+        box = page.locator("#island-canvas").bounding_box()
         page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.4)
         page.wait_for_timeout(1500)
         for _ in range(30):

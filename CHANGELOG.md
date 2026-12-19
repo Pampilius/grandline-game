@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.9.0 — 2026-12-19 — Milestone 9 complete: A new look (parts 4–5: the island chart, and time)
+- **Bigger islands, and they vary:** small (26 × 18 km), medium (32 × 22 km) or large (40 × 28 km),
+  where the old island was 20 × 14 km. Bigger villages tend to sit on bigger islands. More island
+  means more to find (extra tide pools, glades, clearings, wrecks, sea caves, hermits...) and more
+  animals, with the wild heart growing most. Old saves keep the island they had.
+- **The island chart:** drawn like a sea chart now, with parchment land, a blue-grey sea, an inked
+  coastline, tree and hill marks, a faint grid, a compass rose and a 2 km scale. Unexplored land is
+  hatched parchment. It fills the width of the screen.
+  - Scroll the wheel to zoom and drag to pan. The buttons zoom, centre on you, or show the whole
+    island. Hover for what's there and click to walk. The chart keeps you in view as you go.
+- **Time on the island stops by itself** when you get where you were going, when you spot animals or
+  people, when the light starts to go (19:00), or when rain or a storm comes in. The reason goes in
+  the log. (The clock itself already runs much slower since v0.8.1.)
+- Faster pathfinding for the bigger maps. The ship's log no longer writes the same line twice.
+
 ## v0.8.3 — 2026-12-19 — Milestone 9, part 3: Menus instead of button walls
 - **The verb bar:** what you can do in a place is grouped under Work, Train, Rest, Mingle and Shady.
   Each opens a small menu listing its actions, with times, why something can't be done, and "once /

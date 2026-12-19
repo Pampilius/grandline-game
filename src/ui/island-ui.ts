@@ -1,3 +1,4 @@
+import { chartColour, chartSelectGroup, followYou, islandCanvasHtml, wireIslandCanvas } from "./island-canvas";
 import { honestSaleRisk } from "../systems/crime/crime";
 import { basePanel } from "./building-ui";
 // Island, fight, encounter, captivity and fighting-gear UI (Milestone 4). State in, HTML out,
@@ -82,8 +83,8 @@ export function islandSvg(state: GameState): string {
 
 function legend(state: GameState): string {
   const present = new Set(state.island.tiles.split(""));
-  const items = (Object.keys(TERRAIN) as (keyof typeof TERRAIN)[]).filter((t) => t !== "sea" && present.has(TERRAIN[t].code)).map((t) => `<span><i style="background:${TERRAIN[t].colour}"></i>${esc(TERRAIN[t].name)}</span>`);
-  return `<div class="legend">${items.join("")}<span><i style="background:#0d1a24"></i>Unexplored</span><span><i class="dot danger"></i>Danger</span><span><i class="dot calm"></i>Animals</span></div>`;
+  const items = (Object.keys(TERRAIN) as (keyof typeof TERRAIN)[]).filter((t) => t !== "sea" && present.has(TERRAIN[t].code)).map((t) => `<span><i style="background:${chartColour(t)}"></i>${esc(TERRAIN[t].name)}</span>`);
+  return `<div class="legend">${items.join("")}<span><i style="background:#e6d6b2"></i>Unexplored</span><span><i class="dot danger"></i>Danger</span><span><i class="dot calm"></i>Animals</span></div>`;
 }
 
 /** The Here tab while you're out on the island. */
@@ -99,7 +100,7 @@ export function islandView(state: GameState): string {
   const walking = p.map!.path.length ? `<p>Walking: about <b>${esc(formatMinutes(pathMinutes(state, p.map!.path, p.map!)))}</b> to go. <button id="map-stop" class="mini">Stop</button></p>` : `<p class="fine">Click anywhere on the map to walk there. Time runs while you walk; it pauses by itself when something happens.</p>`;
   return `<div class="island">
     <section class="panel map-panel">
-      <div class="map-scroll">${islandSvg(state)}</div>
+      ${islandCanvasHtml(560)}
       ${legend(state)}
     </section>
     <div class="stack map-side">
@@ -144,12 +145,12 @@ export function mapTab(state: GameState): string {
   const land = state.island.tiles.split("").filter((c) => c !== "~").length;
   return `<div class="island">
     <section class="panel map-panel">
-      <div class="map-scroll">${islandSvg(state)}</div>
+      ${islandCanvasHtml(640)}
       ${legend(state)}
     </section>
     <div class="stack map-side">
       <section class="panel">
-        <h2>The island</h2>
+        <h2>The island <span class="fine">${state.island.w * 0.5} × ${state.island.h * 0.5} km</span></h2>
         <p class="fine">You know about ${Math.round((known / Math.max(1, land)) * 100)}% of the island. Explore, or buy maps (general store, woodcutters, harbour…). Some maps are wrong.</p>
         ${p.map ? "" : `<button id="leave-village" class="primary">Head out of the village</button>`}
       </section>
@@ -336,20 +337,19 @@ export function wireIsland(root: HTMLElement, hooks: IslandHooks): void {
   const s = app.state;
   if (!s?.player) return;
   const p = s.player;
-  const svg = root.querySelector<SVGSVGElement>("#island-svg");
-  if (svg) {
-    svg.onclick = (e) => {
-      const groupEl = (e.target as Element).closest("[data-group]") as HTMLElement | null;
-      if (groupEl) { selectedGroup = Number(groupEl.dataset.group); hooks.render(); return; }
-      if (!p.map) return;
-      const r = svg.getBoundingClientRect();
-      const x = Math.floor(((e.clientX - r.left) / r.width) * s.island.w);
-      const y = Math.floor(((e.clientY - r.top) / r.height) * s.island.h);
-      const msg = setDestination(s, x, y);
-      app.mapMessages.push(msg);
-      if (p.map.path.length && app.speed === 0) app.setSpeed(2);
-      hooks.render();
-    };
+  if (root.querySelector("#island-canvas")) {
+    followYou(s);
+    chartSelectGroup(selectedGroup);
+    wireIslandCanvas(s, {
+      group: (id) => { selectedGroup = id; hooks.render(); },
+      tile: (x, y) => {
+        if (!p.map) return;
+        const msg = setDestination(s, x, y);
+        app.mapMessages.push(msg);
+        if (p.map.path.length && app.speed === 0) app.setSpeed(2);
+        hooks.render();
+      },
+    });
   }
   const stop = root.querySelector<HTMLElement>("#map-stop");
   if (stop) stop.onclick = () => { if (p.map) p.map.path = []; app.setSpeed(0); hooks.render(); };

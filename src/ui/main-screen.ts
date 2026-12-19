@@ -477,6 +477,8 @@ const seenEvents = new WeakSet<object>();
 
 function logLine(t: number, text: string): void {
   if (!text) return;
+  // The same line often arrives twice (as an action result and as a map message): write it once.
+  if (logbook.slice(-6).some((l) => l.text === text && Math.abs(l.t - t) <= 5)) return;
   logbook.push({ t, text, fresh: true });
   if (logbook.length > 150) logbook.splice(0, logbook.length - 150);
 }

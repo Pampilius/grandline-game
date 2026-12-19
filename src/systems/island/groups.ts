@@ -59,7 +59,8 @@ export function spawnGroups(state: GameState, rng: Rng, hours: number): void {
     const def = cdef(id);
     if (def.areas && !def.areas.includes(state.village.area)) continue;
     if (def.home && !is.sites.some((s) => s.kind === def.home)) continue;
-    let cap = def.cap * (def.season?.[season] ?? 1);
+    // Bigger islands hold more animals (not quite in proportion: the wild heart grows most).
+    let cap = def.cap * (def.season?.[season] ?? 1) * Math.max(1, ((state.island.w * state.island.h) / 1120) * 0.75);
     if (def.home === "banditCamp" && feats.banditStronghold) cap += 1;
     if (!isActive(state, def) && def.active !== "any") cap *= 0.3;
     const have = is.groups.filter((g) => g.creature === id).length;

@@ -69,11 +69,11 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 - [x] Stealing a ship; taking one by force; joining pirates
 - [x] Phase 1 complete
 
-## Milestone 9 — New look (Zohaib's feedback, 2026-12-19)
+## Milestone 9 — New look (Zohaib's feedback, 2026-12-19) ✅ (v0.9.0)
 Nautical chart & logbook style; map-first; PC with mouse and keyboard. Game rules untouched.
 - [x] Logbook style, new page layout (captain's card, ship's log), generated faces, place scenes, hotkeys, slower speeds
 - [x] The village as a drawn map: click buildings, people as tokens
 - [x] Context menus on places and people instead of long button lists
-- [ ] Bigger islands (size varies), canvas map that fills the screen with zoom and drag
-- [ ] Time pacing on the map: slower clock, auto-pause on arrival, sightings and nightfall
+- [x] Bigger islands (size varies), canvas map that fills the screen with zoom and drag
+- [x] Time pacing on the map: slower clock, auto-pause on arrival, sightings and nightfall
 

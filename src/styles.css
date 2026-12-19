@@ -383,3 +383,14 @@ details summary { cursor: pointer; margin: .3rem 0; }
 .counter-signs { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: -1px; position: relative; z-index: 1; }
 .sign { border-radius: 4px 4px 0 0; padding: .2rem .7rem; font-variant: small-caps; background: linear-gradient(#e9d7ae, #d6bd8a); border-bottom-color: transparent; }
 .sign.active { background: var(--paper-2); font-weight: 700; }
+
+/* ---------- The island chart (canvas) ---------- */
+.island > .map-panel { flex: 2 1 560px; max-width: 100%; }
+.chart-wrap { position: relative; width: 100%; overflow: hidden; border: 2px solid var(--ink); background: #b9c7c4; cursor: crosshair; user-select: none; }
+.chart-wrap canvas { display: block; }
+.chart-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 3px; }
+.chart-tools button { min-width: 1.9rem; font-size: .95rem; }
+.chart-tip { position: absolute; pointer-events: none; background: #f8efd9; border: 1px solid var(--ink); padding: .1rem .45rem; font-size: .8rem; white-space: nowrap; box-shadow: 2px 2px 0 #2a1f1633; }
+/* On the island the chart takes the full width; what's around you sits below it. */
+.island > .map-panel { flex: 1 1 100%; }
+.island > .map-side { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; align-items: start; }

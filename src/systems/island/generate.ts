@@ -48,9 +48,21 @@ function valueNoise(rng: Rng, w: number, h: number, cell: number): (x: number, y
   };
 }
 
+/** Island sizes (Milestone 9): small, medium, large. Bigger villages tend to sit on bigger islands. */
+export const ISLAND_SIZES = { small: [52, 36], medium: [64, 44], large: [80, 56] } as const;
+
+function islandSize(state: GameState, rng: Rng): readonly [number, number] {
+  const lvl = state.village.level;
+  const r = rng.next();
+  const large = 0.1 + lvl * 0.08, small = Math.max(0.1, 0.45 - lvl * 0.08);
+  return r < small ? ISLAND_SIZES.small : r < 1 - large ? ISLAND_SIZES.medium : ISLAND_SIZES.large;
+}
+
 export function generateIsland(state: GameState): Island {
   const rng = createRng((state.seed ^ 0x15_1a_9d) >>> 0);
-  const W = ISLAND_W, H = ISLAND_H;
+  const [W, H] = islandSize(state, rng);
+  /** Distances that were tuned for the old 40-wide island grow with the island. */
+  const S = W / ISLAND_W;
   const n1 = valueNoise(rng, W, H, 7);
   const n2 = valueNoise(rng, W, H, 3);
   const t: TerrainId[] = new Array(W * H).fill("sea");
@@ -93,7 +105,7 @@ export function generateIsland(state: GameState): Island {
       if (t[k] !== "farmland") continue;
       const dv = Math.hypot(x - vx, y - vy);
       const n = n2(x, y);
-      const far = (dist[k] ?? 0) >= 4 && dv > 10 && n1(x, y) > 0.42;
+      const far = (dist[k] ?? 0) >= 4 && dv > 10 * S && n1(x, y) > 0.42;
       if (area === "mountainHighland") {
         // Terraces by the village; pines and foothills up the slopes; bare peaks at the top.
         if (dv < 6 + n * 2.5) t[k] = "terraces";
@@ -114,7 +126,7 @@ export function generateIsland(state: GameState): Island {
   if (area === "mountainHighland") {
     let gx = Math.floor(W / 2 + (rng.next() - 0.5) * 6), gy = Math.floor(H / 2 + (rng.next() - 0.5) * 4);
     const dir = rng.chance(0.5) ? 1 : -1;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 40 * S; i++) {
       const k = idx(clampI(gx, W), clampI(gy, H));
       if (t[k] === "sea" || t[k] === "beach" || t[k] === "cliffs") break;
       if (Math.hypot(gx - vx, gy - vy) > 3) t[k] = "gorge";
@@ -148,8 +160,9 @@ export function generateIsland(state: GameState): Island {
   }
   const is: Island = { w: W, h: H, tiles: t.map((x) => TERRAIN[x].code).join(""), known: "0".repeat(W * H), vx, vy, sites: [], groups: [], nextId: 1, lastStorm: -99 };
   // 8. Sites.
-  const place = (kind: SiteKind, minDist: number, maxDist = 99): Site | null => {
+  const place = (kind: SiteKind, minDist0: number, maxDist0 = 99): Site | null => {
     const def = SITES[kind];
+    const minDist = minDist0 * S, maxDist = maxDist0 * S;
     const cands: [number, number][] = [];
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
@@ -193,6 +206,19 @@ export function generateIsland(state: GameState): Island {
   if (rng.chance(0.5)) place("wreck", 6);
   if (rng.chance(0.6)) place("hermitHut", 10);
   if (state.village.features.legendaryBeast) place("beastLair", 12);
+  // More island, more to find.
+  const extra = Math.round((W * H) / (ISLAND_W * ISLAND_H)) - 1;
+  for (let i = 0; i < extra; i++) {
+    place("tidePools", 10);
+    place("herbGlade", 9);
+    place("clearing", 8);
+    if (area !== "desertSteppe") place("beeTrees", 8);
+    if (rng.chance(0.6)) place("wreck", 8);
+    if (rng.chance(0.4)) place("seaCave", 8);
+    if (area === "mountainHighland" && rng.chance(0.5)) place("oldMine", 9);
+    if (area === "desertSteppe" && rng.chance(0.6)) place("forgottenWell", 10);
+    if (rng.chance(0.4)) place("hermitHut", 10);
+  }
   // 9. A road from the village to the clearing (or inland).
   const end = clearing ?? { x: vx, y: Math.max(0, vy - 8) };
   road(is, vx, vy - 1, end.x, end.y);
@@ -211,7 +237,7 @@ export function generateIsland(state: GameState): Island {
 function road(is: Island, x0: number, y0: number, x1: number, y1: number): void {
   let x = x0, y = y0;
   const arr = is.tiles.split("");
-  for (let i = 0; i < 80 && (x !== x1 || y !== y1); i++) {
+  for (let i = 0; i < 4 * (is.w + is.h) && (x !== x1 || y !== y1); i++) {
     if (Math.abs(x1 - x) > Math.abs(y1 - y)) x += Math.sign(x1 - x);
     else y += Math.sign(y1 - y);
     const k = y * is.w + x;

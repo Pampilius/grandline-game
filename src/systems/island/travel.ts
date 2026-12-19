@@ -112,12 +112,36 @@ export function findPath(state: GameState, from: { x: number; y: number }, to: {
   const start = from.y * W + from.x, goal = to.y * W + to.x;
   const g = new Map<number, number>([[start, 0]]);
   const came = new Map<number, number>();
+  // A binary heap of [f, tile], smallest f first (big islands made the sorted list too slow).
   const open: [number, number][] = [[0, start]];
+  const push = (e: [number, number]) => {
+    open.push(e);
+    let i = open.length - 1;
+    while (i > 0) { const pi = (i - 1) >> 1; if (open[pi]![0] <= e[0]) break; open[i] = open[pi]!; i = pi; }
+    open[i] = e;
+  };
+  const pop = (): [number, number] => {
+    const top = open[0]!, last = open.pop()!;
+    if (open.length) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        const mv = (k: number) => (k === i ? last[0] : open[k]![0]);
+        if (l < open.length && open[l]![0] < mv(m)) m = l;
+        if (r < open.length && open[r]![0] < mv(m)) m = r;
+        if (m === i) break;
+        open[i] = open[m]!;
+        i = m;
+      }
+      open[i] = last;
+    }
+    return top;
+  };
   const h = (k: number) => Math.hypot((k % W) - to.x, Math.floor(k / W) - to.y) * 7;
   const closed = new Set<number>();
   while (open.length) {
-    open.sort((a, b) => a[0] - b[0]);
-    const [, cur] = open.shift()!;
+    const [, cur] = pop();
     if (cur === goal) break;
     if (closed.has(cur)) continue;
     closed.add(cur);
@@ -134,10 +158,10 @@ export function findPath(state: GameState, from: { x: number; y: number }, to: {
         if (ng < (g.get(nk) ?? Infinity)) {
           g.set(nk, ng);
           came.set(nk, cur);
-          open.push([ng + h(nk), nk]);
+          push([ng + h(nk), nk]);
         }
       }
-    if (closed.size > 2500) break;
+    if (closed.size > Math.max(2500, is.w * is.h)) break;
   }
   if (!came.has(goal) && goal !== start) return null;
   const path: number[] = [];

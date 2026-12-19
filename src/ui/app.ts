@@ -1,3 +1,4 @@
+import { CREATURES } from "../data/creatures";
 // App controller: owns the running game, the clock loop and screen switching.
 import { createRng, type Rng } from "../core/rng";
 import { clearBrowserSave, deserialize, loadFromBrowser, saveToBrowser, serialize } from "../core/save";
@@ -67,9 +68,29 @@ class App {
     }
     if (p && !p.dead && p.map) {
       const day0 = Math.floor(this.state.time / 1440);
+      const walking = p.map.path.length > 0;
+      const seenBefore = new Set(this.state.island.groups.filter((g) => g.seen).map((g) => g.id));
+      const weatherBefore = this.state.weather.kind;
       const r = islandTick(this.state, this.rng, minutes);
       days = Math.floor(this.state.time / 1440) - day0;
       if (r.messages.length) this.mapMessages.push(...r.messages.filter(Boolean));
+      // Out on the island the clock stops by itself when something worth a look happens (Milestone 9).
+      if (!r.interrupt && this.speed !== 0 && p.map) {
+        const why: string[] = [];
+        const spotted = this.state.island.groups.filter((g) => g.seen && !seenBefore.has(g.id));
+        if (spotted.length) why.push(`You spot something: ${spotted.map((g) => `${g.hp.length} ${g.hp.length > 1 ? CREATURES[g.creature].plural : CREATURES[g.creature].name.toLowerCase()}`).join(", ")}.`);
+        if (walking && !p.map.path.length) why.push("You get there.");
+        const hour = toDate(this.state.time).hour;
+        if (beforeHour < 19 && hour >= 19) why.push("The light is going. It'll be dark within the hour.");
+        if (this.state.weather.kind !== weatherBefore && (this.state.weather.kind === "Storm" || this.state.weather.kind === "Rain")) why.push(this.state.weather.kind === "Storm" ? "A storm is coming in." : "It starts to rain.");
+        if (why.length) {
+          this.mapMessages.push(...why);
+          this.setSpeed(0);
+          this.persist();
+          this.screen?.render();
+          return;
+        }
+      }
       if (this.mapMessages.length > 12) this.mapMessages.splice(0, this.mapMessages.length - 12);
       if (r.interrupt) {
         this.setSpeed(0);

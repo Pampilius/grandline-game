@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.8.3</title>
+<title>Grand Line v0.9.0</title>
 <style>/* Grand Line: nautical chart & logbook (Milestone 9). Parchment, ink, brass and leather.
    Class names are shared across every screen; colours live in the variables below. */
 :root {
@@ -389,503 +389,23 @@ details summary { cursor: pointer; margin: .3rem 0; }
 .counter-signs { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: -1px; position: relative; z-index: 1; }
 .sign { border-radius: 4px 4px 0 0; padding: .2rem .7rem; font-variant: small-caps; background: linear-gradient(#e9d7ae, #d6bd8a); border-bottom-color: transparent; }
 .sign.active { background: var(--paper-2); font-weight: 700; }
+
+/* ---------- The island chart (canvas) ---------- */
+.island > .map-panel { flex: 2 1 560px; max-width: 100%; }
+.chart-wrap { position: relative; width: 100%; overflow: hidden; border: 2px solid var(--ink); background: #b9c7c4; cursor: crosshair; user-select: none; }
+.chart-wrap canvas { display: block; }
+.chart-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 3px; }
+.chart-tools button { min-width: 1.9rem; font-size: .95rem; }
+.chart-tip { position: absolute; pointer-events: none; background: #f8efd9; border: 1px solid var(--ink); padding: .1rem .45rem; font-size: .8rem; white-space: nowrap; box-shadow: 2px 2px 0 #2a1f1633; }
+/* On the island the chart takes the full width; what's around you sits below it. */
+.island > .map-panel { flex: 1 1 100%; }
+.island > .map-side { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; align-items: start; }
 </style>
 </head>
 <body>
 <div id="app"><noscript>This game needs JavaScript enabled.</noscript></div>
 <script>"use strict";
 (() => {
-  // src/core/rng.ts
-  function createRng(seed) {
-    let s2 = seed >>> 0;
-    const next = () => {
-      s2 = s2 + 1831565813 >>> 0;
-      let t = s2;
-      t = Math.imul(t ^ t >>> 15, t | 1);
-      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
-    return {
-      next,
-      int(min, max) {
-        if (max < min) throw new Error(`rng.int: max (${max}) < min (${min})`);
-        return min + Math.floor(next() * (max - min + 1));
-      },
-      chance(p) {
-        return next() < p;
-      },
-      pick(items) {
-        if (items.length === 0) throw new Error("rng.pick: empty array");
-        return items[Math.floor(next() * items.length)];
-      },
-      getState() {
-        return s2;
-      }
-    };
-  }
-
-  // src/data/terrain.ts
-  var TERRAIN = {
-    sea: { code: "~", name: "Sea", band: "sea", speed: 0, sight: 1.2, cover: 0, colour: "#17324a", danger: "" },
-    shoals: { code: "s", name: "Wreck shoals", band: "shoals", speed: 0.45, sight: 1.1, cover: 0.1, colour: "#2b5566", danger: "High" },
-    beach: { code: "b", name: "Beach and coves", band: "beach", speed: 0.8, sight: 1.1, cover: 0.1, colour: "#b9a46c", danger: "Low" },
-    village: { code: "v", name: "Village", band: "village", speed: 1, sight: 0.9, cover: 0.3, colour: "#8a6a4a", danger: "None" },
-    road: { code: "r", name: "Road", band: "road", speed: 1, sight: 1, cover: 0.1, colour: "#9b8461", danger: "Low" },
-    farmland: { code: "f", name: "Farmland", band: "farmland", speed: 0.85, sight: 1, cover: 0.2, colour: "#6f8a3c", danger: "Low" },
-    edge: { code: "e", name: "Forest edge", band: "edge", speed: 0.6, sight: 0.75, cover: 0.45, colour: "#3f6b35", danger: "Low\u2013Medium" },
-    deep: { code: "d", name: "Deepwood", band: "deep", speed: 0.4, sight: 0.5, cover: 0.65, colour: "#22432a", danger: "High" },
-    cliffs: { code: "c", name: "Cliffs and sea caves", band: "cliffs", speed: 0.45, sight: 1.2, cover: 0.3, colour: "#6d6a63", danger: "Medium\u2013High" },
-    terraces: { code: "t", name: "Terraced fields", band: "farmland", speed: 0.75, sight: 1.1, cover: 0.15, colour: "#7d8a45", danger: "Low" },
-    pines: { code: "p", name: "Pine woods", band: "edge", speed: 0.55, sight: 0.7, cover: 0.5, colour: "#2f5a3e", danger: "Medium" },
-    foothills: { code: "h", name: "Foothills and quarry", band: "edge", speed: 0.5, sight: 1.2, cover: 0.3, colour: "#7a6e5c", danger: "Medium" },
-    gorge: { code: "g", name: "River gorge", band: "edge", speed: 0.4, sight: 0.7, cover: 0.4, colour: "#3f6f73", danger: "Medium", water: true },
-    peaks: { code: "k", name: "Peaks", band: "deep", speed: 0.3, sight: 1.5, cover: 0.2, colour: "#a7a7a7", danger: "High" },
-    oasis: { code: "o", name: "Oasis and date groves", band: "farmland", speed: 0.85, sight: 0.9, cover: 0.3, colour: "#4f8a3c", danger: "Low", water: true },
-    steppe: { code: "y", name: "Grass steppe", band: "edge", speed: 0.9, sight: 1.4, cover: 0.1, colour: "#a59a55", danger: "Medium", dry: true },
-    badlands: { code: "l", name: "Rocky badlands", band: "deep", speed: 0.45, sight: 0.9, cover: 0.5, colour: "#8a5a3c", danger: "High", dry: true },
-    dunes: { code: "u", name: "Dunes", band: "deep", speed: 0.35, sight: 1.1, cover: 0.15, colour: "#d99a52", danger: "High", dry: true },
-    saltflats: { code: "a", name: "Salt flats", band: "beach", speed: 0.9, sight: 1.5, cover: 0, colour: "#d9d4c4", danger: "Medium", dry: true }
-  };
-  function bandOf(t) {
-    return TERRAIN[t].band;
-  }
-  var TERRAIN_IDS = Object.keys(TERRAIN);
-  var TERRAIN_BY_CODE = Object.fromEntries(TERRAIN_IDS.map((t) => [TERRAIN[t].code, t]));
-  var KM_PER_TILE = 0.5;
-  var BASE_KMH = 4;
-  var SITES = {
-    tidePools: { name: "Tide pools", terrain: ["beach"], known: true, description: "Crabs and shellfish at low tide.", icon: "\u25CD" },
-    clearing: { name: "Woodcutters' clearing", terrain: ["edge", "pines", "steppe"], known: true, description: "Stumps and stacked logs. Safe-ish in daylight.", icon: "\u25B2" },
-    herbGlade: { name: "Herb glade", terrain: ["deep", "gorge", "oasis"], known: false, description: "A sunny glade full of rare herbs and berries.", icon: "\u273F" },
-    beeTrees: { name: "Bee trees", terrain: ["edge", "deep", "pines", "oasis"], known: false, description: "Wild hives in old trees. Bears love honey too.", icon: "\u2B21" },
-    wolfDen: { name: "Wolf den", terrain: ["deep", "pines"], known: false, description: "Bones outside a hollow under the roots.", icon: "\u2620" },
-    bearCave: { name: "Bear cave", terrain: ["deep", "cliffs", "foothills", "peaks"], known: false, description: "A cave that smells of rot and musk.", icon: "\u2620" },
-    banditCamp: { name: "Bandit camp", terrain: ["deep", "edge", "pines", "foothills", "steppe", "badlands"], known: false, description: "Tents, a cooking fire, and lookouts.", icon: "\u2691" },
-    smugglerCove: { name: "Smuggler cove", terrain: ["beach"], known: false, description: "A hidden inlet with fresh keel marks in the sand.", icon: "\u2693" },
-    seaCave: { name: "Sea cave", terrain: ["cliffs"], known: false, description: "Floods at high tide. Things wash in.", icon: "\u25D2" },
-    wreck: { name: "Old wreck", terrain: ["shoals"], known: false, description: "A broken hull on the rocks. Storms uncover more.", icon: "\u2693" },
-    hermitHut: { name: "Hermit's hut", terrain: ["deep", "edge", "peaks", "pines", "badlands"], known: false, description: "A moss-roofed hut. Someone lives here alone.", icon: "\u2302" },
-    beastLair: { name: "The beast's lair", terrain: ["deep", "peaks", "dunes", "badlands"], known: false, description: "Trees snapped like twigs. Huge tracks.", icon: "\u2620" },
-    waterfall: { name: "Waterfall", terrain: ["gorge"], known: true, description: "The river drops into a roaring pool. Cold enough to stop your heart.", icon: "\u224B" },
-    quarry: { name: "Old quarry", terrain: ["foothills"], known: true, description: "Cut stone and boulders of every size.", icon: "\u25A3" },
-    oldMine: { name: "Abandoned mine", terrain: ["foothills", "peaks"], known: false, description: "A collapsed shaft. Bad air, and things left behind.", icon: "\u26CF" },
-    eagleNest: { name: "Eagle's nest", terrain: ["peaks", "cliffs"], known: false, description: "A crag streaked white. Something huge circles above.", icon: "\u25B2" },
-    forgottenWell: { name: "Forgotten well", terrain: ["dunes", "badlands", "steppe"], known: false, description: "Stones around a dark hole. Water, far down.", icon: "\u25CE" },
-    ruins: { name: "Ancient ruins", terrain: ["badlands", "dunes"], known: false, description: "Columns half-buried in sand, carved with letters nobody can read.", icon: "\u2302" },
-    hyenaDen: { name: "Hyena den", terrain: ["badlands"], known: false, description: "Bones and laughter in the rocks at night.", icon: "\u2620" }
-  };
-  var MAPS = {
-    coastMap: { name: "Map of the coast", price: 25, sold: ["generalStore"], terrain: ["beach", "cliffs", "saltflats"], coverage: 0.9, sites: { seaCave: 0.6 }, wrong: 0, description: "The shoreline, coves and cliffs." },
-    woodsMap: { name: "Hunter's map of the woods", price: 45, sold: ["woodcutters"], terrain: ["edge", "deep", "pines", "foothills", "gorge", "peaks", "steppe", "badlands", "dunes"], coverage: 0.65, sites: { herbGlade: 0.5, wolfDen: 0.6, beeTrees: 0.6, hermitHut: 0.3, oldMine: 0.5, forgottenWell: 0.6, hyenaDen: 0.5, ruins: 0.3 }, wrong: 0.1, description: "Trails, dens and good hunting grounds, in a hunter's scrawl." },
-    shoalsChart: { name: "Chart of the shoals", price: 30, sold: ["harbour"], terrain: ["shoals"], coverage: 1, sites: { wreck: 0.9 }, wrong: 0, description: "Rocks, wrecks and safe passages at low tide." },
-    oldMap: { name: "Old smuggler's map", price: 80, sold: ["blackMarket", "tavern"], terrain: ["beach"], coverage: 0.4, sites: { smugglerCove: 0.9, banditCamp: 0.5 }, wrong: 0.35, description: "Greasy and folded a hundred times. Is it even right?" }
-  };
-
-  // src/systems/island/generate.ts
-  var ISLAND_W = 40;
-  var ISLAND_H = 28;
-  function terrainAt(is, x, y) {
-    if (x < 0 || y < 0 || x >= is.w || y >= is.h) return "sea";
-    return TERRAIN_BY_CODE[is.tiles[y * is.w + x] ?? "~"] ?? "sea";
-  }
-  function isKnown(is, x, y) {
-    return is.known[y * is.w + x] === "1";
-  }
-  function reveal(is, x, y, r) {
-    const arr = is.known.split("");
-    let n = 0;
-    for (let j = Math.floor(y - r); j <= Math.ceil(y + r); j++)
-      for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) {
-        if (i < 0 || j < 0 || i >= is.w || j >= is.h) continue;
-        if ((i - x) ** 2 + (j - y) ** 2 > r * r) continue;
-        const k = j * is.w + i;
-        if (arr[k] !== "1") {
-          arr[k] = "1";
-          n++;
-        }
-      }
-    if (n) is.known = arr.join("");
-    return n;
-  }
-  function valueNoise(rng, w, h, cell) {
-    const gw = Math.ceil(w / cell) + 2;
-    const gh = Math.ceil(h / cell) + 2;
-    const g = [];
-    for (let i = 0; i < gw * gh; i++) g.push(rng.next());
-    const at = (i, j) => g[j * gw + i] ?? 0;
-    return (x, y) => {
-      const fx = x / cell, fy = y / cell;
-      const i = Math.floor(fx), j = Math.floor(fy);
-      const tx = fx - i, ty = fy - j;
-      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-      const a = at(i, j) * (1 - sx) + at(i + 1, j) * sx;
-      const b2 = at(i, j + 1) * (1 - sx) + at(i + 1, j + 1) * sx;
-      return a * (1 - sy) + b2 * sy;
-    };
-  }
-  function generateIsland(state) {
-    const rng = createRng((state.seed ^ 1383069) >>> 0);
-    const W3 = ISLAND_W, H2 = ISLAND_H;
-    const n1 = valueNoise(rng, W3, H2, 7);
-    const n2 = valueNoise(rng, W3, H2, 3);
-    const t = new Array(W3 * H2).fill("sea");
-    const idx = (x, y) => y * W3 + x;
-    for (let y = 0; y < H2; y++)
-      for (let x = 0; x < W3; x++) {
-        const dx = (x - W3 / 2 + 0.5) / (W3 * 0.46), dy = (y - H2 / 2 + 0.5) / (H2 * 0.44);
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < 0.84 + (n1(x, y) - 0.5) * 0.3 + (n2(x, y) - 0.5) * 0.1) t[idx(x, y)] = "farmland";
-      }
-    keepLargest(t, W3, H2);
-    const dist = coastDistance(t, W3, H2);
-    let vx = Math.floor(W3 / 2), vy = 0;
-    {
-      const cands = [];
-      for (let x = Math.floor(W3 * 0.3); x < W3 * 0.7; x++)
-        for (let y = H2 - 1; y > H2 / 2; y--) if (t[idx(x, y)] !== "sea" && dist[idx(x, y)] === 1) {
-          cands.push([x, y]);
-          break;
-        }
-      if (cands.length) [vx, vy] = rng.pick(cands);
-    }
-    const cliffAngle = -Math.PI / 2 + (rng.next() - 0.5) * 1.6;
-    for (let y = 0; y < H2; y++)
-      for (let x = 0; x < W3; x++) {
-        const k = idx(x, y);
-        if (t[k] === "sea") continue;
-        const a = Math.atan2(y - H2 / 2, x - W3 / 2);
-        const nearCliffSide = Math.abs(angleDiff(a, cliffAngle)) < 0.75;
-        if (dist[k] === 1) t[k] = nearCliffSide ? "cliffs" : "beach";
-        else if (dist[k] === 2 && nearCliffSide && rng.chance(0.4)) t[k] = "cliffs";
-      }
-    const area = state.village.area;
-    for (let y = 0; y < H2; y++)
-      for (let x = 0; x < W3; x++) {
-        const k = idx(x, y);
-        if (t[k] !== "farmland") continue;
-        const dv = Math.hypot(x - vx, y - vy);
-        const n = n2(x, y);
-        const far = (dist[k] ?? 0) >= 4 && dv > 10 && n1(x, y) > 0.42;
-        if (area === "mountainHighland") {
-          if (dv < 6 + n * 2.5) t[k] = "terraces";
-          else if ((dist[k] ?? 0) >= 4 && n1(x, y) > 0.5) t[k] = "peaks";
-          else t[k] = n > 0.58 ? "foothills" : "pines";
-        } else if (area === "desertSteppe") {
-          if (dv < 4.5 + n * 2) t[k] = "oasis";
-          else if (far || (dist[k] ?? 0) >= 5) t[k] = n > 0.55 ? "badlands" : "dunes";
-          else t[k] = "steppe";
-        } else {
-          if (dv < 6.5 + n * 3) t[k] = "farmland";
-          else if (far) t[k] = "deep";
-          else t[k] = "edge";
-        }
-      }
-    if (area === "mountainHighland") {
-      let gx = Math.floor(W3 / 2 + (rng.next() - 0.5) * 6), gy = Math.floor(H2 / 2 + (rng.next() - 0.5) * 4);
-      const dir = rng.chance(0.5) ? 1 : -1;
-      for (let i = 0; i < 40; i++) {
-        const k = idx(clampI(gx, W3), clampI(gy, H2));
-        if (t[k] === "sea" || t[k] === "beach" || t[k] === "cliffs") break;
-        if (Math.hypot(gx - vx, gy - vy) > 3) t[k] = "gorge";
-        if (rng.chance(0.6)) gx += dir;
-        else gy += rng.chance(0.5) ? 1 : -1;
-      }
-    }
-    if (area === "desertSteppe") {
-      const saltAngle = Math.PI / 2 + (rng.next() - 0.5) * 1.4;
-      for (let y = 0; y < H2; y++)
-        for (let x = 0; x < W3; x++) {
-          const k = idx(x, y);
-          if (t[k] !== "beach" && !(dist[k] === 2 && t[k] !== "sea" && t[k] !== "cliffs")) continue;
-          if (Math.hypot(x - vx, y - vy) < 6) continue;
-          const a = Math.atan2(y - H2 / 2, x - W3 / 2);
-          if (Math.abs(angleDiff(a, saltAngle)) < 0.9 && (dist[k] ?? 0) <= 2) t[k] = "saltflats";
-        }
-    }
-    for (let y = 0; y < H2; y++)
-      for (let x = 0; x < W3; x++) {
-        const k = idx(x, y);
-        if (t[k] !== "sea") continue;
-        let nearCliff = false;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (t[idx(clampI(x + dx, W3), clampI(y + dy, H2))] === "cliffs") nearCliff = true;
-        if (nearCliff && rng.chance(0.55)) t[k] = "shoals";
-      }
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1]]) {
-      const x = vx + dx, y = vy + dy;
-      if (x >= 0 && y >= 0 && x < W3 && y < H2 && t[idx(x, y)] !== "sea") t[idx(x, y)] = "village";
-    }
-    const is = { w: W3, h: H2, tiles: t.map((x) => TERRAIN[x].code).join(""), known: "0".repeat(W3 * H2), vx, vy, sites: [], groups: [], nextId: 1, lastStorm: -99 };
-    const place = (kind, minDist, maxDist = 99) => {
-      const def = SITES[kind];
-      const cands = [];
-      for (let y2 = 0; y2 < H2; y2++)
-        for (let x2 = 0; x2 < W3; x2++) {
-          if (!def.terrain.includes(terrainAt(is, x2, y2))) continue;
-          const d = Math.hypot(x2 - vx, y2 - vy);
-          if (d < minDist || d > maxDist) continue;
-          if (is.sites.some((s3) => Math.hypot(s3.x - x2, s3.y - y2) < 3)) continue;
-          cands.push([x2, y2]);
-        }
-      if (!cands.length) return null;
-      const [x, y] = rng.pick(cands);
-      const s2 = { id: is.nextId++, kind, x, y, known: def.known };
-      is.sites.push(s2);
-      return s2;
-    };
-    place("tidePools", 3, 10);
-    place("tidePools", 8);
-    const clearing = place("clearing", 5, 11);
-    place("herbGlade", 9);
-    if (area !== "desertSteppe") place("beeTrees", 6);
-    if (area === "coastalForest" && rng.chance(0.6)) place("beeTrees", 8);
-    if (area !== "desertSteppe") place("wolfDen", 12);
-    place("bearCave", 11);
-    place("banditCamp", 11);
-    if (area === "mountainHighland") {
-      place("waterfall", 5);
-      place("quarry", 4, 12);
-      place("oldMine", 8);
-      place("eagleNest", 10);
-    }
-    if (area === "desertSteppe") {
-      place("forgottenWell", 8);
-      if (rng.chance(0.7)) place("forgottenWell", 12);
-      place("ruins", 10);
-      place("hyenaDen", 10);
-    }
-    place("smugglerCove", 9);
-    place("seaCave", 5);
-    if (rng.chance(0.5)) place("seaCave", 8);
-    place("wreck", 4);
-    if (rng.chance(0.5)) place("wreck", 6);
-    if (rng.chance(0.6)) place("hermitHut", 10);
-    if (state.village.features.legendaryBeast) place("beastLair", 12);
-    const end = clearing ?? { x: vx, y: Math.max(0, vy - 8) };
-    road(is, vx, vy - 1, end.x, end.y);
-    reveal(is, vx, vy, 5);
-    const known = is.known.split("");
-    for (let k = 0; k < W3 * H2; k++) {
-      const tt = TERRAIN_BY_CODE[is.tiles[k]];
-      if (tt && (bandOf(tt) === "farmland" || tt === "road" || tt === "village")) known[k] = "1";
-    }
-    is.known = known.join("");
-    for (const s2 of is.sites) if (s2.known) reveal(is, s2.x, s2.y, 1.5);
-    return is;
-  }
-  function road(is, x0, y0, x1, y1) {
-    let x = x0, y = y0;
-    const arr = is.tiles.split("");
-    for (let i = 0; i < 80 && (x !== x1 || y !== y1); i++) {
-      if (Math.abs(x1 - x) > Math.abs(y1 - y)) x += Math.sign(x1 - x);
-      else y += Math.sign(y1 - y);
-      const k = y * is.w + x;
-      const tt = TERRAIN_BY_CODE[arr[k]];
-      if (tt && ["farmland", "edge", "deep"].includes(bandOf(tt)) && tt !== "gorge") arr[k] = TERRAIN.road.code;
-    }
-    is.tiles = arr.join("");
-  }
-  function clampI(v, n) {
-    return Math.max(0, Math.min(n - 1, v));
-  }
-  function angleDiff(a, b2) {
-    let d = a - b2;
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    return d;
-  }
-  function keepLargest(t, W3, H2) {
-    const comp = new Array(W3 * H2).fill(-1);
-    const sizes = [];
-    for (let k = 0; k < W3 * H2; k++) {
-      if (t[k] === "sea" || comp[k] !== -1) continue;
-      const id = sizes.length;
-      let size = 0;
-      const q = [k];
-      comp[k] = id;
-      while (q.length) {
-        const c2 = q.pop();
-        size++;
-        const x = c2 % W3, y = Math.floor(c2 / W3);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + dx, ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= W3 || ny >= H2) continue;
-          const nk = ny * W3 + nx;
-          if (t[nk] !== "sea" && comp[nk] === -1) {
-            comp[nk] = id;
-            q.push(nk);
-          }
-        }
-      }
-      sizes.push(size);
-    }
-    const best = sizes.indexOf(Math.max(...sizes));
-    for (let k = 0; k < W3 * H2; k++) if (t[k] !== "sea" && comp[k] !== best) t[k] = "sea";
-  }
-  function coastDistance(t, W3, H2) {
-    const d = new Array(W3 * H2).fill(Infinity);
-    const q = [];
-    for (let k = 0; k < W3 * H2; k++) if (t[k] === "sea") {
-      d[k] = 0;
-      q.push(k);
-    }
-    for (let qi = 0; qi < q.length; qi++) {
-      const c2 = q[qi];
-      const x = c2 % W3, y = Math.floor(c2 / W3);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= W3 || ny >= H2) continue;
-        const nk = ny * W3 + nx;
-        if (d[nk] > d[c2] + 1) {
-          d[nk] = d[c2] + 1;
-          q.push(nk);
-        }
-      }
-    }
-    for (let y = 0; y < H2; y++) for (let x = 0; x < W3; x++) d[y * W3 + x] = Math.min(d[y * W3 + x], x + 1, y + 1, W3 - x, H2 - y);
-    return d;
-  }
-  function emptyIsland() {
-    return { w: 0, h: 0, tiles: "", known: "", vx: 0, vy: 0, sites: [], groups: [], nextId: 1, lastStorm: -99 };
-  }
-
-  // src/data/goods.ts
-  var GOODS = {
-    grain: { name: "Grain", unit: "sack", category: "Raw", base: 40, weight: 10, spoil: 2e-3, importable: true, stockDays: 30 },
-    flour: { name: "Flour", unit: "sack", category: "Raw", base: 60, weight: 10, spoil: 5e-3, importable: true, stockDays: 10 },
-    bread: { name: "Bread", unit: "loaf", category: "Food", base: 2, weight: 0.5, spoil: 0.3, importable: false, stockDays: 0.5 },
-    fish: { name: "Fresh fish", unit: "kg", category: "Food", base: 6, weight: 1, spoil: 0.45, importable: false, stockDays: 0.5 },
-    salted_fish: { name: "Salted fish", unit: "kg", category: "Food", base: 14, weight: 1, spoil: 0.01, importable: true, stockDays: 0.5 },
-    meat: { name: "Meat", unit: "kg", category: "Food", base: 15, weight: 1, spoil: 0.35, importable: false, stockDays: 0.7 },
-    vegetables: { name: "Vegetables", unit: "basket", category: "Food", base: 6, weight: 4, spoil: 0.12, importable: false, stockDays: 2 },
-    fruit: { name: "Fruit", unit: "basket", category: "Food", base: 8, weight: 4, spoil: 0.1, importable: false, stockDays: 2 },
-    eggs: { name: "Eggs", unit: "dozen", category: "Food", base: 8, weight: 1, spoil: 0.05, importable: false, stockDays: 3 },
-    honey: { name: "Honey", unit: "jar", category: "Luxury", base: 35, weight: 1, spoil: 0, importable: true, stockDays: 20 },
-    salt: { name: "Salt", unit: "sack", category: "Raw", base: 30, weight: 5, spoil: 0, importable: true, stockDays: 20 },
-    ale: { name: "Ale", unit: "jug", category: "Drink", base: 6, weight: 2, spoil: 0.01, importable: false, stockDays: 7 },
-    rum: { name: "Rum", unit: "bottle", category: "Drink", base: 30, weight: 1, spoil: 0, importable: true, stockDays: 20 },
-    firewood: { name: "Firewood", unit: "bundle", category: "Fuel", base: 3, weight: 5, spoil: 0, importable: false, stockDays: 20 },
-    timber: { name: "Timber", unit: "log", category: "Raw", base: 20, weight: 30, spoil: 0, importable: true, stockDays: 20 },
-    hemp: { name: "Hemp", unit: "bale", category: "Raw", base: 25, weight: 10, spoil: 0, importable: true, stockDays: 20 },
-    rope: { name: "Rope", unit: "coil", category: "Crafted", base: 30, weight: 3, spoil: 0, importable: true, stockDays: 30 },
-    hides: { name: "Hides", unit: "hide", category: "Raw", base: 20, weight: 3, spoil: 0.01, importable: true, stockDays: 20 },
-    leather: { name: "Leather", unit: "sheet", category: "Crafted", base: 45, weight: 2, spoil: 0, importable: true, stockDays: 30 },
-    cloth: { name: "Cloth", unit: "bolt", category: "Raw", base: 60, weight: 3, spoil: 0, importable: true, stockDays: 30 },
-    clothing: { name: "Clothing", unit: "set", category: "Crafted", base: 40, weight: 1.5, spoil: 0, importable: true, stockDays: 40 },
-    iron: { name: "Iron", unit: "ingot", category: "Raw", base: 50, weight: 5, spoil: 0, importable: true, stockDays: 30 },
-    tools: { name: "Tools", unit: "tool", category: "Crafted", base: 60, weight: 2, spoil: 0, importable: true, stockDays: 40 },
-    bandages: { name: "Bandages", unit: "roll", category: "Medicine", base: 5, weight: 0.1, spoil: 0, importable: true, stockDays: 20 },
-    medicine: { name: "Medicine", unit: "bottle", category: "Medicine", base: 30, weight: 0.5, spoil: 3e-3, importable: true, stockDays: 30 },
-    spices: { name: "Spices", unit: "pouch", category: "Luxury", base: 80, weight: 0.2, spoil: 0, importable: true, stockDays: 30 }
-  };
-  var GOOD_IDS = Object.keys(GOODS);
-
-  // src/data/ships.ts
-  var VESSELS = {
-    rowboat: {
-      name: "Rowboat",
-      crew: 1,
-      maxCrew: 3,
-      range: "coast",
-      price: 900,
-      mooring: 3,
-      sailing: 0,
-      provisionDays: 0,
-      cargo: 200,
-      soldAt: "boatShed",
-      build: { skills: { shipwright: 10, carpentry: 15 }, materials: { timber: 6, rope: 2, iron: 1 }, pitch: 1, hours: 60 },
-      description: "Oars and a little sail. Round the island, out to the wrecks, never off it."
-    },
-    sloop: {
-      name: "Fishing sloop",
-      crew: 2,
-      maxCrew: 5,
-      range: "nearby",
-      price: 8e3,
-      mooring: 15,
-      sailing: 15,
-      provisionDays: 5,
-      cargo: 2500,
-      soldAt: "boatShed",
-      build: { skills: { shipwright: 25, carpentry: 30 }, materials: { timber: 40, rope: 12, cloth: 8, iron: 6, tools: 2 }, pitch: 4, hours: 500 },
-      description: "One mast, a small hold. She can reach the nearby islands in fair weather. Not across a Blue."
-    },
-    ship: {
-      name: "Small sailing ship",
-      crew: 4,
-      maxCrew: 15,
-      range: "blue",
-      price: 36e3,
-      mooring: 40,
-      sailing: 25,
-      provisionDays: 10,
-      cargo: 2e4,
-      soldAt: "shipyard",
-      build: { skills: { shipwright: 40, carpentry: 40 }, materials: { timber: 140, rope: 45, cloth: 30, iron: 25, tools: 6 }, pitch: 15, hours: 2e3 },
-      description: "Caravel-sized: two masts, a real hold, a crew of four to fifteen. This one can cross a Blue."
-    }
-  };
-  var VESSEL_KINDS = Object.keys(VESSELS);
-  var RANGE_TEXT = {
-    coast: "around the island only",
-    nearby: "to nearby islands, in fair weather",
-    blue: "across the Blue"
-  };
-  var PITCH_PRICE = 18;
-  var SHIP_NAMES = [
-    "Gull",
-    "Second Chance",
-    "Salt Wind",
-    "Stray Dog",
-    "Little Storm",
-    "Morning Star",
-    "Driftwood",
-    "Sea Hare",
-    "Blue Lantern",
-    "Wayward",
-    "Grey Heron",
-    "Lucky Fool",
-    "Red Tide",
-    "Kestrel",
-    "Long Shot",
-    "Brine Fox",
-    "Dawn Runner",
-    "Ironside"
-  ];
-
-  // src/data/fauna.ts
-  var FAUNA = {
-    coastalForest: {
-      small: "rabbit",
-      game: ["deer", "deer", "boar"],
-      nuisance: [["boar", "is wrecking the fields"], ["fox", "has been killing hens every night"]],
-      packs: ["wolf", "wildDog"],
-      big: "bear",
-      bandits: "bandit",
-      legend: "legendaryBoar",
-      prey: ["rabbit", "fox", "deer", "wildDog", "boar", "wolf", "bear"]
-    },
-    mountainHighland: {
-      small: "marmot",
-      game: ["mountainGoat", "mountainGoat", "yak"],
-      nuisance: [["lynx", "has been taking goats off the terraces"], ["mountainGoat", "keeps butting people off the high path"]],
-      packs: ["wolf"],
-      big: "mountainBear",
-      bandits: "mountainBandit",
-      legend: "whiteBear",
-      prey: ["marmot", "mountainGoat", "eagle", "lynx", "wolf", "yak", "mountainBear"]
-    },
-    desertSteppe: {
-      small: "jerboa",
-      game: ["wildCamel", "jerboa"],
-      nuisance: [["desertFox", "is stealing from the date stores"], ["monitorLizard", "bit a herder's child at the oasis"]],
-      packs: ["jackal", "hyena"],
-      big: "desertLion",
-      bandits: "steppeRaider",
-      legend: "sandLion",
-      prey: ["jerboa", "desertFox", "jackal", "wildCamel", "hyena", "monitorLizard", "desertLion"]
-    }
-  };
-
   // src/data/creatures.ts
   var CREATURES = {
     rabbit: {
@@ -1815,6 +1335,518 @@ details summary { cursor: pointer; margin: .3rem 0; }
     }
   };
   var CREATURE_IDS = Object.keys(CREATURES);
+
+  // src/core/rng.ts
+  function createRng(seed) {
+    let s2 = seed >>> 0;
+    const next = () => {
+      s2 = s2 + 1831565813 >>> 0;
+      let t = s2;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+    return {
+      next,
+      int(min, max) {
+        if (max < min) throw new Error(`rng.int: max (${max}) < min (${min})`);
+        return min + Math.floor(next() * (max - min + 1));
+      },
+      chance(p) {
+        return next() < p;
+      },
+      pick(items) {
+        if (items.length === 0) throw new Error("rng.pick: empty array");
+        return items[Math.floor(next() * items.length)];
+      },
+      getState() {
+        return s2;
+      }
+    };
+  }
+
+  // src/data/terrain.ts
+  var TERRAIN = {
+    sea: { code: "~", name: "Sea", band: "sea", speed: 0, sight: 1.2, cover: 0, colour: "#17324a", danger: "" },
+    shoals: { code: "s", name: "Wreck shoals", band: "shoals", speed: 0.45, sight: 1.1, cover: 0.1, colour: "#2b5566", danger: "High" },
+    beach: { code: "b", name: "Beach and coves", band: "beach", speed: 0.8, sight: 1.1, cover: 0.1, colour: "#b9a46c", danger: "Low" },
+    village: { code: "v", name: "Village", band: "village", speed: 1, sight: 0.9, cover: 0.3, colour: "#8a6a4a", danger: "None" },
+    road: { code: "r", name: "Road", band: "road", speed: 1, sight: 1, cover: 0.1, colour: "#9b8461", danger: "Low" },
+    farmland: { code: "f", name: "Farmland", band: "farmland", speed: 0.85, sight: 1, cover: 0.2, colour: "#6f8a3c", danger: "Low" },
+    edge: { code: "e", name: "Forest edge", band: "edge", speed: 0.6, sight: 0.75, cover: 0.45, colour: "#3f6b35", danger: "Low\u2013Medium" },
+    deep: { code: "d", name: "Deepwood", band: "deep", speed: 0.4, sight: 0.5, cover: 0.65, colour: "#22432a", danger: "High" },
+    cliffs: { code: "c", name: "Cliffs and sea caves", band: "cliffs", speed: 0.45, sight: 1.2, cover: 0.3, colour: "#6d6a63", danger: "Medium\u2013High" },
+    terraces: { code: "t", name: "Terraced fields", band: "farmland", speed: 0.75, sight: 1.1, cover: 0.15, colour: "#7d8a45", danger: "Low" },
+    pines: { code: "p", name: "Pine woods", band: "edge", speed: 0.55, sight: 0.7, cover: 0.5, colour: "#2f5a3e", danger: "Medium" },
+    foothills: { code: "h", name: "Foothills and quarry", band: "edge", speed: 0.5, sight: 1.2, cover: 0.3, colour: "#7a6e5c", danger: "Medium" },
+    gorge: { code: "g", name: "River gorge", band: "edge", speed: 0.4, sight: 0.7, cover: 0.4, colour: "#3f6f73", danger: "Medium", water: true },
+    peaks: { code: "k", name: "Peaks", band: "deep", speed: 0.3, sight: 1.5, cover: 0.2, colour: "#a7a7a7", danger: "High" },
+    oasis: { code: "o", name: "Oasis and date groves", band: "farmland", speed: 0.85, sight: 0.9, cover: 0.3, colour: "#4f8a3c", danger: "Low", water: true },
+    steppe: { code: "y", name: "Grass steppe", band: "edge", speed: 0.9, sight: 1.4, cover: 0.1, colour: "#a59a55", danger: "Medium", dry: true },
+    badlands: { code: "l", name: "Rocky badlands", band: "deep", speed: 0.45, sight: 0.9, cover: 0.5, colour: "#8a5a3c", danger: "High", dry: true },
+    dunes: { code: "u", name: "Dunes", band: "deep", speed: 0.35, sight: 1.1, cover: 0.15, colour: "#d99a52", danger: "High", dry: true },
+    saltflats: { code: "a", name: "Salt flats", band: "beach", speed: 0.9, sight: 1.5, cover: 0, colour: "#d9d4c4", danger: "Medium", dry: true }
+  };
+  function bandOf(t) {
+    return TERRAIN[t].band;
+  }
+  var TERRAIN_IDS = Object.keys(TERRAIN);
+  var TERRAIN_BY_CODE = Object.fromEntries(TERRAIN_IDS.map((t) => [TERRAIN[t].code, t]));
+  var KM_PER_TILE = 0.5;
+  var BASE_KMH = 4;
+  var SITES = {
+    tidePools: { name: "Tide pools", terrain: ["beach"], known: true, description: "Crabs and shellfish at low tide.", icon: "\u25CD" },
+    clearing: { name: "Woodcutters' clearing", terrain: ["edge", "pines", "steppe"], known: true, description: "Stumps and stacked logs. Safe-ish in daylight.", icon: "\u25B2" },
+    herbGlade: { name: "Herb glade", terrain: ["deep", "gorge", "oasis"], known: false, description: "A sunny glade full of rare herbs and berries.", icon: "\u273F" },
+    beeTrees: { name: "Bee trees", terrain: ["edge", "deep", "pines", "oasis"], known: false, description: "Wild hives in old trees. Bears love honey too.", icon: "\u2B21" },
+    wolfDen: { name: "Wolf den", terrain: ["deep", "pines"], known: false, description: "Bones outside a hollow under the roots.", icon: "\u2620" },
+    bearCave: { name: "Bear cave", terrain: ["deep", "cliffs", "foothills", "peaks"], known: false, description: "A cave that smells of rot and musk.", icon: "\u2620" },
+    banditCamp: { name: "Bandit camp", terrain: ["deep", "edge", "pines", "foothills", "steppe", "badlands"], known: false, description: "Tents, a cooking fire, and lookouts.", icon: "\u2691" },
+    smugglerCove: { name: "Smuggler cove", terrain: ["beach"], known: false, description: "A hidden inlet with fresh keel marks in the sand.", icon: "\u2693" },
+    seaCave: { name: "Sea cave", terrain: ["cliffs"], known: false, description: "Floods at high tide. Things wash in.", icon: "\u25D2" },
+    wreck: { name: "Old wreck", terrain: ["shoals"], known: false, description: "A broken hull on the rocks. Storms uncover more.", icon: "\u2693" },
+    hermitHut: { name: "Hermit's hut", terrain: ["deep", "edge", "peaks", "pines", "badlands"], known: false, description: "A moss-roofed hut. Someone lives here alone.", icon: "\u2302" },
+    beastLair: { name: "The beast's lair", terrain: ["deep", "peaks", "dunes", "badlands"], known: false, description: "Trees snapped like twigs. Huge tracks.", icon: "\u2620" },
+    waterfall: { name: "Waterfall", terrain: ["gorge"], known: true, description: "The river drops into a roaring pool. Cold enough to stop your heart.", icon: "\u224B" },
+    quarry: { name: "Old quarry", terrain: ["foothills"], known: true, description: "Cut stone and boulders of every size.", icon: "\u25A3" },
+    oldMine: { name: "Abandoned mine", terrain: ["foothills", "peaks"], known: false, description: "A collapsed shaft. Bad air, and things left behind.", icon: "\u26CF" },
+    eagleNest: { name: "Eagle's nest", terrain: ["peaks", "cliffs"], known: false, description: "A crag streaked white. Something huge circles above.", icon: "\u25B2" },
+    forgottenWell: { name: "Forgotten well", terrain: ["dunes", "badlands", "steppe"], known: false, description: "Stones around a dark hole. Water, far down.", icon: "\u25CE" },
+    ruins: { name: "Ancient ruins", terrain: ["badlands", "dunes"], known: false, description: "Columns half-buried in sand, carved with letters nobody can read.", icon: "\u2302" },
+    hyenaDen: { name: "Hyena den", terrain: ["badlands"], known: false, description: "Bones and laughter in the rocks at night.", icon: "\u2620" }
+  };
+  var MAPS = {
+    coastMap: { name: "Map of the coast", price: 25, sold: ["generalStore"], terrain: ["beach", "cliffs", "saltflats"], coverage: 0.9, sites: { seaCave: 0.6 }, wrong: 0, description: "The shoreline, coves and cliffs." },
+    woodsMap: { name: "Hunter's map of the woods", price: 45, sold: ["woodcutters"], terrain: ["edge", "deep", "pines", "foothills", "gorge", "peaks", "steppe", "badlands", "dunes"], coverage: 0.65, sites: { herbGlade: 0.5, wolfDen: 0.6, beeTrees: 0.6, hermitHut: 0.3, oldMine: 0.5, forgottenWell: 0.6, hyenaDen: 0.5, ruins: 0.3 }, wrong: 0.1, description: "Trails, dens and good hunting grounds, in a hunter's scrawl." },
+    shoalsChart: { name: "Chart of the shoals", price: 30, sold: ["harbour"], terrain: ["shoals"], coverage: 1, sites: { wreck: 0.9 }, wrong: 0, description: "Rocks, wrecks and safe passages at low tide." },
+    oldMap: { name: "Old smuggler's map", price: 80, sold: ["blackMarket", "tavern"], terrain: ["beach"], coverage: 0.4, sites: { smugglerCove: 0.9, banditCamp: 0.5 }, wrong: 0.35, description: "Greasy and folded a hundred times. Is it even right?" }
+  };
+
+  // src/systems/island/generate.ts
+  var ISLAND_W = 40;
+  var ISLAND_H = 28;
+  function terrainAt(is, x, y) {
+    if (x < 0 || y < 0 || x >= is.w || y >= is.h) return "sea";
+    return TERRAIN_BY_CODE[is.tiles[y * is.w + x] ?? "~"] ?? "sea";
+  }
+  function isKnown(is, x, y) {
+    return is.known[y * is.w + x] === "1";
+  }
+  function reveal(is, x, y, r) {
+    const arr = is.known.split("");
+    let n = 0;
+    for (let j = Math.floor(y - r); j <= Math.ceil(y + r); j++)
+      for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) {
+        if (i < 0 || j < 0 || i >= is.w || j >= is.h) continue;
+        if ((i - x) ** 2 + (j - y) ** 2 > r * r) continue;
+        const k = j * is.w + i;
+        if (arr[k] !== "1") {
+          arr[k] = "1";
+          n++;
+        }
+      }
+    if (n) is.known = arr.join("");
+    return n;
+  }
+  function valueNoise(rng, w, h, cell) {
+    const gw = Math.ceil(w / cell) + 2;
+    const gh = Math.ceil(h / cell) + 2;
+    const g = [];
+    for (let i = 0; i < gw * gh; i++) g.push(rng.next());
+    const at = (i, j) => g[j * gw + i] ?? 0;
+    return (x, y) => {
+      const fx = x / cell, fy = y / cell;
+      const i = Math.floor(fx), j = Math.floor(fy);
+      const tx = fx - i, ty = fy - j;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const a = at(i, j) * (1 - sx) + at(i + 1, j) * sx;
+      const b2 = at(i, j + 1) * (1 - sx) + at(i + 1, j + 1) * sx;
+      return a * (1 - sy) + b2 * sy;
+    };
+  }
+  var ISLAND_SIZES = { small: [52, 36], medium: [64, 44], large: [80, 56] };
+  function islandSize(state, rng) {
+    const lvl = state.village.level;
+    const r = rng.next();
+    const large = 0.1 + lvl * 0.08, small = Math.max(0.1, 0.45 - lvl * 0.08);
+    return r < small ? ISLAND_SIZES.small : r < 1 - large ? ISLAND_SIZES.medium : ISLAND_SIZES.large;
+  }
+  function generateIsland(state) {
+    const rng = createRng((state.seed ^ 1383069) >>> 0);
+    const [W3, H2] = islandSize(state, rng);
+    const S2 = W3 / ISLAND_W;
+    const n1 = valueNoise(rng, W3, H2, 7);
+    const n2 = valueNoise(rng, W3, H2, 3);
+    const t = new Array(W3 * H2).fill("sea");
+    const idx = (x, y) => y * W3 + x;
+    for (let y = 0; y < H2; y++)
+      for (let x = 0; x < W3; x++) {
+        const dx = (x - W3 / 2 + 0.5) / (W3 * 0.46), dy = (y - H2 / 2 + 0.5) / (H2 * 0.44);
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 0.84 + (n1(x, y) - 0.5) * 0.3 + (n2(x, y) - 0.5) * 0.1) t[idx(x, y)] = "farmland";
+      }
+    keepLargest(t, W3, H2);
+    const dist = coastDistance(t, W3, H2);
+    let vx = Math.floor(W3 / 2), vy = 0;
+    {
+      const cands = [];
+      for (let x = Math.floor(W3 * 0.3); x < W3 * 0.7; x++)
+        for (let y = H2 - 1; y > H2 / 2; y--) if (t[idx(x, y)] !== "sea" && dist[idx(x, y)] === 1) {
+          cands.push([x, y]);
+          break;
+        }
+      if (cands.length) [vx, vy] = rng.pick(cands);
+    }
+    const cliffAngle = -Math.PI / 2 + (rng.next() - 0.5) * 1.6;
+    for (let y = 0; y < H2; y++)
+      for (let x = 0; x < W3; x++) {
+        const k = idx(x, y);
+        if (t[k] === "sea") continue;
+        const a = Math.atan2(y - H2 / 2, x - W3 / 2);
+        const nearCliffSide = Math.abs(angleDiff(a, cliffAngle)) < 0.75;
+        if (dist[k] === 1) t[k] = nearCliffSide ? "cliffs" : "beach";
+        else if (dist[k] === 2 && nearCliffSide && rng.chance(0.4)) t[k] = "cliffs";
+      }
+    const area = state.village.area;
+    for (let y = 0; y < H2; y++)
+      for (let x = 0; x < W3; x++) {
+        const k = idx(x, y);
+        if (t[k] !== "farmland") continue;
+        const dv = Math.hypot(x - vx, y - vy);
+        const n = n2(x, y);
+        const far = (dist[k] ?? 0) >= 4 && dv > 10 * S2 && n1(x, y) > 0.42;
+        if (area === "mountainHighland") {
+          if (dv < 6 + n * 2.5) t[k] = "terraces";
+          else if ((dist[k] ?? 0) >= 4 && n1(x, y) > 0.5) t[k] = "peaks";
+          else t[k] = n > 0.58 ? "foothills" : "pines";
+        } else if (area === "desertSteppe") {
+          if (dv < 4.5 + n * 2) t[k] = "oasis";
+          else if (far || (dist[k] ?? 0) >= 5) t[k] = n > 0.55 ? "badlands" : "dunes";
+          else t[k] = "steppe";
+        } else {
+          if (dv < 6.5 + n * 3) t[k] = "farmland";
+          else if (far) t[k] = "deep";
+          else t[k] = "edge";
+        }
+      }
+    if (area === "mountainHighland") {
+      let gx = Math.floor(W3 / 2 + (rng.next() - 0.5) * 6), gy = Math.floor(H2 / 2 + (rng.next() - 0.5) * 4);
+      const dir = rng.chance(0.5) ? 1 : -1;
+      for (let i = 0; i < 40 * S2; i++) {
+        const k = idx(clampI(gx, W3), clampI(gy, H2));
+        if (t[k] === "sea" || t[k] === "beach" || t[k] === "cliffs") break;
+        if (Math.hypot(gx - vx, gy - vy) > 3) t[k] = "gorge";
+        if (rng.chance(0.6)) gx += dir;
+        else gy += rng.chance(0.5) ? 1 : -1;
+      }
+    }
+    if (area === "desertSteppe") {
+      const saltAngle = Math.PI / 2 + (rng.next() - 0.5) * 1.4;
+      for (let y = 0; y < H2; y++)
+        for (let x = 0; x < W3; x++) {
+          const k = idx(x, y);
+          if (t[k] !== "beach" && !(dist[k] === 2 && t[k] !== "sea" && t[k] !== "cliffs")) continue;
+          if (Math.hypot(x - vx, y - vy) < 6) continue;
+          const a = Math.atan2(y - H2 / 2, x - W3 / 2);
+          if (Math.abs(angleDiff(a, saltAngle)) < 0.9 && (dist[k] ?? 0) <= 2) t[k] = "saltflats";
+        }
+    }
+    for (let y = 0; y < H2; y++)
+      for (let x = 0; x < W3; x++) {
+        const k = idx(x, y);
+        if (t[k] !== "sea") continue;
+        let nearCliff = false;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (t[idx(clampI(x + dx, W3), clampI(y + dy, H2))] === "cliffs") nearCliff = true;
+        if (nearCliff && rng.chance(0.55)) t[k] = "shoals";
+      }
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1]]) {
+      const x = vx + dx, y = vy + dy;
+      if (x >= 0 && y >= 0 && x < W3 && y < H2 && t[idx(x, y)] !== "sea") t[idx(x, y)] = "village";
+    }
+    const is = { w: W3, h: H2, tiles: t.map((x) => TERRAIN[x].code).join(""), known: "0".repeat(W3 * H2), vx, vy, sites: [], groups: [], nextId: 1, lastStorm: -99 };
+    const place = (kind, minDist0, maxDist0 = 99) => {
+      const def = SITES[kind];
+      const minDist = minDist0 * S2, maxDist = maxDist0 * S2;
+      const cands = [];
+      for (let y2 = 0; y2 < H2; y2++)
+        for (let x2 = 0; x2 < W3; x2++) {
+          if (!def.terrain.includes(terrainAt(is, x2, y2))) continue;
+          const d = Math.hypot(x2 - vx, y2 - vy);
+          if (d < minDist || d > maxDist) continue;
+          if (is.sites.some((s3) => Math.hypot(s3.x - x2, s3.y - y2) < 3)) continue;
+          cands.push([x2, y2]);
+        }
+      if (!cands.length) return null;
+      const [x, y] = rng.pick(cands);
+      const s2 = { id: is.nextId++, kind, x, y, known: def.known };
+      is.sites.push(s2);
+      return s2;
+    };
+    place("tidePools", 3, 10);
+    place("tidePools", 8);
+    const clearing = place("clearing", 5, 11);
+    place("herbGlade", 9);
+    if (area !== "desertSteppe") place("beeTrees", 6);
+    if (area === "coastalForest" && rng.chance(0.6)) place("beeTrees", 8);
+    if (area !== "desertSteppe") place("wolfDen", 12);
+    place("bearCave", 11);
+    place("banditCamp", 11);
+    if (area === "mountainHighland") {
+      place("waterfall", 5);
+      place("quarry", 4, 12);
+      place("oldMine", 8);
+      place("eagleNest", 10);
+    }
+    if (area === "desertSteppe") {
+      place("forgottenWell", 8);
+      if (rng.chance(0.7)) place("forgottenWell", 12);
+      place("ruins", 10);
+      place("hyenaDen", 10);
+    }
+    place("smugglerCove", 9);
+    place("seaCave", 5);
+    if (rng.chance(0.5)) place("seaCave", 8);
+    place("wreck", 4);
+    if (rng.chance(0.5)) place("wreck", 6);
+    if (rng.chance(0.6)) place("hermitHut", 10);
+    if (state.village.features.legendaryBeast) place("beastLair", 12);
+    const extra = Math.round(W3 * H2 / (ISLAND_W * ISLAND_H)) - 1;
+    for (let i = 0; i < extra; i++) {
+      place("tidePools", 10);
+      place("herbGlade", 9);
+      place("clearing", 8);
+      if (area !== "desertSteppe") place("beeTrees", 8);
+      if (rng.chance(0.6)) place("wreck", 8);
+      if (rng.chance(0.4)) place("seaCave", 8);
+      if (area === "mountainHighland" && rng.chance(0.5)) place("oldMine", 9);
+      if (area === "desertSteppe" && rng.chance(0.6)) place("forgottenWell", 10);
+      if (rng.chance(0.4)) place("hermitHut", 10);
+    }
+    const end = clearing ?? { x: vx, y: Math.max(0, vy - 8) };
+    road(is, vx, vy - 1, end.x, end.y);
+    reveal(is, vx, vy, 5);
+    const known = is.known.split("");
+    for (let k = 0; k < W3 * H2; k++) {
+      const tt = TERRAIN_BY_CODE[is.tiles[k]];
+      if (tt && (bandOf(tt) === "farmland" || tt === "road" || tt === "village")) known[k] = "1";
+    }
+    is.known = known.join("");
+    for (const s2 of is.sites) if (s2.known) reveal(is, s2.x, s2.y, 1.5);
+    return is;
+  }
+  function road(is, x0, y0, x1, y1) {
+    let x = x0, y = y0;
+    const arr = is.tiles.split("");
+    for (let i = 0; i < 4 * (is.w + is.h) && (x !== x1 || y !== y1); i++) {
+      if (Math.abs(x1 - x) > Math.abs(y1 - y)) x += Math.sign(x1 - x);
+      else y += Math.sign(y1 - y);
+      const k = y * is.w + x;
+      const tt = TERRAIN_BY_CODE[arr[k]];
+      if (tt && ["farmland", "edge", "deep"].includes(bandOf(tt)) && tt !== "gorge") arr[k] = TERRAIN.road.code;
+    }
+    is.tiles = arr.join("");
+  }
+  function clampI(v, n) {
+    return Math.max(0, Math.min(n - 1, v));
+  }
+  function angleDiff(a, b2) {
+    let d = a - b2;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    return d;
+  }
+  function keepLargest(t, W3, H2) {
+    const comp = new Array(W3 * H2).fill(-1);
+    const sizes = [];
+    for (let k = 0; k < W3 * H2; k++) {
+      if (t[k] === "sea" || comp[k] !== -1) continue;
+      const id = sizes.length;
+      let size = 0;
+      const q = [k];
+      comp[k] = id;
+      while (q.length) {
+        const c2 = q.pop();
+        size++;
+        const x = c2 % W3, y = Math.floor(c2 / W3);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= W3 || ny >= H2) continue;
+          const nk = ny * W3 + nx;
+          if (t[nk] !== "sea" && comp[nk] === -1) {
+            comp[nk] = id;
+            q.push(nk);
+          }
+        }
+      }
+      sizes.push(size);
+    }
+    const best = sizes.indexOf(Math.max(...sizes));
+    for (let k = 0; k < W3 * H2; k++) if (t[k] !== "sea" && comp[k] !== best) t[k] = "sea";
+  }
+  function coastDistance(t, W3, H2) {
+    const d = new Array(W3 * H2).fill(Infinity);
+    const q = [];
+    for (let k = 0; k < W3 * H2; k++) if (t[k] === "sea") {
+      d[k] = 0;
+      q.push(k);
+    }
+    for (let qi = 0; qi < q.length; qi++) {
+      const c2 = q[qi];
+      const x = c2 % W3, y = Math.floor(c2 / W3);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W3 || ny >= H2) continue;
+        const nk = ny * W3 + nx;
+        if (d[nk] > d[c2] + 1) {
+          d[nk] = d[c2] + 1;
+          q.push(nk);
+        }
+      }
+    }
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W3; x++) d[y * W3 + x] = Math.min(d[y * W3 + x], x + 1, y + 1, W3 - x, H2 - y);
+    return d;
+  }
+  function emptyIsland() {
+    return { w: 0, h: 0, tiles: "", known: "", vx: 0, vy: 0, sites: [], groups: [], nextId: 1, lastStorm: -99 };
+  }
+
+  // src/data/goods.ts
+  var GOODS = {
+    grain: { name: "Grain", unit: "sack", category: "Raw", base: 40, weight: 10, spoil: 2e-3, importable: true, stockDays: 30 },
+    flour: { name: "Flour", unit: "sack", category: "Raw", base: 60, weight: 10, spoil: 5e-3, importable: true, stockDays: 10 },
+    bread: { name: "Bread", unit: "loaf", category: "Food", base: 2, weight: 0.5, spoil: 0.3, importable: false, stockDays: 0.5 },
+    fish: { name: "Fresh fish", unit: "kg", category: "Food", base: 6, weight: 1, spoil: 0.45, importable: false, stockDays: 0.5 },
+    salted_fish: { name: "Salted fish", unit: "kg", category: "Food", base: 14, weight: 1, spoil: 0.01, importable: true, stockDays: 0.5 },
+    meat: { name: "Meat", unit: "kg", category: "Food", base: 15, weight: 1, spoil: 0.35, importable: false, stockDays: 0.7 },
+    vegetables: { name: "Vegetables", unit: "basket", category: "Food", base: 6, weight: 4, spoil: 0.12, importable: false, stockDays: 2 },
+    fruit: { name: "Fruit", unit: "basket", category: "Food", base: 8, weight: 4, spoil: 0.1, importable: false, stockDays: 2 },
+    eggs: { name: "Eggs", unit: "dozen", category: "Food", base: 8, weight: 1, spoil: 0.05, importable: false, stockDays: 3 },
+    honey: { name: "Honey", unit: "jar", category: "Luxury", base: 35, weight: 1, spoil: 0, importable: true, stockDays: 20 },
+    salt: { name: "Salt", unit: "sack", category: "Raw", base: 30, weight: 5, spoil: 0, importable: true, stockDays: 20 },
+    ale: { name: "Ale", unit: "jug", category: "Drink", base: 6, weight: 2, spoil: 0.01, importable: false, stockDays: 7 },
+    rum: { name: "Rum", unit: "bottle", category: "Drink", base: 30, weight: 1, spoil: 0, importable: true, stockDays: 20 },
+    firewood: { name: "Firewood", unit: "bundle", category: "Fuel", base: 3, weight: 5, spoil: 0, importable: false, stockDays: 20 },
+    timber: { name: "Timber", unit: "log", category: "Raw", base: 20, weight: 30, spoil: 0, importable: true, stockDays: 20 },
+    hemp: { name: "Hemp", unit: "bale", category: "Raw", base: 25, weight: 10, spoil: 0, importable: true, stockDays: 20 },
+    rope: { name: "Rope", unit: "coil", category: "Crafted", base: 30, weight: 3, spoil: 0, importable: true, stockDays: 30 },
+    hides: { name: "Hides", unit: "hide", category: "Raw", base: 20, weight: 3, spoil: 0.01, importable: true, stockDays: 20 },
+    leather: { name: "Leather", unit: "sheet", category: "Crafted", base: 45, weight: 2, spoil: 0, importable: true, stockDays: 30 },
+    cloth: { name: "Cloth", unit: "bolt", category: "Raw", base: 60, weight: 3, spoil: 0, importable: true, stockDays: 30 },
+    clothing: { name: "Clothing", unit: "set", category: "Crafted", base: 40, weight: 1.5, spoil: 0, importable: true, stockDays: 40 },
+    iron: { name: "Iron", unit: "ingot", category: "Raw", base: 50, weight: 5, spoil: 0, importable: true, stockDays: 30 },
+    tools: { name: "Tools", unit: "tool", category: "Crafted", base: 60, weight: 2, spoil: 0, importable: true, stockDays: 40 },
+    bandages: { name: "Bandages", unit: "roll", category: "Medicine", base: 5, weight: 0.1, spoil: 0, importable: true, stockDays: 20 },
+    medicine: { name: "Medicine", unit: "bottle", category: "Medicine", base: 30, weight: 0.5, spoil: 3e-3, importable: true, stockDays: 30 },
+    spices: { name: "Spices", unit: "pouch", category: "Luxury", base: 80, weight: 0.2, spoil: 0, importable: true, stockDays: 30 }
+  };
+  var GOOD_IDS = Object.keys(GOODS);
+
+  // src/data/ships.ts
+  var VESSELS = {
+    rowboat: {
+      name: "Rowboat",
+      crew: 1,
+      maxCrew: 3,
+      range: "coast",
+      price: 900,
+      mooring: 3,
+      sailing: 0,
+      provisionDays: 0,
+      cargo: 200,
+      soldAt: "boatShed",
+      build: { skills: { shipwright: 10, carpentry: 15 }, materials: { timber: 6, rope: 2, iron: 1 }, pitch: 1, hours: 60 },
+      description: "Oars and a little sail. Round the island, out to the wrecks, never off it."
+    },
+    sloop: {
+      name: "Fishing sloop",
+      crew: 2,
+      maxCrew: 5,
+      range: "nearby",
+      price: 8e3,
+      mooring: 15,
+      sailing: 15,
+      provisionDays: 5,
+      cargo: 2500,
+      soldAt: "boatShed",
+      build: { skills: { shipwright: 25, carpentry: 30 }, materials: { timber: 40, rope: 12, cloth: 8, iron: 6, tools: 2 }, pitch: 4, hours: 500 },
+      description: "One mast, a small hold. She can reach the nearby islands in fair weather. Not across a Blue."
+    },
+    ship: {
+      name: "Small sailing ship",
+      crew: 4,
+      maxCrew: 15,
+      range: "blue",
+      price: 36e3,
+      mooring: 40,
+      sailing: 25,
+      provisionDays: 10,
+      cargo: 2e4,
+      soldAt: "shipyard",
+      build: { skills: { shipwright: 40, carpentry: 40 }, materials: { timber: 140, rope: 45, cloth: 30, iron: 25, tools: 6 }, pitch: 15, hours: 2e3 },
+      description: "Caravel-sized: two masts, a real hold, a crew of four to fifteen. This one can cross a Blue."
+    }
+  };
+  var VESSEL_KINDS = Object.keys(VESSELS);
+  var RANGE_TEXT = {
+    coast: "around the island only",
+    nearby: "to nearby islands, in fair weather",
+    blue: "across the Blue"
+  };
+  var PITCH_PRICE = 18;
+  var SHIP_NAMES = [
+    "Gull",
+    "Second Chance",
+    "Salt Wind",
+    "Stray Dog",
+    "Little Storm",
+    "Morning Star",
+    "Driftwood",
+    "Sea Hare",
+    "Blue Lantern",
+    "Wayward",
+    "Grey Heron",
+    "Lucky Fool",
+    "Red Tide",
+    "Kestrel",
+    "Long Shot",
+    "Brine Fox",
+    "Dawn Runner",
+    "Ironside"
+  ];
+
+  // src/data/fauna.ts
+  var FAUNA = {
+    coastalForest: {
+      small: "rabbit",
+      game: ["deer", "deer", "boar"],
+      nuisance: [["boar", "is wrecking the fields"], ["fox", "has been killing hens every night"]],
+      packs: ["wolf", "wildDog"],
+      big: "bear",
+      bandits: "bandit",
+      legend: "legendaryBoar",
+      prey: ["rabbit", "fox", "deer", "wildDog", "boar", "wolf", "bear"]
+    },
+    mountainHighland: {
+      small: "marmot",
+      game: ["mountainGoat", "mountainGoat", "yak"],
+      nuisance: [["lynx", "has been taking goats off the terraces"], ["mountainGoat", "keeps butting people off the high path"]],
+      packs: ["wolf"],
+      big: "mountainBear",
+      bandits: "mountainBandit",
+      legend: "whiteBear",
+      prey: ["marmot", "mountainGoat", "eagle", "lynx", "wolf", "yak", "mountainBear"]
+    },
+    desertSteppe: {
+      small: "jerboa",
+      game: ["wildCamel", "jerboa"],
+      nuisance: [["desertFox", "is stealing from the date stores"], ["monitorLizard", "bit a herder's child at the oasis"]],
+      packs: ["jackal", "hyena"],
+      big: "desertLion",
+      bandits: "steppeRaider",
+      legend: "sandLion",
+      prey: ["jerboa", "desertFox", "jackal", "wildCamel", "hyena", "monitorLizard", "desertLion"]
+    }
+  };
 
   // src/data/gear.ts
   var RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical"];
@@ -3880,7 +3912,7 @@ details summary { cursor: pointer; margin: .3rem 0; }
     const is = state.island;
     if (!is || is.tiles.length !== is.w * is.h || is.known.length !== is.w * is.h) p.push("island map malformed");
     else {
-      if (is.groups.length > 40) p.push(`too many groups on the island: ${is.groups.length}`);
+      if (is.groups.length > 40 * Math.max(1, is.w * is.h / 1120 * 0.75)) p.push(`too many groups on the island: ${is.groups.length}`);
       for (const g of is.groups) {
         if (bad(g.x) || bad(g.y) || g.x < -0.5 || g.y < -0.5 || g.x > is.w || g.y > is.h) p.push(`group ${g.id} off the map`);
         if (!g.hp.length || g.hp.some((h) => bad(h))) p.push(`group ${g.id} has bad health`);
@@ -8050,11 +8082,39 @@ details summary { cursor: pointer; margin: .3rem 0; }
     const g = /* @__PURE__ */ new Map([[start, 0]]);
     const came = /* @__PURE__ */ new Map();
     const open = [[0, start]];
+    const push2 = (e) => {
+      open.push(e);
+      let i = open.length - 1;
+      while (i > 0) {
+        const pi = i - 1 >> 1;
+        if (open[pi][0] <= e[0]) break;
+        open[i] = open[pi];
+        i = pi;
+      }
+      open[i] = e;
+    };
+    const pop = () => {
+      const top = open[0], last = open.pop();
+      if (open.length) {
+        let i = 0;
+        for (; ; ) {
+          const l = 2 * i + 1, r = l + 1;
+          let m = i;
+          const mv = (k) => k === i ? last[0] : open[k][0];
+          if (l < open.length && open[l][0] < mv(m)) m = l;
+          if (r < open.length && open[r][0] < mv(m)) m = r;
+          if (m === i) break;
+          open[i] = open[m];
+          i = m;
+        }
+        open[i] = last;
+      }
+      return top;
+    };
     const h = (k) => Math.hypot(k % W3 - to.x, Math.floor(k / W3) - to.y) * 7;
     const closed = /* @__PURE__ */ new Set();
     while (open.length) {
-      open.sort((a, b2) => a[0] - b2[0]);
-      const [, cur] = open.shift();
+      const [, cur] = pop();
       if (cur === goal) break;
       if (closed.has(cur)) continue;
       closed.add(cur);
@@ -8071,10 +8131,10 @@ details summary { cursor: pointer; margin: .3rem 0; }
           if (ng < (g.get(nk) ?? Infinity)) {
             g.set(nk, ng);
             came.set(nk, cur);
-            open.push([ng + h(nk), nk]);
+            push2([ng + h(nk), nk]);
           }
         }
-      if (closed.size > 2500) break;
+      if (closed.size > Math.max(2500, is.w * is.h)) break;
     }
     if (!came.has(goal) && goal !== start) return null;
     const path = [];
@@ -9658,7 +9718,7 @@ details summary { cursor: pointer; margin: .3rem 0; }
       const def = cdef(id);
       if (def.areas && !def.areas.includes(state.village.area)) continue;
       if (def.home && !is.sites.some((s2) => s2.kind === def.home)) continue;
-      let cap6 = def.cap * (def.season?.[season] ?? 1);
+      let cap6 = def.cap * (def.season?.[season] ?? 1) * Math.max(1, state.island.w * state.island.h / 1120 * 0.75);
       if (def.home === "banditCamp" && feats.banditStronghold) cap6 += 1;
       if (!isActive(state, def) && def.active !== "any") cap6 *= 0.3;
       const have = is.groups.filter((g2) => g2.creature === id).length;
@@ -15746,9 +15806,28 @@ ${e.stack ?? ""}` : String(e);
       }
       if (p && !p.dead && p.map) {
         const day0 = Math.floor(this.state.time / 1440);
+        const walking = p.map.path.length > 0;
+        const seenBefore = new Set(this.state.island.groups.filter((g) => g.seen).map((g) => g.id));
+        const weatherBefore = this.state.weather.kind;
         const r = islandTick(this.state, this.rng, minutes);
         days2 = Math.floor(this.state.time / 1440) - day0;
         if (r.messages.length) this.mapMessages.push(...r.messages.filter(Boolean));
+        if (!r.interrupt && this.speed !== 0 && p.map) {
+          const why = [];
+          const spotted = this.state.island.groups.filter((g) => g.seen && !seenBefore.has(g.id));
+          if (spotted.length) why.push(`You spot something: ${spotted.map((g) => `${g.hp.length} ${g.hp.length > 1 ? CREATURES[g.creature].plural : CREATURES[g.creature].name.toLowerCase()}`).join(", ")}.`);
+          if (walking && !p.map.path.length) why.push("You get there.");
+          const hour = toDate(this.state.time).hour;
+          if (beforeHour < 19 && hour >= 19) why.push("The light is going. It'll be dark within the hour.");
+          if (this.state.weather.kind !== weatherBefore && (this.state.weather.kind === "Storm" || this.state.weather.kind === "Rain")) why.push(this.state.weather.kind === "Storm" ? "A storm is coming in." : "It starts to rain.");
+          if (why.length) {
+            this.mapMessages.push(...why);
+            this.setSpeed(0);
+            this.persist();
+            this.screen?.render();
+            return;
+          }
+        }
         if (this.mapMessages.length > 12) this.mapMessages.splice(0, this.mapMessages.length - 12);
         if (r.interrupt) {
           this.setSpeed(0);
@@ -17225,22 +17304,22 @@ ${def.description}`;
     ${opts2.map((o, k) => `<button class="action" data-qtalk="${n.id}:${o.kind}" ${o.blocked ? "disabled" : ""} title="${esc(o.blocked ?? "")}"><b>${k < 8 ? `<kbd>${k + 2}</kbd> ` : ""}${esc(o.label)}</b>${o.blocked ? `<span class="fine">${esc(o.blocked)}</span>` : ""}</button>`).join("")}
   </div>`;
   }
-  function conversationPanel(state, view) {
-    const n = npcById(state, view.npcId);
+  function conversationPanel(state, view2) {
+    const n = npcById(state, view2.npcId);
     if (!n) return "";
     const p = state.player;
     const opts2 = talkOptions(state, n);
     const w = whereIs(state, n);
     const known = n.player.known;
     let sub = "";
-    if (view.sub === "gift") {
+    if (view2.sub === "gift") {
       const goods = Object.keys(p.inventory).filter((g) => (p.inventory[g] ?? 0) >= 1);
       sub = `<div class="sub"><span class="fine">Give one of:</span>
       ${goods.map((g) => `<button data-gift="${g}">${esc(GOODS[g].name)}${known.includes("likes") && n.likes.includes(g) ? " \u2665" : ""}${known.includes("dislikes") && n.dislikes.includes(g) ? " \u2717" : ""}</button>`).join("")}
       <button data-gift="coin" ${p.money < 10 ? "disabled" : ""}>10 b</button>
       ${goods.length ? "" : `<span class="fine">Your bag is empty. Buy something to give.</span>`}
       <button data-sub="">Cancel</button></div>`;
-    } else if (view.sub === "lesson") {
+    } else if (view2.sub === "lesson") {
       const ls = lessonsFrom(state, n);
       sub = `<div class="sub"><span class="fine">Two hours. Friends teach free; others want paying.${n.player.closeness < 25 ? "" : " They'll teach you for nothing."}</span>
       ${ls.map((l, i) => {
@@ -17248,7 +17327,7 @@ ${def.description}`;
         return `<button data-lesson="${i}" ${why ? "disabled" : ""} title="${esc(why ?? "")}">${esc(lessonName(l))} <span class="fine">(they're ${l.level}${n.player.closeness < 25 ? `, ${lessonFee(n, l)} b` : ""})${why ? ` \xB7 ${esc(why)}` : ""}</span></button>`;
       }).join("")}
       <button data-sub="">Cancel</button></div>`;
-    } else if (view.sub === "other") {
+    } else if (view2.sub === "other") {
       const others = acquaintancesOf(state, n);
       sub = `<div class="sub"><span class="fine">Ask about:</span>
       ${others.map((o) => `<button data-ask="${o.id}">${esc(displayName(state, o))}</button>`).join("")}
@@ -17270,7 +17349,7 @@ ${def.description}`;
       </div>
       <button id="talk-close">Leave</button>
     </header>
-    <div class="transcript" id="transcript">${view.transcript.slice(-14).map((l) => `<p class="say-${l.who}">${l.who === "them" ? `<b>${esc(n.first)}:</b> ` : l.who === "you" ? "<b>You:</b> " : ""}${esc(l.text)}</p>`).join("") || `<p class="fine">${n.player.met ? "What do you want to say?" : "You haven't spoken before."}</p>`}</div>
+    <div class="transcript" id="transcript">${view2.transcript.slice(-14).map((l) => `<p class="say-${l.who}">${l.who === "them" ? `<b>${esc(n.first)}:</b> ` : l.who === "you" ? "<b>You:</b> " : ""}${esc(l.text)}</p>`).join("") || `<p class="fine">${n.player.met ? "What do you want to say?" : "You haven't spoken before."}</p>`}</div>
     ${sub || `<div class="talk-opts">${opts2.map((o) => `<button data-say="${o.kind}" ${o.blocked ? "disabled" : ""} title="${esc(o.blocked ?? "")}">${esc(o.label)}${o.blocked ? `<span class="fine"> \xB7 ${esc(o.blocked)}</span>` : ""}</button>`).join("")}</div>`}
   </section></div>`;
   }
@@ -17375,6 +17454,423 @@ ${def.description}`;
     });
     onClickAll(root2, "[data-pay]", (el) => app.change(() => message([payWages(s2, Number(el.dataset.pay))])));
     onClickAll(root2, "[data-dismiss]", (el) => app.change(() => message([dismiss(s2, Number(el.dataset.dismiss))])));
+  }
+
+  // src/ui/island-canvas.ts
+  var INK4 = "#2a1f16";
+  var BASE = 16;
+  var view = null;
+  var cache = null;
+  var drag = null;
+  var selected = null;
+  function chartSelectGroup(id) {
+    selected = id;
+  }
+  function mix(a, b2, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b2.slice(1), 16);
+    const ch = (s2) => Math.round((pa >> s2 & 255) * (1 - t) + (pb >> s2 & 255) * t);
+    return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+  }
+  function chartColour(t) {
+    return tileColour(t);
+  }
+  function tileColour(t) {
+    if (t === "sea") return "#b9c7c4";
+    if (t === "shoals") return "#9fb7ae";
+    return mix(TERRAIN[t].colour, "#efe2c2", 0.42);
+  }
+  function terrainBitmap(state) {
+    const is = state.island;
+    const open = shoalsOpen(state);
+    const key = `${state.seed}:${is.w}x${is.h}:${is.known.length}:${hashKnown(is.known)}:${open}`;
+    if (cache?.key === key) return cache.canvas;
+    const c2 = document.createElement("canvas");
+    c2.width = is.w * BASE;
+    c2.height = is.h * BASE;
+    const g = c2.getContext("2d");
+    g.fillStyle = "#efe2c2";
+    g.fillRect(0, 0, c2.width, c2.height);
+    for (let y = 0; y < is.h; y++)
+      for (let x = 0; x < is.w; x++) {
+        const t = terrainAt(is, x, y);
+        const known = t === "sea" || isKnown(is, x, y);
+        g.fillStyle = known ? tileColour(t) : "#e6d6b2";
+        g.fillRect(x * BASE, y * BASE, BASE, BASE);
+        if (!known) {
+          g.strokeStyle = "#c9b38a";
+          g.lineWidth = 1;
+          g.beginPath();
+          g.moveTo(x * BASE, (y + 1) * BASE);
+          g.lineTo((x + 1) * BASE, y * BASE);
+          g.stroke();
+        } else if (t === "sea" && (x * 7 + y * 13) % 9 === 0) {
+          g.strokeStyle = "#24425b55";
+          g.beginPath();
+          g.moveTo(x * BASE + 3, y * BASE + 9);
+          g.quadraticCurveTo(x * BASE + 6, y * BASE + 6, x * BASE + 9, y * BASE + 9);
+          g.quadraticCurveTo(x * BASE + 12, y * BASE + 12, x * BASE + 14, y * BASE + 9);
+          g.stroke();
+        } else if (t === "shoals") {
+          g.fillStyle = open ? "#7a8a7a" : "#5a7a8a88";
+          for (const [dx, dy] of [[4, 5], [11, 9], [6, 12]]) g.fillRect(x * BASE + dx, y * BASE + dy, 2, 2);
+        } else if (TERRAIN[t].band === "deep" || t === "pines" || t === "edge") {
+          g.strokeStyle = "#2a1f1655";
+          g.beginPath();
+          const cx = x * BASE + 8, cy = y * BASE + 9;
+          g.moveTo(cx - 3, cy + 3);
+          g.lineTo(cx, cy - 4);
+          g.lineTo(cx + 3, cy + 3);
+          g.stroke();
+        } else if (t === "peaks" || t === "foothills" || t === "cliffs") {
+          g.strokeStyle = "#2a1f1666";
+          g.beginPath();
+          const cx = x * BASE + 8, cy = y * BASE + 10;
+          g.moveTo(cx - 5, cy + 2);
+          g.lineTo(cx - 1, cy - 4);
+          g.lineTo(cx + 2, cy);
+          g.lineTo(cx + 5, cy + 2);
+          g.stroke();
+        }
+      }
+    g.strokeStyle = INK4;
+    g.lineWidth = 1.6;
+    g.beginPath();
+    const sea = (x, y) => x < 0 || y < 0 || x >= is.w || y >= is.h || terrainAt(is, x, y) === "sea" || terrainAt(is, x, y) === "shoals";
+    for (let y = 0; y < is.h; y++)
+      for (let x = 0; x < is.w; x++) {
+        if (sea(x, y)) continue;
+        if (sea(x, y - 1)) {
+          g.moveTo(x * BASE, y * BASE);
+          g.lineTo((x + 1) * BASE, y * BASE);
+        }
+        if (sea(x, y + 1)) {
+          g.moveTo(x * BASE, (y + 1) * BASE);
+          g.lineTo((x + 1) * BASE, (y + 1) * BASE);
+        }
+        if (sea(x - 1, y)) {
+          g.moveTo(x * BASE, y * BASE);
+          g.lineTo(x * BASE, (y + 1) * BASE);
+        }
+        if (sea(x + 1, y)) {
+          g.moveTo((x + 1) * BASE, y * BASE);
+          g.lineTo((x + 1) * BASE, (y + 1) * BASE);
+        }
+      }
+    g.stroke();
+    g.strokeStyle = "#2a1f1614";
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let x = 0; x <= is.w; x += 5) {
+      g.moveTo(x * BASE, 0);
+      g.lineTo(x * BASE, c2.height);
+    }
+    for (let y = 0; y <= is.h; y += 5) {
+      g.moveTo(0, y * BASE);
+      g.lineTo(c2.width, y * BASE);
+    }
+    g.stroke();
+    cache = { key, canvas: c2 };
+    return c2;
+  }
+  function hashKnown(s2) {
+    let h = 0;
+    for (let i = 0; i < s2.length; i += 1) if (s2.charCodeAt(i) === 49) h = h * 31 + i | 0;
+    return h;
+  }
+  function islandCanvasHtml(height = 560) {
+    return `<div class="chart-wrap" style="height:${height}px">
+    <canvas id="island-canvas"></canvas>
+    <div class="chart-tools">
+      <button class="mini" data-chart="in" title="Zoom in (wheel)">+</button>
+      <button class="mini" data-chart="out" title="Zoom out (wheel)">\u2212</button>
+      <button class="mini" data-chart="me" title="Centre on you (F)">\u25CE</button>
+      <button class="mini" data-chart="fit" title="Whole island">\u2922</button>
+    </div>
+    <div class="chart-tip" id="chart-tip" hidden></div>
+  </div>`;
+  }
+  function fitView(state, w, h) {
+    const is = state.island;
+    const zoom = Math.min(w / is.w, h / is.h);
+    return { zoom, ox: (w - is.w * zoom) / 2, oy: (h - is.h * zoom) / 2, key: `${state.seed}:${is.w}` };
+  }
+  function clampView(state, v, w, h) {
+    const is = state.island;
+    const min = Math.min(w / is.w, h / is.h) * 0.9;
+    v.zoom = Math.max(min, Math.min(48, v.zoom));
+    const mw = is.w * v.zoom, mh = is.h * v.zoom;
+    v.ox = mw < w ? (w - mw) / 2 : Math.min(40, Math.max(w - mw - 40, v.ox));
+    v.oy = mh < h ? (h - mh) / 2 : Math.min(40, Math.max(h - mh - 40, v.oy));
+  }
+  function ensureView(state, w, h) {
+    const key = `${state.seed}:${state.island.w}`;
+    if (!view || view.key !== key) {
+      const fit = fitView(state, w, h);
+      view = { ...fit, zoom: Math.max(fit.zoom, 14) };
+      centreOn(state, w, h);
+    }
+    clampView(state, view, w, h);
+    return view;
+  }
+  function centreOn(state, w, h) {
+    if (!view) return;
+    const you = state.player?.map ? playerTile(state) : { x: state.island.vx, y: state.island.vy };
+    view.ox = w / 2 - (you.x + 0.5) * view.zoom;
+    view.oy = h / 2 - (you.y + 0.5) * view.zoom;
+  }
+  function drawIsland(state) {
+    const c2 = document.getElementById("island-canvas");
+    if (!c2?.parentElement) return;
+    const wrap = c2.parentElement;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    if (c2.width !== Math.round(w * dpr) || c2.height !== Math.round(h * dpr)) {
+      c2.width = Math.round(w * dpr);
+      c2.height = Math.round(h * dpr);
+      c2.style.width = `${w}px`;
+      c2.style.height = `${h}px`;
+    }
+    const v = ensureView(state, w, h);
+    const g = c2.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#b9c7c4";
+    g.fillRect(0, 0, w, h);
+    const is = state.island;
+    const bmp = terrainBitmap(state);
+    g.imageSmoothingEnabled = v.zoom < BASE;
+    g.drawImage(bmp, v.ox, v.oy, is.w * v.zoom, is.h * v.zoom);
+    const z = v.zoom;
+    const X = (x) => v.ox + x * z, Y = (y) => v.oy + y * z;
+    const p = state.player;
+    g.font = `600 ${Math.max(11, z * 0.8)}px Palatino Linotype, Georgia, serif`;
+    g.textAlign = "center";
+    const label = (text, x, y, colour = INK4) => {
+      g.lineWidth = 3;
+      g.strokeStyle = "#efe2c2";
+      g.strokeText(text, x, y);
+      g.fillStyle = colour;
+      g.fillText(text, x, y);
+    };
+    g.fillStyle = "#8e4a32";
+    g.strokeStyle = INK4;
+    g.lineWidth = 1;
+    for (const [dx, dy] of [[-0.6, 0], [0.4, -0.3], [-0.1, -0.7]]) {
+      const bx = X(is.vx + 0.5 + dx), by = Y(is.vy + 0.5 + dy), s2 = Math.max(4, z * 0.35);
+      g.fillRect(bx - s2 / 2, by - s2 / 2, s2, s2);
+      g.strokeRect(bx - s2 / 2, by - s2 / 2, s2, s2);
+    }
+    label(state.village.name, X(is.vx + 0.5), Y(is.vy + 1.9));
+    g.font = `${Math.max(12, z * 0.85)}px serif`;
+    for (const s2 of is.sites) {
+      const def = SITES[s2.kind];
+      if (s2.known) label(def.icon, X(s2.x + 0.5), Y(s2.y + 0.8));
+      else if (s2.believedX !== void 0 && s2.believedY !== void 0) label("?", X(s2.believedX + 0.5), Y(s2.believedY + 0.8), "#a8641c");
+    }
+    if (state.sea?.derelicts) for (const d of state.sea.derelicts) {
+      const s2 = is.sites.find((x) => x.id === d.siteId);
+      if (s2 && d.found) label("\u2693", X(s2.x + 0.9), Y(s2.y + 0.4), "#24425b");
+    }
+    g.font = `800 ${Math.max(13, z)}px serif`;
+    for (const ct of state.board.contracts) {
+      if (ct.kind === "find" && ct.status === "accepted" && !ct.carrying && ct.tile) {
+        const ox = ct.id * 7 % 3 - 1, oy = ct.id * 11 % 3 - 1;
+        label("!", X(ct.tile.x + ox + 0.5), Y(ct.tile.y + oy + 0.8), "#a8772a");
+      }
+    }
+    g.font = `${Math.max(12, z * 0.8)}px serif`;
+    for (const b2 of p.building?.bases ?? []) label(b2.structure === "dock" ? "\u2693" : b2.structure === "cache" ? "\u25AB" : "\u2302", X(b2.x + 0.5), Y(b2.y + 0.8), "#5c3b2a");
+    for (const vsl of state.sea?.vessels ?? []) if (vsl.where === "out" && vsl.out && vsl.id !== p.map?.afloat) label("\u26F5", X(vsl.out.x + 0.5), Y(vsl.out.y + 0.8));
+    if (p.camp) label(p.camp.fire ? "\u{1F525}" : "\u26FA", X(p.camp.x + 0.5), Y(p.camp.y + 0.2));
+    if (p.map?.path.length) {
+      g.strokeStyle = "#9b2c22";
+      g.lineWidth = 2;
+      g.setLineDash([6, 5]);
+      g.beginPath();
+      g.moveTo(X(p.map.x + 0.5), Y(p.map.y + 0.5));
+      for (const k of p.map.path) g.lineTo(X(k % is.w + 0.5), Y(Math.floor(k / is.w) + 0.5));
+      g.stroke();
+      g.setLineDash([]);
+    }
+    for (const gr of is.groups) {
+      if (!gr.seen) continue;
+      const danger = hostile(gr) ? gr.aware && gr.state === "hunt" ? "#d2463c" : "#e98a4f" : "#e9d36a";
+      const r = Math.max(6, z * 0.42);
+      g.beginPath();
+      g.arc(X(gr.x), Y(gr.y), r, 0, Math.PI * 2);
+      g.fillStyle = danger;
+      g.fill();
+      g.lineWidth = selected === gr.id ? 3 : gr.contract !== void 0 ? 3 : 1.5;
+      g.strokeStyle = gr.contract !== void 0 ? "#a8772a" : INK4;
+      g.stroke();
+      g.fillStyle = INK4;
+      g.font = `700 ${Math.max(10, r)}px sans-serif`;
+      g.fillText(String(gr.hp.length), X(gr.x), Y(gr.y) + r * 0.38);
+    }
+    if (p.map) {
+      const you = playerTile(state);
+      const r = Math.max(6, z * 0.38);
+      g.beginPath();
+      g.arc(X(you.x + 0.5), Y(you.y + 0.5), r, 0, Math.PI * 2);
+      g.fillStyle = "#9b2c22";
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = "#efe2c2";
+      g.stroke();
+      if (p.map.afloat !== void 0) {
+        g.font = `${Math.max(12, z * 0.8)}px serif`;
+        label("\u26F5", X(you.x + 0.5), Y(you.y - 0.4));
+      }
+    }
+    g.save();
+    g.translate(w - 38, 42);
+    g.strokeStyle = INK4;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(0, 0, 18, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = INK4;
+    g.beginPath();
+    g.moveTo(0, -22);
+    g.lineTo(4, 0);
+    g.lineTo(0, 22);
+    g.lineTo(-4, 0);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#a8772a";
+    g.beginPath();
+    g.moveTo(-22, 0);
+    g.lineTo(0, 3);
+    g.lineTo(22, 0);
+    g.lineTo(0, -3);
+    g.closePath();
+    g.fill();
+    g.font = "600 11px serif";
+    g.fillStyle = INK4;
+    g.fillText("N", 0, -25);
+    g.restore();
+    const kmPx = z * 2;
+    g.strokeStyle = INK4;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(14, h - 16);
+    g.lineTo(14 + kmPx * 2, h - 16);
+    g.stroke();
+    g.font = "11px serif";
+    g.textAlign = "left";
+    label("2 km", 14, h - 22);
+    g.textAlign = "center";
+    g.strokeStyle = INK4;
+    g.lineWidth = 2;
+    g.strokeRect(1, 1, w - 2, h - 2);
+  }
+  function wireIslandCanvas(state, hooks) {
+    const c2 = document.getElementById("island-canvas");
+    if (!c2) return;
+    drawIsland(state);
+    const toTile = (e) => {
+      const r = c2.getBoundingClientRect();
+      const v = view;
+      return { fx: (e.clientX - r.left - v.ox) / v.zoom, fy: (e.clientY - r.top - v.oy) / v.zoom };
+    };
+    c2.onwheel = (e) => {
+      e.preventDefault();
+      if (!view) return;
+      const r = c2.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      const f = e.deltaY < 0 ? 1.2 : 1 / 1.2;
+      const z0 = view.zoom;
+      view.zoom = z0 * f;
+      clampView(state, view, c2.clientWidth, c2.clientHeight);
+      const k = view.zoom / z0;
+      view.ox = mx - (mx - view.ox) * k;
+      view.oy = my - (my - view.oy) * k;
+      clampView(state, view, c2.clientWidth, c2.clientHeight);
+      drawIsland(state);
+    };
+    c2.onmousedown = (e) => {
+      if (!view || e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy, moved: false };
+    };
+    c2.onmousemove = (e) => {
+      const tip = document.getElementById("chart-tip");
+      if (drag && view) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+        if (drag.moved) {
+          view.ox = drag.ox + dx;
+          view.oy = drag.oy + dy;
+          clampView(state, view, c2.clientWidth, c2.clientHeight);
+          drawIsland(state);
+          if (tip) tip.hidden = true;
+          return;
+        }
+      }
+      if (!tip || !view) return;
+      const { fx, fy } = toTile(e);
+      const x = Math.floor(fx), y = Math.floor(fy);
+      const is = state.island;
+      if (x < 0 || y < 0 || x >= is.w || y >= is.h) {
+        tip.hidden = true;
+        return;
+      }
+      const t = terrainAt(is, x, y);
+      const known = t === "sea" || isKnown(is, x, y);
+      const site = is.sites.find((s2) => s2.known && s2.x === x && s2.y === y);
+      const grp = is.groups.find((gr) => gr.seen && Math.hypot(gr.x - fx, gr.y - fy) < 0.6);
+      tip.textContent = grp ? `${grp.hp.length} \xD7 ${grp.creature}${hostile(grp) ? " (dangerous)" : ""}` : known ? `${TERRAIN[t].name}${site ? ` \xB7 ${SITES[site.kind].name}` : ""}${TERRAIN[t].danger ? ` \xB7 danger ${TERRAIN[t].danger.toLowerCase()}` : ""}` : "Unexplored";
+      tip.hidden = false;
+      const r = c2.getBoundingClientRect();
+      tip.style.left = `${e.clientX - r.left + 14}px`;
+      tip.style.top = `${e.clientY - r.top + 12}px`;
+    };
+    c2.onmouseleave = () => {
+      const tip = document.getElementById("chart-tip");
+      if (tip) tip.hidden = true;
+    };
+    c2.onmouseup = (e) => {
+      const d = drag;
+      drag = null;
+      if (!d || d.moved || !view) return;
+      const { fx, fy } = toTile(e);
+      const grp = state.island.groups.find((gr) => gr.seen && Math.hypot(gr.x - fx, gr.y - fy) < 0.7);
+      if (grp) {
+        selected = grp.id;
+        hooks.group(grp.id);
+        return;
+      }
+      const x = Math.floor(fx), y = Math.floor(fy);
+      if (x < 0 || y < 0 || x >= state.island.w || y >= state.island.h) return;
+      hooks.tile(x, y);
+    };
+    for (const b2 of Array.from(document.querySelectorAll("[data-chart]"))) {
+      b2.onclick = () => {
+        if (!view) return;
+        const w = c2.clientWidth, h = c2.clientHeight;
+        const a = b2.dataset.chart;
+        if (a === "in" || a === "out") {
+          const k = a === "in" ? 1.35 : 1 / 1.35;
+          view.zoom *= k;
+          view.ox = w / 2 - (w / 2 - view.ox) * k;
+          view.oy = h / 2 - (h / 2 - view.oy) * k;
+        } else if (a === "me") centreOn(state, w, h);
+        else if (a === "fit") {
+          const f = fitView(state, w, h);
+          view.zoom = f.zoom;
+          view.ox = f.ox;
+          view.oy = f.oy;
+        }
+        clampView(state, view, w, h);
+        drawIsland(state);
+      };
+    }
+  }
+  function followYou(state) {
+    const c2 = document.getElementById("island-canvas");
+    if (!c2 || !view || !state.player?.map || drag) return;
+    const you = playerTile(state);
+    const sx = view.ox + (you.x + 0.5) * view.zoom, sy = view.oy + (you.y + 0.5) * view.zoom;
+    const w = c2.clientWidth, h = c2.clientHeight, m = Math.min(90, w / 5);
+    if (sx < m || sy < m || sx > w - m || sy > h - m) centreOn(state, w, h);
   }
 
   // src/systems/combat/outcomes.ts
@@ -17750,53 +18246,10 @@ ${def.description}`;
   var report = null;
   var target = 0;
   var selectedGroup = null;
-  var CELL = 16;
-  function islandSvg(state) {
-    const is = state.island;
-    const p = state.player;
-    const out = [];
-    const W3 = is.w * CELL, H2 = is.h * CELL;
-    out.push(`<svg id="island-svg" viewBox="0 0 ${W3} ${H2}" width="${W3}" height="${H2}" class="island-svg">`);
-    for (let y = 0; y < is.h; y++)
-      for (let x = 0; x < is.w; x++) {
-        const t = terrainAt(is, x, y);
-        const known = isKnown(is, x, y);
-        const colour = t === "sea" ? TERRAIN.sea.colour : known ? TERRAIN[t].colour : "#0d1a24";
-        out.push(`<rect x="${x * CELL}" y="${y * CELL}" width="${CELL}" height="${CELL}" fill="${colour}"${t === "shoals" && known && !shoalsOpen(state) ? ' opacity="0.55"' : ""}/>`);
-      }
-    out.push(`<text x="${is.vx * CELL + CELL / 2}" y="${(is.vy + 1) * CELL + 12}" class="map-label">${esc(state.village.name)}</text>`);
-    for (const s2 of is.sites) {
-      const def = SITES[s2.kind];
-      if (s2.known) out.push(`<text x="${s2.x * CELL + CELL / 2}" y="${s2.y * CELL + CELL * 0.78}" class="map-site"><title>${esc(def.name)}</title>${def.icon}</text>`);
-      else if (s2.believedX !== void 0 && s2.believedY !== void 0) out.push(`<text x="${s2.believedX * CELL + CELL / 2}" y="${s2.believedY * CELL + CELL * 0.78}" class="map-site guess"><title>${esc(def.name)} (according to a map)</title>?</text>`);
-    }
-    for (const c2 of state.board.contracts) {
-      if (c2.kind === "find" && c2.status === "accepted" && !c2.carrying && c2.tile) {
-        const ox = c2.id * 7 % 3 - 1, oy = c2.id * 11 % 3 - 1;
-        out.push(`<text x="${(c2.tile.x + ox) * CELL + CELL / 2}" y="${(c2.tile.y + oy) * CELL + CELL * 0.8}" class="map-site contract-mark"><title>${esc(c2.title)} (somewhere around here)</title>!</text>`);
-      }
-    }
-    if (p.map?.path.length) {
-      const pts = [`${(p.map.x + 0.5) * CELL},${(p.map.y + 0.5) * CELL}`, ...p.map.path.map((k) => `${(k % is.w + 0.5) * CELL},${(Math.floor(k / is.w) + 0.5) * CELL}`)];
-      out.push(`<polyline points="${pts.join(" ")}" class="map-path"/>`);
-    }
-    for (const g of is.groups) {
-      if (!g.seen) continue;
-      const cls = hostile(g) ? g.aware && g.state === "hunt" ? "danger" : "hostile" : "calm";
-      out.push(`<g class="map-group ${cls}${selectedGroup === g.id ? " sel" : ""}${g.contract !== void 0 ? " contract" : ""}" data-group="${g.id}"><circle cx="${g.x * CELL}" cy="${g.y * CELL}" r="${CELL * 0.42}"/><text x="${g.x * CELL}" y="${g.y * CELL + 4}">${g.hp.length}</text><title>${esc(groupName(g))}</title></g>`);
-    }
-    for (const v of state.sea?.vessels ?? []) if (v.where === "out" && v.out && v.id !== p.map?.afloat) out.push(`<text x="${v.out.x * CELL + CELL / 2}" y="${v.out.y * CELL + CELL * 0.8}" class="map-site boat"><title>Your ${esc(v.name)}</title>\u26F5</text>`);
-    if (p.map?.afloat !== void 0) out.push(`<text x="${(p.map.x + 0.5) * CELL}" y="${p.map.y * CELL - 2}" class="map-site boat"><title>You're on the water</title>\u26F5</text>`);
-    if (p.camp) out.push(`<text x="${p.camp.x * CELL + CELL / 2}" y="${p.camp.y * CELL - 2}" class="map-site">${p.camp.fire ? "\u{1F525}" : "\u26FA"}</text>`);
-    const you = playerTile(state);
-    out.push(`<circle cx="${(you.x + 0.5) * CELL}" cy="${(you.y + 0.5) * CELL}" r="${CELL * 0.38}" class="map-you"/>`);
-    out.push("</svg>");
-    return out.join("");
-  }
   function legend(state) {
     const present = new Set(state.island.tiles.split(""));
-    const items = Object.keys(TERRAIN).filter((t) => t !== "sea" && present.has(TERRAIN[t].code)).map((t) => `<span><i style="background:${TERRAIN[t].colour}"></i>${esc(TERRAIN[t].name)}</span>`);
-    return `<div class="legend">${items.join("")}<span><i style="background:#0d1a24"></i>Unexplored</span><span><i class="dot danger"></i>Danger</span><span><i class="dot calm"></i>Animals</span></div>`;
+    const items = Object.keys(TERRAIN).filter((t) => t !== "sea" && present.has(TERRAIN[t].code)).map((t) => `<span><i style="background:${chartColour(t)}"></i>${esc(TERRAIN[t].name)}</span>`);
+    return `<div class="legend">${items.join("")}<span><i style="background:#e6d6b2"></i>Unexplored</span><span><i class="dot danger"></i>Danger</span><span><i class="dot calm"></i>Animals</span></div>`;
   }
   function islandView(state) {
     const p = state.player;
@@ -17810,7 +18263,7 @@ ${def.description}`;
     const walking = p.map.path.length ? `<p>Walking: about <b>${esc(formatMinutes(pathMinutes(state, p.map.path, p.map)))}</b> to go. <button id="map-stop" class="mini">Stop</button></p>` : `<p class="fine">Click anywhere on the map to walk there. Time runs while you walk; it pauses by itself when something happens.</p>`;
     return `<div class="island">
     <section class="panel map-panel">
-      <div class="map-scroll">${islandSvg(state)}</div>
+      ${islandCanvasHtml(560)}
       ${legend(state)}
     </section>
     <div class="stack map-side">
@@ -17852,12 +18305,12 @@ ${def.description}`;
     const land = state.island.tiles.split("").filter((c2) => c2 !== "~").length;
     return `<div class="island">
     <section class="panel map-panel">
-      <div class="map-scroll">${islandSvg(state)}</div>
+      ${islandCanvasHtml(640)}
       ${legend(state)}
     </section>
     <div class="stack map-side">
       <section class="panel">
-        <h2>The island</h2>
+        <h2>The island <span class="fine">${state.island.w * 0.5} \xD7 ${state.island.h * 0.5} km</span></h2>
         <p class="fine">You know about ${Math.round(known / Math.max(1, land) * 100)}% of the island. Explore, or buy maps (general store, woodcutters, harbour\u2026). Some maps are wrong.</p>
         ${p.map ? "" : `<button id="leave-village" class="primary">Head out of the village</button>`}
       </section>
@@ -18024,24 +18477,22 @@ ${def.description}`;
     const s2 = app.state;
     if (!s2?.player) return;
     const p = s2.player;
-    const svg = root2.querySelector("#island-svg");
-    if (svg) {
-      svg.onclick = (e) => {
-        const groupEl = e.target.closest("[data-group]");
-        if (groupEl) {
-          selectedGroup = Number(groupEl.dataset.group);
+    if (root2.querySelector("#island-canvas")) {
+      followYou(s2);
+      chartSelectGroup(selectedGroup);
+      wireIslandCanvas(s2, {
+        group: (id) => {
+          selectedGroup = id;
           hooks.render();
-          return;
+        },
+        tile: (x, y) => {
+          if (!p.map) return;
+          const msg = setDestination(s2, x, y);
+          app.mapMessages.push(msg);
+          if (p.map.path.length && app.speed === 0) app.setSpeed(2);
+          hooks.render();
         }
-        if (!p.map) return;
-        const r = svg.getBoundingClientRect();
-        const x = Math.floor((e.clientX - r.left) / r.width * s2.island.w);
-        const y = Math.floor((e.clientY - r.top) / r.height * s2.island.h);
-        const msg = setDestination(s2, x, y);
-        app.mapMessages.push(msg);
-        if (p.map.path.length && app.speed === 0) app.setSpeed(2);
-        hooks.render();
-      };
+      });
     }
     const stop = root2.querySelector("#map-stop");
     if (stop) stop.onclick = () => {
@@ -18544,7 +18995,7 @@ ${def.description}`;
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.8.3")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.9.0")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>
@@ -18673,8 +19124,8 @@ ${def.description}`;
       }).join("")}</div>`;
     }).join("") + `<p class="fine">P = Poor, F = Fair, G = Good, G+ = Great, \u2605 = Prodigy (hover for details). Costs: Good 1, Great 2, Prodigy 3, Poor \u22121.</p>`;
   }
-  function traitOption(t, selected) {
-    return `<option value="${t}" ${t === selected ? "selected" : ""}>${esc(TRAITS[t].name)}</option>`;
+  function traitOption(t, selected2) {
+    return `<option value="${t}" ${t === selected2 ? "selected" : ""}>${esc(TRAITS[t].name)}</option>`;
   }
   function wire() {
     byId("pc-back").onclick = () => showTitle();
@@ -19539,6 +19990,7 @@ ${def.description}`;
   var seenEvents = /* @__PURE__ */ new WeakSet();
   function logLine(t, text) {
     if (!text) return;
+    if (logbook.slice(-6).some((l) => l.text === text && Math.abs(l.t - t) <= 5)) return;
     logbook.push({ t, text, fresh: true });
     if (logbook.length > 150) logbook.splice(0, logbook.length - 150);
   }

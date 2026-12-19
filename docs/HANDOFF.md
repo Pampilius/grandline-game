@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.8.3, Milestone 9 "New look" in progress: parts 1–3 of 5 done)_
+_Last updated: 2026-12-18 (v0.9.0, Milestone 9 "New look" done)_
 
 ## Where things stand
 - **Milestones 1–8 are done (Phase 1 complete).** M8, leaving: vessels and the boat shed, crew,
@@ -23,16 +23,17 @@ _Last updated: 2026-12-18 (v0.8.3, Milestone 9 "New look" in progress: parts 1�
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Milestone 9 — New look** (`docs/ROADMAP.md`; Zohaib's words in
-`docs/design/sources/voice-and-answers/2026-12-19 map, time and UI feedback.md`). Nautical chart & logbook
-style, PC with mouse and keyboard, game rules untouched. Part 1 done (v0.8.1): `src/styles.css` rewritten,
-`src/ui/portrait.ts` (faces), `src/ui/scenes.ts` (scene cards), ship's log + hotkeys + clock dial in
-`main-screen.ts`, slower speeds in `app.ts`. Part 2 (v0.8.2): `src/ui/village-map.ts` (the village chart:
-layout slots per district, lanes as a nearest-neighbour tree, tokens). Part 3 (v0.8.3): verb bar and
-`.ctx-menu`s (`verbOf` in `player-panels.ts`), person quick menus (`personMenu` in `people-panels.ts`),
-counters (one service panel at a time), menu hotkeys in `main-screen.ts`. The smoke test finds actions
-through `here_action()` / `open_counter()`. Next: part 4, the bigger island chart (canvas, zoom, drag);
-then map time pacing.
+**Milestone 9 (New look) is done** (v0.8.1–v0.9.0). Zohaib's words are in
+`docs/design/sources/voice-and-answers/2026-12-19 map, time and UI feedback.md`. Where things are:
+- Style: `src/styles.css`. Faces: `src/ui/portrait.ts`. Scene cards: `src/ui/scenes.ts`.
+- The village chart: `src/ui/village-map.ts`. The island chart (canvas, zoom, drag, follow):
+  `src/ui/island-canvas.ts`. Island sizes: `ISLAND_SIZES` in `src/systems/island/generate.ts`.
+- Verb menus: `verbOf` in `player-panels.ts`. Person menus: `people-panels.ts`. Counters: `player-panels.ts`.
+- Ship's log, hotkeys and the clock dial: `main-screen.ts`. Speeds and auto-pause: `app.ts`.
+
+Ask Zohaib for his reaction and what's next: more polish of the new look (the island actions are still a
+button list; conversations, the character sheet and the board could get the same treatment), Phase 1
+balance, or Phase 2 (the sea).
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch
@@ -42,6 +43,7 @@ then map time pacing.
 - M7 balance is first-pass: loan rates and collectors, building hours and material costs, base
   threats, follower wages and death rates, crime odds and sentences. Watch feedback.
 - Followers only exist on the island map; they don't help in the village or in jail.
+- The ship's log lives only in the browser session (not in the save); after a reload it starts empty.
 - Ship prices are first-pass (design 15 §5): tune in `src/data/ships.ts`. Steal odds, pirate visit
   rates and the take-by-force fight are first-pass too (`src/systems/sea/heist.ts`).
 - The smoke test's old flakiness was found (v0.8.1): when the kid died in the bandit fight, "load last

@@ -1,6 +1,6 @@
 {
   "name": "grandline-game",
-  "version": "0.8.3",
+  "version": "0.9.0",
   "private": true,
   "description": "A pirate-life management/adventure game set in a One Piece-inspired world.",
   "type": "module",

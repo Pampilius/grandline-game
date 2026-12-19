@@ -210,7 +210,7 @@ export function validateState(state: GameState): string[] {
   const is = state.island;
   if (!is || is.tiles.length !== is.w * is.h || is.known.length !== is.w * is.h) p.push("island map malformed");
   else {
-    if (is.groups.length > 40) p.push(`too many groups on the island: ${is.groups.length}`);
+    if (is.groups.length > 40 * Math.max(1, ((is.w * is.h) / 1120) * 0.75)) p.push(`too many groups on the island: ${is.groups.length}`);
     for (const g of is.groups) {
       if (bad(g.x) || bad(g.y) || g.x < -0.5 || g.y < -0.5 || g.x > is.w || g.y > is.h) p.push(`group ${g.id} off the map`);
       if (!g.hp.length || g.hp.some((h) => bad(h))) p.push(`group ${g.id} has bad health`);
