@@ -355,3 +355,31 @@ header.bar .tag.good { color: #b9dba8; border-color: #b9dba8; }
 .vm-count { font-size: 10px; text-anchor: middle; font-weight: 700; fill: #2a1f16; }
 .vm-token { pointer-events: auto; }
 details summary { cursor: pointer; margin: .3rem 0; }
+
+/* ---------- The verb bar and context menus ---------- */
+.verbs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 .3rem; }
+.verb-wrap, .person-wrap { position: relative; }
+.verb { padding: .45rem .9rem; font-size: 1rem; font-variant: small-caps; letter-spacing: .04em; }
+.verb .vi { font-size: 1.1rem; }
+.verb .vc { color: var(--muted); font-size: .8rem; font-variant: normal; }
+.verb kbd { margin-left: .2rem; }
+.verb.open, .person.open { background: linear-gradient(#f3d996, #d9ae5a); border-color: var(--ink); }
+.ctx-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 25; min-width: 320px; max-width: 440px; max-height: 70vh; overflow: auto;
+  background: #f8efd9; border: 1px solid var(--ink); outline: 1px solid var(--rule); outline-offset: -4px;
+  box-shadow: 4px 6px 0 #2a1f1640; padding: .45rem; display: flex; flex-direction: column; gap: .25rem;
+}
+.ctx-menu[hidden] { display: none; }
+.ctx-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .1rem .3rem .35rem; border-bottom: 1px solid var(--rule); margin-bottom: .2rem; font-variant: small-caps; }
+.ctx-menu .action { width: 100%; padding: .35rem 3.4rem .35rem .55rem; background: transparent; border-color: transparent; box-shadow: none; }
+.ctx-menu .action:hover:not(:disabled) { background: linear-gradient(#f3d996, #e3bf72); border-color: var(--ink-soft); }
+.ctx-menu .action kbd { font-size: .7rem; padding: 0 .25rem; margin-right: .15rem; }
+.person-wrap .person { width: 100%; }
+
+/* ---------- Here: people beside the counters ---------- */
+.here-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1rem; align-items: start; }
+.counters { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.counters > .panel { margin: 0; }
+.counter-signs { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: -1px; position: relative; z-index: 1; }
+.sign { border-radius: 4px 4px 0 0; padding: .2rem .7rem; font-variant: small-caps; background: linear-gradient(#e9d7ae, #d6bd8a); border-bottom-color: transparent; }
+.sign.active { background: var(--paper-2); font-weight: 700; }

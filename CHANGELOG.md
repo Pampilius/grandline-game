@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.8.3 — 2026-12-19 — Milestone 9, part 3: Menus instead of button walls
+- **The verb bar:** what you can do in a place is grouped under Work, Train, Rest, Mingle and Shady.
+  Each opens a small menu listing its actions, with times, why something can't be done, and "once /
+  3× / 6×". Keys: W, T, R, S and X open them, 1–9 pick an item, Esc closes.
+- **People get a menu too:** click someone in "People here" for quick things to say (chat, ask about
+  them, any news, ask for help, spar, their favour, come with me, sail with me...) without opening
+  the whole conversation. What's said goes into the ship's log. "Talk properly…" opens the full
+  conversation for gifts, lessons and the rest.
+- **Counters:** the shop, the gear seller, the bank, the boatwright and the rest show one at a time,
+  picked by the signs above them, beside the people who are here, instead of a long scroll of panels.
+
 ## v0.8.2 — 2026-12-19 — Milestone 9, part 2: The village as a chart
 - **The village is a drawn chart now:** every building in its district (farmland at the top, the
   outskirts, the residential lanes, the centre round the square, the harbour along the shore), lanes

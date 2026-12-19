@@ -35,6 +35,35 @@ def check(cond: bool, msg: str) -> None:
 DEATHS = [0]
 
 
+def here_action(page, text: str, enabled: bool = True):
+    """Find an action on the Here tab: it lives in one of the verb menus. Opens that menu and returns
+    the button (or None)."""
+    for verb in page.locator("[data-verb]").all():
+        name = verb.get_attribute("data-verb")
+        menu = page.locator(f'.ctx-menu[data-menu="{name}"]')
+        sel = menu.locator("button.action:not([disabled])" if enabled else "button.action", has_text=text)
+        if sel.count():
+            if menu.is_hidden():
+                verb.click()
+            return sel.first
+    return None
+
+
+def open_counter(page, text: str) -> None:
+    """Counters (the shop, the bank, the boatwright...) show one at a time: pick one by its sign."""
+    sign = page.locator(".counter-signs .sign", has_text=text)
+    if sign.count():
+        sign.first.click()
+
+
+def here_click(page, text: str) -> bool:
+    b = here_action(page, text)
+    if b is None:
+        return False
+    b.click()
+    return True
+
+
 def settle(page) -> None:
     """Deal with whatever the island threw at us (pop-ups, encounters, fights, capture, death)."""
     for _ in range(200):
@@ -118,11 +147,11 @@ with sync_playwright() as p:
         page.click("#pc-begin")
         page.wait_for_selector("#topbar", timeout=15000)
         check("smoke" in page.inner_text("#side").lower(), "sidebar doesn't show the character")
-        check(page.locator(".action").count() > 2, "no actions on the Here tab")
+        check(page.locator(".ctx-menu .action").count() > 2, "no actions on the Here tab")
         page.screenshot(path=str(shots / "2a-here.png"), full_page=True)
         # Do something that takes time: wait an hour.
         clock0 = page.inner_text(".clock")
-        page.click(".action:has-text('Wait an hour')")
+        check(here_click(page, "Wait an hour"), "no Wait action in the menus")
         check(page.inner_text(".clock") != clock0, "waiting didn't pass time")
         # People: introduce yourself to someone here (your family is at home at dawn).
         check("people here" in page.inner_text("#tab-content").lower(), "no People here panel")
@@ -132,7 +161,8 @@ with sync_playwright() as p:
             page.click('[data-go="square"]')
             dismiss_events(page)
         if page.locator("[data-talk]").count():
-            page.click("[data-talk]")
+            page.locator("[data-pmenu]").first.click()
+            page.locator(".ctx-menu:not([hidden]) [data-talk]").first.click()
             page.wait_for_selector(".talk", timeout=5000)
             page.click('[data-say="chat"]')
             check(len(page.inner_text("#transcript").strip()) > 5, "conversation produced no lines")
@@ -153,7 +183,7 @@ with sync_playwright() as p:
         else:
             page.click('[data-tab="here"]')
         check("harbour" in page.inner_text("#side").lower(), "travel to the harbour failed")
-        check("dockhand" in page.inner_text("#tab-content").lower(), "no dockhand job at the harbour")
+        check(page.locator(".ctx-menu .action", has_text="dockhand").count() > 0, "no dockhand job at the harbour")
         page.screenshot(path=str(shots / "2b-harbour.png"), full_page=True)
         page.click('[data-tab="you"]')
         check("attributes" in page.inner_text("#tab-content").lower() and "skills" in page.inner_text("#tab-content").lower(), "character tab incomplete")
@@ -214,7 +244,7 @@ with sync_playwright() as p:
             dismiss_events(page)
             if page.locator(".death").count():
                 break
-            page.click(".action:has-text('Wait an hour')")
+            here_click(page, "Wait an hour")
         check(page.locator(".death").count() == 1, "never died from heavy bleeding")
         check("bled" in page.inner_text(".death").lower(), "death cause missing")
         page.screenshot(path=str(shots / "7-death.png"), full_page=True)
@@ -266,13 +296,15 @@ with sync_playwright() as p:
         page.click("#debug")
         dismiss_events(page)
         page.click('[data-tab="here"]')
-        check(page.locator(".action:has-text('Read:')").count() >= 3, "no reading actions")
-        page.click('[data-repeat="3"]')
-        page.locator(".action:not([disabled])", has_text="Wait an hour").first.click()
+        check(page.locator(".ctx-menu .action:has-text('Read:')").count() >= 3, "no reading actions")
+        here_action(page, "Wait an hour")
+        page.locator('.ctx-menu:not([hidden]) [data-repeat="3"]').first.click()
+        check(here_click(page, "Wait an hour"), "no Wait action for the routine")
         dismiss_events(page)
         check("done" in page.inner_text("#tab-content").lower() or page.locator(".modal-back").count() > 0, "routine didn't run")
         dismiss_events(page)
-        page.click('[data-repeat="1"]')
+        here_action(page, "Wait an hour", enabled=False)
+        page.locator('.ctx-menu:not([hidden]) [data-repeat="1"]').first.click()
         page.click('[data-tab="you"]')
         check("talents" in page.inner_text("#tab-content").lower(), "no talents section")
         if page.locator("[data-talent-off]").count():
@@ -285,9 +317,9 @@ with sync_playwright() as p:
         if page.locator('[data-go="market"]').count():
             page.locator('[data-go="market"]').first.click()
             dismiss_events(page)
-        pick = page.locator('button.action:not([disabled])', has_text="Pick a pocket")
-        if pick.count():
-            pick.first.click()
+        pick = here_action(page, "Pick a pocket")
+        if pick is not None:
+            pick.click()
             dismiss_events(page)
             page.screenshot(path=str(shots / "7d-pickpocket.png"), full_page=True)
         page.click("#debug")
@@ -388,6 +420,7 @@ with sync_playwright() as p:
             if page.locator("#dbg-heal").count() and page.locator("#dbg-heal").is_visible():
                 page.click("#debug")
             page.click('[data-tab="here"]')
+            open_counter(page, "Your boats")
             check(page.locator("[data-sail]").count() > 0, "no set-sail panel at the docks")
             check("ships in the harbour" in page.inner_text("#tab-content").lower(), "no ships-at-anchor panel")
             check(page.locator("[data-join]").count() > 0, "pirates aren't recruiting")

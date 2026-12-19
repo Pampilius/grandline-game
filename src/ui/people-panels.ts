@@ -1,3 +1,4 @@
+import type { TalkKind } from "../systems/people/conversation";
 import { face } from "./portrait";
 import { crewPanel } from "./sea-ui";
 import { app } from "./app";
@@ -55,13 +56,25 @@ export function peopleHere(state: GameState): string {
   return `<section class="panel">
     <h2>People here <span class="fine">(${here.length})</span></h2>
     <div class="people-here">${here.map(({ npc, w }) => `
-      <button class="person ${w.doing === "sleeping" ? "dim" : ""}" data-talk="${npc.id}">
+      <div class="person-wrap"><button class="person ${w.doing === "sleeping" ? "dim" : ""}" data-pmenu="${npc.id}">
         ${face({ seed: `npc:${npc.id}:${state.seed}`, sex: npc.sex, age: ageOf(npc, toDate(state.time).dayIndex), size: 44, ring: npc.player.closeness >= 55 ? "brass" : undefined })}
         <b>${esc(displayName(state, npc))}</b>
         <span class="fine">${esc(doingText(w))}${npc.player.quest?.status === "offered" ? " · <span class=\"warn-text\">wants a favour</span>" : ""}</span>
         ${knows(npc) && npc.player.met ? levelTag(npc) : ""}
-      </button>`).join("")}</div>
+      </button>${personMenu(state, npc)}</div>`).join("")}</div>
   </section>`;
+}
+
+/** Quick things to say without opening the whole conversation. */
+const QUICK: TalkKind[] = ["chat", "self", "rumours", "help", "spar", "accept", "complete", "decline", "follow", "hire", "dismiss", "sea", "crew", "crewHire", "crewLeave", "insult"];
+
+function personMenu(state: GameState, n: Npc): string {
+  const opts = talkOptions(state, n).filter((o) => QUICK.includes(o.kind));
+  return `<div class="ctx-menu" data-menu="p${n.id}" hidden>
+    <div class="ctx-head"><b>${esc(displayName(state, n))}</b></div>
+    <button class="action" data-talk="${n.id}"><b><kbd>1</kbd> Talk properly…</b><span class="fine">Gifts, lessons, asking about others, everything.</span></button>
+    ${opts.map((o, k) => `<button class="action" data-qtalk="${n.id}:${o.kind}" ${o.blocked ? "disabled" : ""} title="${esc(o.blocked ?? "")}"><b>${k < 8 ? `<kbd>${k + 2}</kbd> ` : ""}${esc(o.label)}</b>${o.blocked ? `<span class="fine">${esc(o.blocked)}</span>` : ""}</button>`).join("")}
+  </div>`;
 }
 
 // ---------- Conversation ----------

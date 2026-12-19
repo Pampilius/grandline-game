@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.8.2, Milestone 9 "New look" in progress: parts 1–2 of 5 done)_
+_Last updated: 2026-12-18 (v0.8.3, Milestone 9 "New look" in progress: parts 1–3 of 5 done)_
 
 ## Where things stand
 - **Milestones 1–8 are done (Phase 1 complete).** M8, leaving: vessels and the boat shed, crew,
@@ -28,9 +28,11 @@ _Last updated: 2026-12-18 (v0.8.2, Milestone 9 "New look" in progress: parts 1�
 style, PC with mouse and keyboard, game rules untouched. Part 1 done (v0.8.1): `src/styles.css` rewritten,
 `src/ui/portrait.ts` (faces), `src/ui/scenes.ts` (scene cards), ship's log + hotkeys + clock dial in
 `main-screen.ts`, slower speeds in `app.ts`. Part 2 (v0.8.2): `src/ui/village-map.ts` (the village chart:
-layout slots per district, lanes as a nearest-neighbour tree, tokens). Next: part 3, context menus on
-places and people instead of long button lists; then the bigger island chart (canvas, zoom, drag) and
-map time pacing.
+layout slots per district, lanes as a nearest-neighbour tree, tokens). Part 3 (v0.8.3): verb bar and
+`.ctx-menu`s (`verbOf` in `player-panels.ts`), person quick menus (`personMenu` in `people-panels.ts`),
+counters (one service panel at a time), menu hotkeys in `main-screen.ts`. The smoke test finds actions
+through `here_action()` / `open_counter()`. Next: part 4, the bigger island chart (canvas, zoom, drag);
+then map time pacing.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch

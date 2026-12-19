@@ -1,3 +1,4 @@
+import type { Action } from "../systems/player/actions";
 import { villageMap } from "./village-map";
 import { face } from "./portrait";
 import { sceneSvg } from "./scenes";
@@ -72,7 +73,7 @@ function jobsSummary(s: GameState, p: Player): string {
 }
 
 // ---------- Here ----------
-export function hereTab(s: GameState, lastMessages: string[], peopleHtml = "", repeat = 1): string {
+export function hereTab(s: GameState, lastMessages: string[], peopleHtml = "", repeat = 1, services: string[] = []): string {
   const p = s.player!;
   const def = LOCATIONS[p.location] as LocationDef;
   const hour = toDate(s.time).hour;
@@ -86,20 +87,65 @@ export function hereTab(s: GameState, lastMessages: string[], peopleHtml = "", r
         <div class="place-head"><h2>${esc(locName(s, p.location))} <span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></h2><span class="fine">${esc(def.district)}</span></div>
         <p class="fine">${esc(def.description)}</p>
         ${lastMessages.length ? `<div class="msgs">${lastMessages.map((m) => `<p>${esc(m)}</p>`).join("")}</div>` : ""}
-        <p class="fine repeat">Do it: ${[1, 3, 6].map((n) => `<button class="mini ${repeat === n ? "primary" : ""}" data-repeat="${n}">${n === 1 ? "once" : `${n} times`}</button>`).join(" ")} <span>(stops by itself if you get hurt, hungry, exhausted, or something happens)</span></p>
-        <div class="actions">${acts.map((a, i) => `
-          <button class="action" data-act="${i}" ${a.blocked ? "disabled" : ""} title="${esc(a.blocked ?? a.detail)}">
-            <b>${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span><span class="dur">${duration(a.minutes)}</span>
-          </button>`).join("")}</div>
+        ${verbBar(acts, repeat)}
       </section>
-      ${peopleHtml}
-      ${shop ? shopPanel(s, p, shop, open) : ""}
+      <div class="here-row">${peopleHtml}${counters(s, [shop ? shopPanel(s, p, shop, open) : "", ...services])}</div>
       <section class="panel">
         <h2>The village <span class="fine">click a building to walk there; the gate at the top leads out to the island</span></h2>
         ${villageMap(s, { height: 470 })}
         <details class="fine"><summary>Places as a list</summary>${travelList(s)}</details>
       </section>
     </div>`;
+}
+
+// ---------- Counters: the shop, the bank, the boatwright... one at a time ----------
+const counterPick = new Map<string, number>();
+export function pickCounter(loc: string, i: number): void { counterPick.set(loc, i); }
+
+function counters(s: GameState, panels: string[]): string {
+  const list = panels.filter((h) => h.trim());
+  if (!list.length) return "";
+  const loc = s.player!.location;
+  const sel = Math.min(counterPick.get(loc) ?? 0, list.length - 1);
+  const label = (h: string, i: number) => (h.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? `Counter ${i + 1}`).replace(/<span[\s\S]*$/, "").replace(/<[^>]+>/g, "").trim().slice(0, 32);
+  return `<div class="counters">
+    ${list.length > 1 ? `<div class="counter-signs">${list.map((h, i) => `<button class="sign ${i === sel ? "active" : ""}" data-counter="${i}">${esc(label(h, i))}</button>`).join("")}</div>` : ""}
+    ${list[sel]}
+  </div>`;
+}
+
+// ---------- The verb bar: actions grouped, each group opens a menu ----------
+export type Verb = "work" | "train" | "rest" | "people" | "shady";
+export const VERBS: { id: Verb; label: string; key: string; icon: string; hint: string }[] = [
+  { id: "work", label: "Work", key: "w", icon: "⚒", hint: "Jobs, shifts, odd jobs" },
+  { id: "train", label: "Train", key: "t", icon: "⚔", hint: "Exercise, drills, lessons, reading" },
+  { id: "rest", label: "Rest", key: "r", icon: "☕", hint: "Wait, eat, drink, sleep, get treated" },
+  { id: "people", label: "Mingle", key: "s", icon: "☺", hint: "Talk with the regulars, listen to gossip" },
+  { id: "shady", label: "Shady", key: "x", icon: "☠", hint: "Crimes. Somebody may be watching." },
+];
+
+export function verbOf(a: Action): Verb {
+  const id = a.id;
+  if (id.startsWith("crime-")) return "shady";
+  if (id.startsWith("work-") || id.startsWith("hire-") || id.startsWith("quit-") || ["water", "chores", "guard", "visitor"].includes(id)) return "work";
+  if (a.activity.kind === "train" || a.activity.kind === "study" || id.startsWith("school-") || id.startsWith("read") || id === "meditate" || id === "dojo-class") return "train";
+  if (a.activity.kind === "social" || ["gossip", "festival", "socialize", "watch"].includes(id)) return "people";
+  if (a.activity.kind === "work") return "work";
+  return "rest";
+}
+
+function verbBar(acts: Action[], repeat: number): string {
+  const groups = VERBS.map((v) => ({ v, items: acts.map((a, i) => ({ a, i })).filter(({ a }) => verbOf(a) === v.id) })).filter((g) => g.items.length);
+  return `<div class="verbs">${groups.map(({ v, items }) => {
+    const ok = items.filter(({ a }) => !a.blocked).length;
+    return `<div class="verb-wrap"><button class="verb" data-verb="${v.id}" title="${esc(v.hint)} (${v.key.toUpperCase()})"><span class="vi">${v.icon}</span> ${esc(v.label)} <span class="vc">${ok}/${items.length}</span> <kbd>${v.key.toUpperCase()}</kbd></button>
+      <div class="ctx-menu" data-menu="${v.id}" hidden>
+        <div class="ctx-head"><b>${esc(v.label)}</b><span class="fine">Do it: ${[1, 3, 6].map((n) => `<button class="mini ${repeat === n ? "primary" : ""}" data-repeat="${n}">${n === 1 ? "once" : `${n}×`}</button>`).join(" ")}</span></div>
+        ${items.map(({ a, i }, k) => `<button class="action" data-act="${i}" ${a.blocked ? "disabled" : ""} title="${esc(a.blocked ?? a.detail)}">
+          <b>${k < 9 ? `<kbd>${k + 1}</kbd> ` : ""}${esc(a.label)}</b><span class="fine">${esc(a.blocked ?? a.detail)}</span><span class="dur">${duration(a.minutes)}</span></button>`).join("")}
+      </div></div>`;
+  }).join("")}</div>
+  <p class="fine">Repeated actions stop by themselves if you get hurt, hungry, exhausted, or something happens.</p>`;
 }
 
 function duration(m: number): string {

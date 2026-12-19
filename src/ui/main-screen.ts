@@ -21,7 +21,7 @@ import { describeWeather } from "../systems/weather";
 import { app, SPEED_LABELS, type Speed } from "./app";
 import { byId, esc, maybeById, onClickAll, root } from "./dom";
 import { ledgerTab, marketTab, newsTab, villageTab } from "./tabs";
-import { characterTab, deathScreen, hereTab, youSidebar } from "./player-panels";
+import { characterTab, deathScreen, hereTab, pickCounter, VERBS, youSidebar } from "./player-panels";
 import { wireFollowers, conversationPanel, eventModal, peopleHere, peopleTab, type TalkView } from "./people-panels";
 import type { TalkKind } from "../systems/people/conversation";
 import { showPlayerCreation } from "./player-creation";
@@ -97,6 +97,7 @@ function render(): void {
   onClickAll(root(), "[data-speed]", (el) => { app.setSpeed(Number(el.dataset.speed) as Speed); render(); });
   byId("keys-btn").onclick = () => { keysOpen = !keysOpen; render(); };
   installKeys();
+  installMenus();
   onClickAll(root(), "[data-tab]", (el) => { tab = el.dataset.tab as Tab; render(); });
   byId("plus-hour").onclick = () => app.advanceBy(60);
   byId("plus-day").onclick = () => app.advanceBy(24 * 60);
@@ -193,6 +194,20 @@ function wireTab(): void {
       tab = "here";
       showMessages(out.messages, out.advance.message);
     }
+  });
+  onClickAll(c, "[data-verb]", (el) => toggleMenu(el.dataset.verb!));
+  onClickAll(c, "[data-counter]", (el) => { if (app.state?.player) { pickCounter(app.state.player.location, Number(el.dataset.counter)); render(); } });
+  onClickAll(c, "[data-pmenu]", (el) => toggleMenu(`p${el.dataset.pmenu}`));
+  onClickAll(c, "[data-qtalk]", (el) => {
+    const [id, kind] = el.dataset.qtalk!.split(":");
+    app.setSpeed(0);
+    const s0 = app.state!;
+    const n = s0.people.npcs.find((x) => x.id === Number(id));
+    const out = app.talk(Number(id), kind as TalkKind);
+    if (!out) return;
+    const who = n ? n.first : "They";
+    lastMessages = out.lines.map((l) => (l.who === "you" ? `You: ${l.text}` : l.who === "them" ? `${who}: ${l.text}` : l.text));
+    render();
   });
   onClickAll(c, "[data-talk]", (el) => {
     app.setSpeed(0);
@@ -345,7 +360,7 @@ function tabHtml(): string {
   const s = app.state;
   if (!s) return "";
   switch (tab) {
-    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, moneyPanel(s) + seaPanel(s) + buildingServicesPanel(s) + fencePanel(s) + peopleHere(s) + gearShopPanel(s) + boosterShopPanel(s), repeatTimes)) : "";
+    case "here": return s.player ? (s.player.map ? islandView(s) : hereTab(s, lastMessages, peopleHere(s), repeatTimes, [gearShopPanel(s), boosterShopPanel(s), moneyPanel(s), seaPanel(s), buildingServicesPanel(s), fencePanel(s)])) : "";
     case "map": return s.player ? mapTab(s) : "";
     case "board": return s.player ? boardTab(s) : "";
     case "people": return s.player ? peopleTab(s) : "";
@@ -364,6 +379,39 @@ function tabLabel(t: Tab): string {
   return i < 0 ? label : `${esc(label.slice(0, i))}<u>${esc(label[i]!)}</u>${esc(label.slice(i + 1))}`;
 }
 
+// ---------- Context menus ----------
+function openMenuEl(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".ctx-menu:not([hidden])");
+}
+
+function closeMenus(): void {
+  document.querySelectorAll<HTMLElement>(".ctx-menu").forEach((m) => { m.hidden = true; });
+  document.querySelectorAll<HTMLElement>(".verb.open, .person.open").forEach((b) => b.classList.remove("open"));
+}
+
+function toggleMenu(id: string): void {
+  const m = document.querySelector<HTMLElement>(`.ctx-menu[data-menu="${id}"]`);
+  if (!m) return;
+  const was = !m.hidden;
+  closeMenus();
+  if (was) return;
+  m.hidden = false;
+  m.previousElementSibling?.classList.add("open");
+  // Keep it on screen.
+  const r = m.getBoundingClientRect();
+  if (r.right > window.innerWidth - 8) m.style.left = `${Math.min(0, window.innerWidth - 8 - r.right)}px`;
+}
+
+let menusInstalled = false;
+function installMenus(): void {
+  if (menusInstalled) return;
+  menusInstalled = true;
+  document.addEventListener("mousedown", (e) => {
+    const t = e.target as HTMLElement | null;
+    if (!t?.closest(".verb-wrap, .person-wrap")) closeMenus();
+  });
+}
+
 // ---------- Hotkeys ----------
 const TAB_KEYS: Record<Tab, string> = { here: "h", you: "c", people: "p", board: "b", map: "a", village: "v", ledger: "l", market: "m", news: "n" };
 let keysOpen = false;
@@ -375,7 +423,9 @@ function keysHelp(): string {
     <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Slow, normal, fast</dd>
     <dt><kbd>+</kbd></dt><dd>An hour passes</dd>
     ${TABS.map((t) => `<dt><kbd>${TAB_KEYS[t].toUpperCase()}</kbd></dt><dd>${esc(tabLabel(t).replace(/<\/?u>/g, ""))}</dd>`).join("")}
-    <dt><kbd>Esc</kbd></dt><dd>Close a window</dd>
+    ${VERBS.map((v) => `<dt><kbd>${v.key.toUpperCase()}</kbd></dt><dd>${esc(v.label)} menu (Here)</dd>`).join("")}
+    <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Pick from an open menu</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close a window or menu</dd>
     <dt><kbd>?</kbd></dt><dd>This help</dd></dl></aside>`;
 }
 
@@ -389,6 +439,21 @@ function installKeys(): void {
     if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA")) return;
     if (!maybeById("tab-content")) return;
     const k = e.key.toLowerCase();
+    const menu = openMenuEl();
+    if (menu) {
+      if (k === "escape") { closeMenus(); return; }
+      if (/^[1-9]$/.test(k)) {
+        e.preventDefault();
+        const items = Array.from(menu.querySelectorAll<HTMLButtonElement>("button.action"));
+        const b = items[Number(k) - 1];
+        if (b && !b.disabled) b.click();
+        return;
+      }
+    }
+    if (tab === "here" && !s.player.map && !talk && !maybeById("overlay")?.innerHTML.trim()) {
+      const verb = VERBS.find((v) => v.key === k);
+      if (verb && document.querySelector(`[data-verb="${verb.id}"]`)) { toggleMenu(verb.id); return; }
+    }
     if (k === "escape") {
       if (talk) { talk = null; render(); } else if (keysOpen || debugOpen) { keysOpen = false; debugOpen = false; render(); }
       return;
