@@ -72,7 +72,7 @@ Each milestone ends with a playable, fully tested build. Phase 1 = the village (
 ## Milestone 9 — New look (Zohaib's feedback, 2026-12-19)
 Nautical chart & logbook style; map-first; PC with mouse and keyboard. Game rules untouched.
 - [x] Logbook style, new page layout (captain's card, ship's log), generated faces, place scenes, hotkeys, slower speeds
-- [ ] The village as a drawn map: click buildings, people as tokens
+- [x] The village as a drawn map: click buildings, people as tokens
 - [ ] Context menus on places and people instead of long button lists
 - [ ] Bigger islands (size varies), canvas map that fills the screen with zoom and drag
 - [ ] Time pacing on the map: slower clock, auto-pause on arrival, sightings and nightfall

@@ -1,3 +1,4 @@
+import { villageMap } from "./village-map";
 import { face } from "./portrait";
 import { sceneSvg } from "./scenes";
 import { suspicionSigns } from "../systems/crime/crime";
@@ -94,8 +95,9 @@ export function hereTab(s: GameState, lastMessages: string[], peopleHtml = "", r
       ${peopleHtml}
       ${shop ? shopPanel(s, p, shop, open) : ""}
       <section class="panel">
-        <h2>Go somewhere</h2>
-        ${travelList(s)}
+        <h2>The village <span class="fine">click a building to walk there; the gate at the top leads out to the island</span></h2>
+        ${villageMap(s, { height: 470 })}
+        <details class="fine"><summary>Places as a list</summary>${travelList(s)}</details>
       </section>
     </div>`;
 }

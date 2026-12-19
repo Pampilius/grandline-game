@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.8.2 — 2026-12-19 — Milestone 9, part 2: The village as a chart
+- **The village is a drawn chart now:** every building in its district (farmland at the top, the
+  outskirts, the residential lanes, the centre round the square, the harbour along the shore), lanes
+  joining them, a compass rose and the gate road out to the island.
+- **Click a building to walk there.** Hover for its name, whether it's open, how long the walk is
+  and how many people are there. The gate at the top takes you out onto the island.
+- **People as tokens:** the faces of people you know where they are right now, and a count of
+  strangers. A red pin marks you. Closed places are faded, and the chart darkens at night.
+- It's on the Here tab (instead of the "Go somewhere" buttons, which are still there as a list) and,
+  large, on the Village tab above the directory.
+
 ## v0.8.1 — 2026-12-19 — Milestone 9, part 1: A new look (nautical chart & logbook)
 Zohaib's feedback after v0.8.0: the map is too small, time runs too fast, and the screens looked like his
 other game. Milestone 9 reworks the look and the way you interact, in steps. Game rules are untouched.

@@ -342,3 +342,16 @@ header.bar svg.dial { vertical-align: middle; }
 .keys-help kbd, kbd { font-family: inherit; font-size: .78rem; border: 1px solid var(--ink-soft); border-bottom-width: 2px; padding: 0 .3rem; border-radius: 3px; background: #fbf4e4; }
 header.bar .tag { color: #f1e4c6; border-color: #d6a64a; background: transparent; }
 header.bar .tag.good { color: #b9dba8; border-color: #b9dba8; }
+
+/* ---------- The village chart ---------- */
+.village-map { display: block; width: 100%; height: auto; margin: .3rem 0 .5rem; }
+.vm-loc { cursor: pointer; }
+.vm-loc.here { cursor: default; }
+.vm-loc:hover:not(.here) { filter: drop-shadow(0 0 3px #d6a64a) drop-shadow(0 0 2px #d6a64a); }
+.vm-loc.closed { opacity: .72; }
+.vm-label { font-size: 13px; text-anchor: middle; fill: #2a1f16; font-variant: small-caps; letter-spacing: .03em; paint-order: stroke; stroke: #efe2c2; stroke-width: 3px; }
+.vm-loc.here .vm-label { font-weight: 700; fill: #9b2c22; }
+.vm-district { font-size: 17px; text-anchor: middle; fill: #7a6650; font-style: italic; letter-spacing: .2em; }
+.vm-count { font-size: 10px; text-anchor: middle; font-weight: 700; fill: #2a1f16; }
+.vm-token { pointer-events: auto; }
+details summary { cursor: pointer; margin: .3rem 0; }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand Line v0.8.1</title>
+<title>Grand Line v0.8.2</title>
 <style>/* Grand Line: nautical chart & logbook (Milestone 9). Parchment, ink, brass and leather.
    Class names are shared across every screen; colours live in the variables below. */
 :root {
@@ -348,6 +348,19 @@ header.bar svg.dial { vertical-align: middle; }
 .keys-help kbd, kbd { font-family: inherit; font-size: .78rem; border: 1px solid var(--ink-soft); border-bottom-width: 2px; padding: 0 .3rem; border-radius: 3px; background: #fbf4e4; }
 header.bar .tag { color: #f1e4c6; border-color: #d6a64a; background: transparent; }
 header.bar .tag.good { color: #b9dba8; border-color: #b9dba8; }
+
+/* ---------- The village chart ---------- */
+.village-map { display: block; width: 100%; height: auto; margin: .3rem 0 .5rem; }
+.vm-loc { cursor: pointer; }
+.vm-loc.here { cursor: default; }
+.vm-loc:hover:not(.here) { filter: drop-shadow(0 0 3px #d6a64a) drop-shadow(0 0 2px #d6a64a); }
+.vm-loc.closed { opacity: .72; }
+.vm-label { font-size: 13px; text-anchor: middle; fill: #2a1f16; font-variant: small-caps; letter-spacing: .03em; paint-order: stroke; stroke: #efe2c2; stroke-width: 3px; }
+.vm-loc.here .vm-label { font-weight: 700; fill: #9b2c22; }
+.vm-district { font-size: 17px; text-anchor: middle; fill: #7a6650; font-style: italic; letter-spacing: .2em; }
+.vm-count { font-size: 10px; text-anchor: middle; font-weight: 700; fill: #2a1f16; }
+.vm-token { pointer-events: auto; }
+details summary { cursor: pointer; margin: .3rem 0; }
 </style>
 </head>
 <body>
@@ -16332,6 +16345,263 @@ ${e.stack ?? ""}` : String(e);
     onClickAll(root2, "[data-talent-off]", (el) => app.change(() => message([equipTalent(s2, el.dataset.talentOff, false)])));
   }
 
+  // src/ui/portrait.ts
+  function hash3(s2) {
+    let h = 2166136261;
+    for (let i = 0; i < s2.length; i++) {
+      h ^= s2.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function picker(seed) {
+    let x = hash3(String(seed)) || 1;
+    return (n) => {
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      return (x >>> 0) % 1e5 / 1e5 * n;
+    };
+  }
+  var SKIN = ["#f1d2b0", "#e3b98f", "#cf9f73", "#b07f55", "#8d6142", "#6b4630"];
+  var HAIR = ["#1d1611", "#3a2619", "#5b3a22", "#7a4e2a", "#a5743c", "#c99a5a", "#8a3b22", "#2c2c34"];
+  var CLOTH = ["#24425b", "#5c3b2a", "#6a2e28", "#3d5a3a", "#4a4a5a", "#7a6236", "#2f3b3f"];
+  var INK = "#2a1f16";
+  function face(o) {
+    const r = picker(o.seed);
+    const pick = (a) => a[Math.floor(r(a.length))];
+    const sex = o.sex ?? (r(1) < 0.5 ? "m" : "f");
+    const age = o.age ?? 25;
+    const size = o.size ?? 56;
+    const skin = pick(SKIN);
+    let hair = pick(HAIR);
+    if (age > 55) hair = r(1) < 0.6 ? "#bdb7ab" : "#e6e1d6";
+    else if (age > 42 && r(1) < 0.4) hair = "#8f877a";
+    const cloth = pick(CLOTH);
+    const w = 15 + r(5), h = 19 + r(4);
+    const cx = 32, cy = 31;
+    const parts = [];
+    parts.push(`<path d="M6 64 Q10 ${50 + r(3)} 32 ${48 + r(2)} Q54 ${50 + r(3)} 58 64 Z" fill="${cloth}" stroke="${INK}" stroke-width="1"/>`);
+    parts.push(`<path d="M26 50 L32 56 L38 50" fill="none" stroke="${INK}" stroke-width=".8" opacity=".7"/>`);
+    parts.push(`<rect x="${cx - 5}" y="${cy + h - 6}" width="10" height="10" fill="${skin}" stroke="${INK}" stroke-width=".7"/>`);
+    const long = sex === "f" ? r(1) < 0.8 : r(1) < 0.12;
+    if (long) parts.push(`<path d="M${cx - w - 3} ${cy - 2} Q${cx - w - 6} ${cy + h + 6} ${cx - w + 2} ${cy + h + 8} L${cx + w - 2} ${cy + h + 8} Q${cx + w + 6} ${cy + h + 6} ${cx + w + 3} ${cy - 2} Z" fill="${hair}" stroke="${INK}" stroke-width=".8"/>`);
+    const jaw = sex === "m" ? 0.9 + r(0.25) : 0.75 + r(0.15);
+    parts.push(`<path d="M${cx - w} ${cy - 4} Q${cx - w} ${cy - h} ${cx} ${cy - h} Q${cx + w} ${cy - h} ${cx + w} ${cy - 4} Q${cx + w * jaw} ${cy + h * 0.75} ${cx} ${cy + h - 2} Q${cx - w * jaw} ${cy + h * 0.75} ${cx - w} ${cy - 4} Z" fill="${skin}" stroke="${INK}" stroke-width="1.1"/>`);
+    parts.push(`<ellipse cx="${cx - w}" cy="${cy}" rx="2.4" ry="3.6" fill="${skin}" stroke="${INK}" stroke-width=".8"/><ellipse cx="${cx + w}" cy="${cy}" rx="2.4" ry="3.6" fill="${skin}" stroke="${INK}" stroke-width=".8"/>`);
+    const ey = cy - 2 + r(2), ex = 6 + r(2);
+    const eyeKind = Math.floor(r(3));
+    for (const s2 of [-1, 1]) {
+      const x = cx + s2 * ex;
+      if (eyeKind === 0) parts.push(`<circle cx="${x}" cy="${ey}" r="1.4" fill="${INK}"/>`);
+      else if (eyeKind === 1) parts.push(`<path d="M${x - 2.4} ${ey} Q${x} ${ey - 1.8} ${x + 2.4} ${ey}" fill="none" stroke="${INK}" stroke-width="1.1"/><circle cx="${x}" cy="${ey - 0.2}" r=".9" fill="${INK}"/>`);
+      else parts.push(`<ellipse cx="${x}" cy="${ey}" rx="2" ry="1.3" fill="#fff8ea" stroke="${INK}" stroke-width=".7"/><circle cx="${x}" cy="${ey}" r=".9" fill="${INK}"/>`);
+      const tilt = (r(2) - 1) * 1.2;
+      parts.push(`<path d="M${x - 2.8} ${ey - 3.6 + s2 * tilt * 0.4} L${x + 2.8} ${ey - 3.6 - s2 * tilt * 0.4}" stroke="${hair === "#e6e1d6" ? "#8f877a" : hair}" stroke-width="${sex === "m" ? 1.5 : 1}" stroke-linecap="round"/>`);
+    }
+    const nl = 4 + r(3);
+    parts.push(`<path d="M${cx} ${ey + 1} L${cx - 1.5} ${ey + nl} L${cx + 0.5} ${ey + nl + 0.5}" fill="none" stroke="${INK}" stroke-width=".8" opacity=".8"/>`);
+    const my = ey + nl + 4 + r(1.5), mw = 3 + r(2.5), smile = r(2.4) - 0.8;
+    parts.push(`<path d="M${cx - mw} ${my} Q${cx} ${my + smile} ${cx + mw} ${my}" fill="none" stroke="${INK}" stroke-width="1"/>`);
+    if (age > 45) parts.push(`<path d="M${cx - ex - 4} ${ey + 2} l-2 1 M${cx + ex + 4} ${ey + 2} l2 1 M${cx - 4} ${cy - h + 7} h8" stroke="${INK}" stroke-width=".5" opacity=".6"/>`);
+    if (sex === "m" && age >= 18 && r(1) < 0.4) {
+      const bc = hair;
+      parts.push(`<path d="M${cx - w * jaw + 1} ${cy + 2} Q${cx - w * 0.6} ${cy + h + 3} ${cx} ${cy + h + 2} Q${cx + w * 0.6} ${cy + h + 3} ${cx + w * jaw - 1} ${cy + 2} Q${cx} ${my + 3} ${cx - w * jaw + 1} ${cy + 2} Z" fill="${bc}" stroke="${INK}" stroke-width=".7" opacity=".95"/>`);
+    }
+    const style = Math.floor(r(5));
+    if (style === 4 && age > 30 && sex === "m") {
+      parts.push(`<path d="M${cx - w + 1} ${cy - 6} Q${cx - w} ${cy - 12} ${cx - w + 4} ${cy - 13}" fill="none" stroke="${hair}" stroke-width="2.5"/><path d="M${cx + w - 1} ${cy - 6} Q${cx + w} ${cy - 12} ${cx + w - 4} ${cy - 13}" fill="none" stroke="${hair}" stroke-width="2.5"/>`);
+    } else if (style === 3) {
+      const band = pick(["#8e2b20", "#24425b", "#3d6334", "#a8772a"]);
+      parts.push(`<path d="M${cx - w - 1} ${cy - 7} Q${cx} ${cy - h - 7} ${cx + w + 1} ${cy - 7} Q${cx} ${cy - h + 2} ${cx - w - 1} ${cy - 7} Z" fill="${band}" stroke="${INK}" stroke-width=".9"/><path d="M${cx + w - 1} ${cy - 8} l6 4 l-2 4" fill="${band}" stroke="${INK}" stroke-width=".8"/>`);
+    } else if (style === 2) {
+      let d = `M${cx - w - 1} ${cy - 5}`;
+      for (let i = 0; i <= 6; i++) {
+        const x = cx - w + i * 2 * w / 6;
+        d += ` L${x - 2} ${cy - h - 2 - r(5)} L${x + 1} ${cy - h + 5}`;
+      }
+      d += ` L${cx + w + 1} ${cy - 5} Q${cx} ${cy - h + 1} ${cx - w - 1} ${cy - 5} Z`;
+      parts.push(`<path d="${d}" fill="${hair}" stroke="${INK}" stroke-width=".8"/>`);
+    } else {
+      const sweep = style === 1 ? 5 : -3;
+      parts.push(`<path d="M${cx - w - 1} ${cy - 3} Q${cx - w - 2} ${cy - h - 3} ${cx + sweep} ${cy - h - 3} Q${cx + w + 3} ${cy - h - 1} ${cx + w + 1} ${cy - 3} Q${cx + w - 2} ${cy - h + 6} ${cx + sweep} ${cy - h + 5} Q${cx - w + 3} ${cy - h + 7} ${cx - w - 1} ${cy - 3} Z" fill="${hair}" stroke="${INK}" stroke-width=".9"/>`);
+    }
+    if (r(1) < 0.12) {
+      const sx = cx + (r(1) < 0.5 ? -1 : 1) * (ex + 1);
+      parts.push(`<path d="M${sx - 2} ${ey - 5} L${sx + 2} ${ey + 4}" stroke="#8e2b20" stroke-width=".9" opacity=".8"/>`);
+    }
+    const ring = o.ring === "brass" ? "#a8772a" : o.ring === "red" ? "#8e2b20" : "#5c4a37";
+    return `<svg class="face" viewBox="0 0 64 64" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">${o.title ? `<title>${o.title}</title>` : ""}
+    <defs><clipPath id="fc${hash3(String(o.seed)) % 1e5}"><circle cx="32" cy="32" r="30"/></clipPath></defs>
+    <circle cx="32" cy="32" r="31" fill="#e8d6b0"/>
+    <g clip-path="url(#fc${hash3(String(o.seed)) % 1e5})">${parts.join("")}</g>
+    <circle cx="32" cy="32" r="30.5" fill="none" stroke="${ring}" stroke-width="${o.ring ? 2.4 : 1.2}"/>
+  </svg>`;
+  }
+
+  // src/ui/village-map.ts
+  var INK2 = "#2a1f16";
+  var VW = 1e3;
+  var VH = 560;
+  var SLOTS = {
+    "Village Center": [[500, 250], [420, 215], [580, 215], [420, 300], [580, 300], [500, 175], [500, 330], [345, 255], [655, 255], [350, 170], [650, 170], [350, 335], [650, 335], [500, 110]],
+    Harbour: [[150, 462], [270, 470], [390, 474], [510, 476], [630, 474], [750, 470], [870, 462], [945, 420], [55, 420]],
+    Residential: [[230, 250], [770, 250], [220, 330], [780, 330], [250, 170], [760, 170]],
+    Farmland: [[90, 90], [210, 70], [90, 190], [330, 60]],
+    Outskirts: [[690, 60], [810, 80], [920, 130], [920, 250], [80, 300], [930, 320]]
+  };
+  function rnd(seed) {
+    let x = 2166136261;
+    for (let i = 0; i < seed.length; i++) {
+      x ^= seed.charCodeAt(i);
+      x = Math.imul(x, 16777619);
+    }
+    return () => {
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      return (x >>> 0) % 1e4 / 1e4;
+    };
+  }
+  function villageLayout(state) {
+    const r = rnd(`layout:${state.village.name}:${state.seed}`);
+    const out = /* @__PURE__ */ new Map();
+    for (const d of DISTRICTS) {
+      const slots = [...SLOTS[d] ?? []];
+      const locs = state.village.locations.filter((l) => LOCATIONS[l].district === d);
+      locs.sort((a, b2) => a === "square" ? -1 : b2 === "square" ? 1 : a === "harbour" ? -1 : b2 === "harbour" ? 1 : 0);
+      locs.forEach((l, i) => {
+        const s2 = slots[i] ?? [100 + r() * 800, 100 + r() * 300];
+        out.set(l, { x: s2[0] + (r() - 0.5) * 24, y: s2[1] + (r() - 0.5) * 16 });
+      });
+    }
+    return out;
+  }
+  var ROOFS = ["#8e4a32", "#6a3b2a", "#7a6236", "#5c4a37"];
+  function icon(loc, x, y, open, r) {
+    const roof = ROOFS[Math.floor(r() * ROOFS.length)];
+    const fill2 = open ? "#efe2c2" : "#d6c39c";
+    const house2 = (w, h, rf = roof) => `<rect x="${x - w / 2}" y="${y - h}" width="${w}" height="${h}" fill="${fill2}" stroke="${INK2}" stroke-width="1.2"/><path d="M${x - w / 2 - 4} ${y - h} L${x} ${y - h - h * 0.7} L${x + w / 2 + 4} ${y - h} Z" fill="${rf}" stroke="${INK2}" stroke-width="1.2"/>`;
+    switch (loc) {
+      case "square":
+        return `<ellipse cx="${x}" cy="${y - 8}" rx="30" ry="14" fill="#d8c8a2" stroke="${INK2}" stroke-dasharray="3 2"/><circle cx="${x}" cy="${y - 9}" r="6" fill="#9aa9a9" stroke="${INK2}"/>`;
+      case "market":
+        return `${[-18, 0, 18].map((d, i) => `<path d="M${x + d - 9} ${y - 12} L${x + d + 9} ${y - 12} L${x + d + 7} ${y - 20} L${x + d - 7} ${y - 20} Z" fill="${["#8e2b20", "#24425b", "#a8772a"][i]}" stroke="${INK2}"/><rect x="${x + d - 8}" y="${y - 12}" width="16" height="10" fill="${fill2}" stroke="${INK2}"/>`).join("")}`;
+      case "lighthouse":
+        return `<path d="M${x - 8} ${y} L${x - 5} ${y - 34} L${x + 5} ${y - 34} L${x + 8} ${y} Z" fill="#efe4cc" stroke="${INK2}" stroke-width="1.2"/><path d="M${x - 7} ${y - 10} h14 M${x - 6} ${y - 22} h12" stroke="#8e2b20" stroke-width="3"/><rect x="${x - 5}" y="${y - 40}" width="10" height="6" fill="#f3c766" stroke="${INK2}"/>`;
+      case "mill":
+        return `${house2(18, 16)}<g transform="translate(${x} ${y - 26})">${[0, 90, 180, 270].map((a) => `<rect x="-2" y="-18" width="4" height="16" transform="rotate(${a + 25})" fill="#efe4cc" stroke="${INK2}" stroke-width=".8"/>`).join("")}</g>`;
+      case "farms":
+        return `<path d="M${x - 34} ${y} L${x - 26} ${y - 26} L${x + 34} ${y - 26} L${x + 26} ${y} Z" fill="#c7b46a" stroke="${INK2}"/>${[0, 1, 2, 3].map((i) => `<path d="M${x - 30 + i * 4} ${y - 6 - i * 5} H${x + 30 - i * 2}" stroke="#8a7a3a"/>`).join("")}`;
+      case "orchard":
+        return [-14, 0, 14].map((d) => `<circle cx="${x + d}" cy="${y - 14}" r="8" fill="#6f8a4a" stroke="${INK2}"/><path d="M${x + d} ${y - 6} V${y}" stroke="${INK2}"/>`).join("");
+      case "woodcutters":
+        return [-12, 2, 14].map((d) => `<path d="M${x + d} ${y} L${x + d - 8} ${y - 8} L${x + d - 3} ${y - 8} L${x + d - 9} ${y - 18} L${x + d - 3} ${y - 18} L${x + d} ${y - 28} L${x + d + 3} ${y - 18} L${x + d + 9} ${y - 18} L${x + d + 3} ${y - 8} L${x + d + 8} ${y - 8} Z" fill="#4f6a40" stroke="${INK2}" stroke-width=".8"/>`).join("");
+      case "graveyard":
+        return [-14, -4, 6, 16].map((d, i) => `<path d="M${x + d} ${y} V${y - 10 - i % 2 * 3} q4 -5 8 0 V${y} Z" fill="#c9c2b0" stroke="${INK2}"/>`).join("");
+      case "mine":
+        return `<path d="M${x - 30} ${y} L${x - 8} ${y - 30} L${x + 6} ${y - 22} L${x + 30} ${y} Z" fill="#9c8a6a" stroke="${INK2}"/><path d="M${x - 6} ${y} V${y - 9} Q${x} ${y - 15} ${x + 6} ${y - 9} V${y} Z" fill="${INK2}"/>`;
+      case "shrine":
+        return `<path d="M${x - 12} ${y} V${y - 22} M${x + 12} ${y} V${y - 22}" stroke="#8e2b20" stroke-width="3.5"/><path d="M${x - 17} ${y - 23} Q${x} ${y - 27} ${x + 17} ${y - 23}" stroke="#8e2b20" stroke-width="4" fill="none"/><path d="M${x - 13} ${y - 16} H${x + 13}" stroke="#8e2b20" stroke-width="2.5"/>`;
+      case "harbour":
+        return `<rect x="${x - 34}" y="${y - 4}" width="68" height="8" fill="#8a6a46" stroke="${INK2}"/><path d="M${x - 10} ${y + 10} L${x + 14} ${y + 10} L${x + 10} ${y + 16} L${x - 6} ${y + 16} Z" fill="#7a5a3a" stroke="${INK2}"/><path d="M${x + 2} ${y + 10} V${y - 8}" stroke="${INK2}"/><path d="M${x + 3} ${y - 7} Q${x + 12} ${y + 1} ${x + 3} ${y + 8} Z" fill="#efe4cc" stroke="${INK2}" stroke-width=".8"/>`;
+      case "shipyard":
+      case "boatShed":
+        return `${house2(loc === "shipyard" ? 40 : 28, 16, "#5c4a37")}<path d="M${x - 16} ${y + 6} Q${x} ${y + 14} ${x + 16} ${y + 6}" fill="none" stroke="${INK2}" stroke-width="1.3"/>`;
+      case "militiaYard":
+      case "dojo":
+        return `${house2(26, 16)}<path d="M${x - 24} ${y} H${x + 24}" stroke="${INK2}" stroke-dasharray="2 2"/>${[-20, 20].map((d) => `<path d="M${x + d} ${y} V${y - 12} M${x + d - 4} ${y - 9} H${x + d + 4}" stroke="${INK2}" stroke-width="1.6"/>`).join("")}`;
+      case "mayorsHall":
+      case "bank":
+      case "auctionHouse":
+        return `<rect x="${x - 22}" y="${y - 20}" width="44" height="20" fill="${fill2}" stroke="${INK2}" stroke-width="1.3"/><path d="M${x - 26} ${y - 20} L${x} ${y - 32} L${x + 26} ${y - 20} Z" fill="#bfae8e" stroke="${INK2}" stroke-width="1.3"/>${[-15, -5, 5, 15].map((d) => `<path d="M${x + d} ${y - 18} V${y}" stroke="${INK2}" stroke-width="1.6"/>`).join("")}`;
+      case "tavern":
+        return `${house2(32, 18)}<path d="M${x + 16} ${y - 14} h7" stroke="${INK2}"/><rect x="${x + 19}" y="${y - 13}" width="9" height="7" fill="#a8772a" stroke="${INK2}" stroke-width=".8"/>`;
+      case "warehouses":
+        return `${house2(44, 16, "#5c4a37")}<path d="M${x - 22} ${y - 8} H${x + 22}" stroke="${INK2}" stroke-width=".6"/>`;
+      case "lanes":
+      case "backAlleys":
+        return [-14, 0, 14].map((d) => `<rect x="${x + d - 6}" y="${y - 14 - (d === 0 ? 4 : 0)}" width="12" height="${14 + (d === 0 ? 4 : 0)}" fill="${fill2}" stroke="${INK2}"/><path d="M${x + d - 8} ${y - 14 - (d === 0 ? 4 : 0)} L${x + d} ${y - 22 - (d === 0 ? 4 : 0)} L${x + d + 8} ${y - 14 - (d === 0 ? 4 : 0)} Z" fill="${ROOFS[(d + 14) % 4]}" stroke="${INK2}"/>`).join("");
+      case "marinePost":
+        return `${house2(26, 16, "#24425b")}<path d="M${x + 16} ${y} V${y - 34}" stroke="${INK2}" stroke-width="1.5"/><rect x="${x + 16}" y="${y - 34}" width="14" height="9" fill="#24425b" stroke="${INK2}"/>`;
+      default:
+        return house2(24 + Math.floor(r() * 10), 15);
+    }
+  }
+  function villageMap(state, o = {}) {
+    const p = state.player;
+    const v = state.village;
+    const layout = villageLayout(state);
+    const r = rnd(`draw:${v.name}`);
+    const hour = toDate(state.time).hour;
+    const market = isMarketDay(state);
+    const night = hour >= 21 || hour < 5;
+    const parts = [];
+    parts.push(`<rect width="${VW}" height="${VH}" fill="#efe2c2"/>`);
+    let coast = `M0 ${VH} L0 470`;
+    for (let x = 0; x <= VW; x += 50) coast += ` L${x} ${490 + Math.sin(x / 90) * 8 + r() * 5}`;
+    coast += ` L${VW} ${VH} Z`;
+    parts.push(`<path d="${coast}" fill="#b9c7c4" stroke="${INK2}" stroke-width="1.6"/>`);
+    for (let i = 0; i < 40; i++) {
+      const x = r() * VW, y = 506 + r() * 50;
+      parts.push(`<path d="M${x} ${y} q6 -3 12 0 q6 3 12 0" fill="none" stroke="#24425b" stroke-width=".8" opacity=".55"/>`);
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = r() * VW, y = 8 + r() * 40;
+      parts.push(`<path d="M${x - 10} ${y + 8} Q${x} ${y - 6} ${x + 10} ${y + 8}" fill="none" stroke="#8a7559" stroke-width=".9"/>`);
+    }
+    const sq = layout.get("square") ?? { x: 500, y: 250 };
+    const gate = { x: 560, y: 6 };
+    const road2 = (a, b2) => `<path d="M${a.x} ${a.y} Q${(a.x + b2.x) / 2 + (a.y - b2.y) * 0.08} ${(a.y + b2.y) / 2} ${b2.x} ${b2.y}" fill="none" stroke="#c9b38a" stroke-width="9" stroke-linecap="round"/>`;
+    const roadLine = (a, b2) => `<path d="M${a.x} ${a.y} Q${(a.x + b2.x) / 2 + (a.y - b2.y) * 0.08} ${(a.y + b2.y) / 2} ${b2.x} ${b2.y}" fill="none" stroke="#8a7559" stroke-width="1" stroke-dasharray="4 4"/>`;
+    const roads = [road2(sq, gate)], lines = [roadLine(sq, gate)];
+    const joined = [sq, { x: (sq.x + gate.x) / 2, y: (sq.y + gate.y) / 2 }];
+    const todo = [...layout.entries()].filter(([l]) => l !== "square").map(([, pt]) => pt);
+    while (todo.length) {
+      let bi = 0, bj = 0, bd = Infinity;
+      todo.forEach((pt2, i) => joined.forEach((q, j) => {
+        const d = Math.hypot(pt2.x - q.x, pt2.y - q.y);
+        if (d < bd) {
+          bd = d;
+          bi = i;
+          bj = j;
+        }
+      }));
+      const pt = todo.splice(bi, 1)[0];
+      roads.push(road2(pt, joined[bj]));
+      lines.push(roadLine(pt, joined[bj]));
+      joined.push(pt);
+    }
+    parts.push(...roads, ...lines);
+    const labels = { "Village Center": [500, 400], Harbour: [500, 548], Residential: [140, 215], Farmland: [150, 28], Outskirts: [840, 28] };
+    for (const d of DISTRICTS) if (v.locations.some((l) => LOCATIONS[l].district === d) && labels[d]) parts.push(`<text x="${labels[d][0]}" y="${labels[d][1]}" class="vm-district">${esc(d)}</text>`);
+    parts.push(`<g class="vm-loc" data-leave="1"><title>Out to the island</title><path d="M${gate.x - 14} ${gate.y + 34} V${gate.y + 14} H${gate.x + 14} V${gate.y + 34}" fill="none" stroke="${INK2}" stroke-width="2.5"/><text x="${gate.x + 22}" y="${gate.y + 28}" class="vm-label" text-anchor="start">To the island \u2191</text></g>`);
+    for (const [l, pt] of layout) {
+      const def = LOCATIONS[l];
+      const open = isOpen(def, hour, market);
+      const here = p && !p.map && p.location === l;
+      const name = l === "tavern" ? v.tavernName : def.name;
+      const mins = p && !p.map && !here ? travelMinutes(p, p.location, l) : 0;
+      const ppl = o.tokens === false ? [] : peopleAt(state, l);
+      const tip = `${name}${open ? "" : " (closed)"}${mins ? ` \xB7 ${mins} min walk` : ""}${ppl.length ? ` \xB7 ${ppl.length} here` : ""}
+${def.description}`;
+      parts.push(`<g class="vm-loc ${open ? "" : "closed"} ${here ? "here" : ""}" ${here || o.interactive === false ? "" : `data-go="${l}"`}><title>${esc(tip)}</title>
+      <circle cx="${pt.x}" cy="${pt.y - 10}" r="34" fill="transparent"/>${icon(l, pt.x, pt.y, open || !night, r)}
+      <text x="${pt.x}" y="${pt.y + 16}" class="vm-label">${esc(name)}</text></g>`);
+      if (ppl.length) {
+        const known = ppl.filter(({ npc }) => npc.player.met).slice(0, 3);
+        const strangers = ppl.length - known.length;
+        known.forEach(({ npc }, i) => parts.push(`<g transform="translate(${pt.x + 18 + i * 13} ${pt.y - 44})" class="vm-token"><title>${esc(fullName(npc))}</title>${face({ seed: `npc:${npc.id}:${state.seed}`, sex: npc.sex, age: ageOf(npc, toDate(state.time).dayIndex), size: 18 })}</g>`));
+        if (strangers > 0) parts.push(`<g class="vm-token"><circle cx="${pt.x - 24}" cy="${pt.y - 36}" r="8" fill="#f6ecd6" stroke="${INK2}"/><text x="${pt.x - 24}" y="${pt.y - 32.5}" class="vm-count">${strangers}</text></g>`);
+      }
+      if (here) parts.push(`<g class="vm-you"><path d="M${pt.x} ${pt.y - 40} q-9 -12 0 -20 q9 8 0 20 z" fill="#9b2c22" stroke="${INK2}"/><circle cx="${pt.x}" cy="${pt.y - 52}" r="3" fill="#f1e4c6"/></g>`);
+    }
+    if (night) parts.push(`<rect width="${VW}" height="${VH}" fill="#14141f" opacity=".18" pointer-events="none"/>`);
+    parts.push(`<g transform="translate(950 205)" opacity=".8"><circle r="20" fill="none" stroke="${INK2}"/><path d="M0 -24 L5 0 L0 24 L-5 0 Z" fill="${INK2}"/><path d="M-24 0 L0 4 L24 0 L0 -4 Z" fill="#a8772a" stroke="${INK2}" stroke-width=".6"/><text y="-28" class="vm-label">N</text></g>`);
+    return `<svg class="village-map" viewBox="0 0 ${VW} ${VH}" style="max-height:${o.height ?? 560}px" xmlns="http://www.w3.org/2000/svg">${parts.join("")}
+    <rect x="1" y="1" width="${VW - 2}" height="${VH - 2}" fill="none" stroke="${INK2}" stroke-width="2"/></svg>`;
+  }
+
   // src/data/features.ts
   var FEATURES = {
     school: { name: "School", minLevel: 2, chance: 0.5, description: "Education: the best way to learn Literacy, Numeracy, Commerce.", professions: { teacher: 0.6 } },
@@ -16545,7 +16815,9 @@ ${e.stack ?? ""}` : String(e);
     </section>`;
     }).join("");
     const wild = AREA_TYPES[v.area].wildZones.map((z) => `<div class="loc closed"><div class="loc-head"><b>${esc(z.name)}</b><span class="tag">${esc(z.danger)} danger</span></div><div class="fine">${esc(z.note)}</div></div>`).join("");
-    return `<div class="village-grid">${districts}
+    return `<section class="panel"><h2>${esc(v.name)} <span class="fine">${canTravel ? "click a building to walk there" : ""}</span></h2>${villageMap(s2, { height: 640, interactive: canTravel })}</section>
+  <h2 class="mt">Directory</h2>
+  <div class="village-grid">${districts}
     <section class="district"><h2>The wilds</h2><p class="fine">Exploring the island comes in Milestone 4.</p>${wild}</section>
   </div>`;
   }
@@ -16670,106 +16942,12 @@ ${e.stack ?? ""}` : String(e);
     return `<section class="panel wide news-panel"><h2>News and gossip</h2>${html || "<p>Nothing yet.</p>"}</section>`;
   }
 
-  // src/ui/portrait.ts
-  function hash3(s2) {
-    let h = 2166136261;
-    for (let i = 0; i < s2.length; i++) {
-      h ^= s2.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return h >>> 0;
-  }
-  function picker(seed) {
-    let x = hash3(String(seed)) || 1;
-    return (n) => {
-      x ^= x << 13;
-      x ^= x >>> 17;
-      x ^= x << 5;
-      return (x >>> 0) % 1e5 / 1e5 * n;
-    };
-  }
-  var SKIN = ["#f1d2b0", "#e3b98f", "#cf9f73", "#b07f55", "#8d6142", "#6b4630"];
-  var HAIR = ["#1d1611", "#3a2619", "#5b3a22", "#7a4e2a", "#a5743c", "#c99a5a", "#8a3b22", "#2c2c34"];
-  var CLOTH = ["#24425b", "#5c3b2a", "#6a2e28", "#3d5a3a", "#4a4a5a", "#7a6236", "#2f3b3f"];
-  var INK = "#2a1f16";
-  function face(o) {
-    const r = picker(o.seed);
-    const pick = (a) => a[Math.floor(r(a.length))];
-    const sex = o.sex ?? (r(1) < 0.5 ? "m" : "f");
-    const age = o.age ?? 25;
-    const size = o.size ?? 56;
-    const skin = pick(SKIN);
-    let hair = pick(HAIR);
-    if (age > 55) hair = r(1) < 0.6 ? "#bdb7ab" : "#e6e1d6";
-    else if (age > 42 && r(1) < 0.4) hair = "#8f877a";
-    const cloth = pick(CLOTH);
-    const w = 15 + r(5), h = 19 + r(4);
-    const cx = 32, cy = 31;
-    const parts = [];
-    parts.push(`<path d="M6 64 Q10 ${50 + r(3)} 32 ${48 + r(2)} Q54 ${50 + r(3)} 58 64 Z" fill="${cloth}" stroke="${INK}" stroke-width="1"/>`);
-    parts.push(`<path d="M26 50 L32 56 L38 50" fill="none" stroke="${INK}" stroke-width=".8" opacity=".7"/>`);
-    parts.push(`<rect x="${cx - 5}" y="${cy + h - 6}" width="10" height="10" fill="${skin}" stroke="${INK}" stroke-width=".7"/>`);
-    const long = sex === "f" ? r(1) < 0.8 : r(1) < 0.12;
-    if (long) parts.push(`<path d="M${cx - w - 3} ${cy - 2} Q${cx - w - 6} ${cy + h + 6} ${cx - w + 2} ${cy + h + 8} L${cx + w - 2} ${cy + h + 8} Q${cx + w + 6} ${cy + h + 6} ${cx + w + 3} ${cy - 2} Z" fill="${hair}" stroke="${INK}" stroke-width=".8"/>`);
-    const jaw = sex === "m" ? 0.9 + r(0.25) : 0.75 + r(0.15);
-    parts.push(`<path d="M${cx - w} ${cy - 4} Q${cx - w} ${cy - h} ${cx} ${cy - h} Q${cx + w} ${cy - h} ${cx + w} ${cy - 4} Q${cx + w * jaw} ${cy + h * 0.75} ${cx} ${cy + h - 2} Q${cx - w * jaw} ${cy + h * 0.75} ${cx - w} ${cy - 4} Z" fill="${skin}" stroke="${INK}" stroke-width="1.1"/>`);
-    parts.push(`<ellipse cx="${cx - w}" cy="${cy}" rx="2.4" ry="3.6" fill="${skin}" stroke="${INK}" stroke-width=".8"/><ellipse cx="${cx + w}" cy="${cy}" rx="2.4" ry="3.6" fill="${skin}" stroke="${INK}" stroke-width=".8"/>`);
-    const ey = cy - 2 + r(2), ex = 6 + r(2);
-    const eyeKind = Math.floor(r(3));
-    for (const s2 of [-1, 1]) {
-      const x = cx + s2 * ex;
-      if (eyeKind === 0) parts.push(`<circle cx="${x}" cy="${ey}" r="1.4" fill="${INK}"/>`);
-      else if (eyeKind === 1) parts.push(`<path d="M${x - 2.4} ${ey} Q${x} ${ey - 1.8} ${x + 2.4} ${ey}" fill="none" stroke="${INK}" stroke-width="1.1"/><circle cx="${x}" cy="${ey - 0.2}" r=".9" fill="${INK}"/>`);
-      else parts.push(`<ellipse cx="${x}" cy="${ey}" rx="2" ry="1.3" fill="#fff8ea" stroke="${INK}" stroke-width=".7"/><circle cx="${x}" cy="${ey}" r=".9" fill="${INK}"/>`);
-      const tilt = (r(2) - 1) * 1.2;
-      parts.push(`<path d="M${x - 2.8} ${ey - 3.6 + s2 * tilt * 0.4} L${x + 2.8} ${ey - 3.6 - s2 * tilt * 0.4}" stroke="${hair === "#e6e1d6" ? "#8f877a" : hair}" stroke-width="${sex === "m" ? 1.5 : 1}" stroke-linecap="round"/>`);
-    }
-    const nl = 4 + r(3);
-    parts.push(`<path d="M${cx} ${ey + 1} L${cx - 1.5} ${ey + nl} L${cx + 0.5} ${ey + nl + 0.5}" fill="none" stroke="${INK}" stroke-width=".8" opacity=".8"/>`);
-    const my = ey + nl + 4 + r(1.5), mw = 3 + r(2.5), smile = r(2.4) - 0.8;
-    parts.push(`<path d="M${cx - mw} ${my} Q${cx} ${my + smile} ${cx + mw} ${my}" fill="none" stroke="${INK}" stroke-width="1"/>`);
-    if (age > 45) parts.push(`<path d="M${cx - ex - 4} ${ey + 2} l-2 1 M${cx + ex + 4} ${ey + 2} l2 1 M${cx - 4} ${cy - h + 7} h8" stroke="${INK}" stroke-width=".5" opacity=".6"/>`);
-    if (sex === "m" && age >= 18 && r(1) < 0.4) {
-      const bc = hair;
-      parts.push(`<path d="M${cx - w * jaw + 1} ${cy + 2} Q${cx - w * 0.6} ${cy + h + 3} ${cx} ${cy + h + 2} Q${cx + w * 0.6} ${cy + h + 3} ${cx + w * jaw - 1} ${cy + 2} Q${cx} ${my + 3} ${cx - w * jaw + 1} ${cy + 2} Z" fill="${bc}" stroke="${INK}" stroke-width=".7" opacity=".95"/>`);
-    }
-    const style = Math.floor(r(5));
-    if (style === 4 && age > 30 && sex === "m") {
-      parts.push(`<path d="M${cx - w + 1} ${cy - 6} Q${cx - w} ${cy - 12} ${cx - w + 4} ${cy - 13}" fill="none" stroke="${hair}" stroke-width="2.5"/><path d="M${cx + w - 1} ${cy - 6} Q${cx + w} ${cy - 12} ${cx + w - 4} ${cy - 13}" fill="none" stroke="${hair}" stroke-width="2.5"/>`);
-    } else if (style === 3) {
-      const band = pick(["#8e2b20", "#24425b", "#3d6334", "#a8772a"]);
-      parts.push(`<path d="M${cx - w - 1} ${cy - 7} Q${cx} ${cy - h - 7} ${cx + w + 1} ${cy - 7} Q${cx} ${cy - h + 2} ${cx - w - 1} ${cy - 7} Z" fill="${band}" stroke="${INK}" stroke-width=".9"/><path d="M${cx + w - 1} ${cy - 8} l6 4 l-2 4" fill="${band}" stroke="${INK}" stroke-width=".8"/>`);
-    } else if (style === 2) {
-      let d = `M${cx - w - 1} ${cy - 5}`;
-      for (let i = 0; i <= 6; i++) {
-        const x = cx - w + i * 2 * w / 6;
-        d += ` L${x - 2} ${cy - h - 2 - r(5)} L${x + 1} ${cy - h + 5}`;
-      }
-      d += ` L${cx + w + 1} ${cy - 5} Q${cx} ${cy - h + 1} ${cx - w - 1} ${cy - 5} Z`;
-      parts.push(`<path d="${d}" fill="${hair}" stroke="${INK}" stroke-width=".8"/>`);
-    } else {
-      const sweep = style === 1 ? 5 : -3;
-      parts.push(`<path d="M${cx - w - 1} ${cy - 3} Q${cx - w - 2} ${cy - h - 3} ${cx + sweep} ${cy - h - 3} Q${cx + w + 3} ${cy - h - 1} ${cx + w + 1} ${cy - 3} Q${cx + w - 2} ${cy - h + 6} ${cx + sweep} ${cy - h + 5} Q${cx - w + 3} ${cy - h + 7} ${cx - w - 1} ${cy - 3} Z" fill="${hair}" stroke="${INK}" stroke-width=".9"/>`);
-    }
-    if (r(1) < 0.12) {
-      const sx = cx + (r(1) < 0.5 ? -1 : 1) * (ex + 1);
-      parts.push(`<path d="M${sx - 2} ${ey - 5} L${sx + 2} ${ey + 4}" stroke="#8e2b20" stroke-width=".9" opacity=".8"/>`);
-    }
-    const ring = o.ring === "brass" ? "#a8772a" : o.ring === "red" ? "#8e2b20" : "#5c4a37";
-    return `<svg class="face" viewBox="0 0 64 64" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">${o.title ? `<title>${o.title}</title>` : ""}
-    <defs><clipPath id="fc${hash3(String(o.seed)) % 1e5}"><circle cx="32" cy="32" r="30"/></clipPath></defs>
-    <circle cx="32" cy="32" r="31" fill="#e8d6b0"/>
-    <g clip-path="url(#fc${hash3(String(o.seed)) % 1e5})">${parts.join("")}</g>
-    <circle cx="32" cy="32" r="30.5" fill="none" stroke="${ring}" stroke-width="${o.ring ? 2.4 : 1.2}"/>
-  </svg>`;
-  }
-
   // src/ui/scenes.ts
-  var INK2 = "#2a1f16";
+  var INK3 = "#2a1f16";
   var W2 = 720;
   var H = 150;
   var GROUND = 118;
-  function rnd(seed) {
+  function rnd2(seed) {
     let x = 2166136261;
     for (let i = 0; i < seed.length; i++) {
       x ^= seed.charCodeAt(i);
@@ -16825,14 +17003,14 @@ ${e.stack ?? ""}` : String(e);
   function house(x, w, h, roof, lit) {
     const y = GROUND - h;
     const win = lit ? "#f3c766" : "#d9c49a";
-    let s2 = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#e4d2ab" stroke="${INK2}" stroke-width="1.2"/>`;
-    s2 += `<path d="M${x - 5} ${y} L${x + w / 2} ${y - h * 0.55} L${x + w + 5} ${y} Z" fill="${roof}" stroke="${INK2}" stroke-width="1.2"/>`;
-    s2 += `<rect x="${x + w / 2 - 5}" y="${GROUND - 18}" width="10" height="18" fill="#7a5a3a" stroke="${INK2}"/>`;
-    if (w > 34) s2 += `<rect x="${x + 6}" y="${y + 8}" width="8" height="8" fill="${win}" stroke="${INK2}"/><rect x="${x + w - 14}" y="${y + 8}" width="8" height="8" fill="${win}" stroke="${INK2}"/>`;
+    let s2 = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#e4d2ab" stroke="${INK3}" stroke-width="1.2"/>`;
+    s2 += `<path d="M${x - 5} ${y} L${x + w / 2} ${y - h * 0.55} L${x + w + 5} ${y} Z" fill="${roof}" stroke="${INK3}" stroke-width="1.2"/>`;
+    s2 += `<rect x="${x + w / 2 - 5}" y="${GROUND - 18}" width="10" height="18" fill="#7a5a3a" stroke="${INK3}"/>`;
+    if (w > 34) s2 += `<rect x="${x + 6}" y="${y + 8}" width="8" height="8" fill="${win}" stroke="${INK3}"/><rect x="${x + w - 14}" y="${y + 8}" width="8" height="8" fill="${win}" stroke="${INK3}"/>`;
     return s2;
   }
   function tree(x, h, c2 = "#5d7a4a") {
-    return `<path d="M${x} ${GROUND} L${x} ${GROUND - h * 0.45}" stroke="${INK2}" stroke-width="2"/><ellipse cx="${x}" cy="${GROUND - h * 0.6}" rx="${h * 0.32}" ry="${h * 0.38}" fill="${c2}" stroke="${INK2}" stroke-width="1"/>`;
+    return `<path d="M${x} ${GROUND} L${x} ${GROUND - h * 0.45}" stroke="${INK3}" stroke-width="2"/><ellipse cx="${x}" cy="${GROUND - h * 0.6}" rx="${h * 0.32}" ry="${h * 0.38}" fill="${c2}" stroke="${INK3}" stroke-width="1"/>`;
   }
   function waves(y, n, r) {
     let s2 = "";
@@ -16843,19 +17021,19 @@ ${e.stack ?? ""}` : String(e);
     return s2;
   }
   function boat(x, y, sc, sail) {
-    return `<g transform="translate(${x} ${y}) scale(${sc})"><path d="M-30 0 L30 0 L22 12 L-22 12 Z" fill="#7a5a3a" stroke="${INK2}" stroke-width="1.2"/>
-    ${sail ? `<path d="M0 0 L0 -46" stroke="${INK2}" stroke-width="1.5"/><path d="M2 -44 Q22 -26 2 -6 Z" fill="#efe4cc" stroke="${INK2}"/>` : ""}</g>`;
+    return `<g transform="translate(${x} ${y}) scale(${sc})"><path d="M-30 0 L30 0 L22 12 L-22 12 Z" fill="#7a5a3a" stroke="${INK3}" stroke-width="1.2"/>
+    ${sail ? `<path d="M0 0 L0 -46" stroke="${INK3}" stroke-width="1.5"/><path d="M2 -44 Q22 -26 2 -6 Z" fill="#efe4cc" stroke="${INK3}"/>` : ""}</g>`;
   }
   function stall(x, c2) {
-    return `<rect x="${x}" y="${GROUND - 26}" width="46" height="26" fill="#d9c49a" stroke="${INK2}"/><path d="M${x - 4} ${GROUND - 26} L${x + 50} ${GROUND - 26} L${x + 46} ${GROUND - 38} L${x} ${GROUND - 38} Z" fill="${c2}" stroke="${INK2}"/>
-    <path d="M${x - 4} ${GROUND - 26} q6 6 11 0 q6 6 11 0 q6 6 11 0 q6 6 11 0 q6 6 10 0" fill="${c2}" stroke="${INK2}" stroke-width=".8"/>`;
+    return `<rect x="${x}" y="${GROUND - 26}" width="46" height="26" fill="#d9c49a" stroke="${INK3}"/><path d="M${x - 4} ${GROUND - 26} L${x + 50} ${GROUND - 26} L${x + 46} ${GROUND - 38} L${x} ${GROUND - 38} Z" fill="${c2}" stroke="${INK3}"/>
+    <path d="M${x - 4} ${GROUND - 26} q6 6 11 0 q6 6 11 0 q6 6 11 0 q6 6 11 0 q6 6 10 0" fill="${c2}" stroke="${INK3}" stroke-width=".8"/>`;
   }
   function person(x, c2, sc = 1) {
-    return `<g transform="translate(${x} ${GROUND}) scale(${sc})"><circle cx="0" cy="-24" r="4.5" fill="#d8b48a" stroke="${INK2}"/><path d="M-6 0 L-5 -18 Q0 -21 5 -18 L6 0 Z" fill="${c2}" stroke="${INK2}"/></g>`;
+    return `<g transform="translate(${x} ${GROUND}) scale(${sc})"><circle cx="0" cy="-24" r="4.5" fill="#d8b48a" stroke="${INK3}"/><path d="M-6 0 L-5 -18 Q0 -21 5 -18 L6 0 Z" fill="${c2}" stroke="${INK3}"/></g>`;
   }
   function sceneSvg(state, loc) {
     const kind = KIND[loc] ?? "street";
-    const r = rnd(`${state.village.name}:${loc}`);
+    const r = rnd2(`${state.village.name}:${loc}`);
     const hour = toDate(state.time).hour;
     const night = hour >= 21 || hour < 5;
     const dusk = !night && (hour >= 18 || hour < 7);
@@ -16863,11 +17041,11 @@ ${e.stack ?? ""}` : String(e);
     const parts = [];
     const sky = night ? "#3b3a48" : dusk ? "#e9c08a" : w === "Rain" || w === "Storm" ? "#cdc3ad" : w === "Fog" ? "#ddd5c2" : "#f1e4c6";
     parts.push(`<rect width="${W2}" height="${H}" fill="${sky}"/>`);
-    if (!night && w !== "Rain" && w !== "Storm" && w !== "Fog") parts.push(`<circle cx="${560 + r() * 100}" cy="${30 + (dusk ? 40 : 0)}" r="14" fill="none" stroke="${INK2}" stroke-width="1" opacity=".6"/>`);
+    if (!night && w !== "Rain" && w !== "Storm" && w !== "Fog") parts.push(`<circle cx="${560 + r() * 100}" cy="${30 + (dusk ? 40 : 0)}" r="14" fill="none" stroke="${INK3}" stroke-width="1" opacity=".6"/>`);
     if (night) for (let i = 0; i < 14; i++) parts.push(`<circle cx="${r() * W2}" cy="${r() * 60}" r=".9" fill="#f1e4c6" opacity=".8"/>`);
     for (let i = 0; i < 3; i++) {
       const x = r() * W2, y = 14 + r() * 30;
-      parts.push(`<path d="M${x} ${y} q12 -10 24 0 q10 -8 20 0 q8 6 -2 6 h-40 q-10 0 -2 -6z" fill="${night ? "#4a4858" : "#f7efdd"}" stroke="${INK2}" stroke-width=".7" opacity=".7"/>`);
+      parts.push(`<path d="M${x} ${y} q12 -10 24 0 q10 -8 20 0 q8 6 -2 6 h-40 q-10 0 -2 -6z" fill="${night ? "#4a4858" : "#f7efdd"}" stroke="${INK3}" stroke-width=".7" opacity=".7"/>`);
     }
     const lit = night || dusk;
     const roofs = ["#8e4a32", "#6a3b2a", "#7a6236", "#5c4a37"];
@@ -16875,15 +17053,15 @@ ${e.stack ?? ""}` : String(e);
       case "harbour":
       case "lighthouse": {
         parts.push(`<rect y="${GROUND - 20}" width="${W2}" height="${H - GROUND + 20}" fill="#a9b8b8"/>`, waves(GROUND - 16, 26, r));
-        parts.push(`<rect x="0" y="${GROUND - 6}" width="300" height="10" fill="#8a6a46" stroke="${INK2}"/>`);
-        for (let x = 10; x < 300; x += 28) parts.push(`<rect x="${x}" y="${GROUND + 4}" width="5" height="26" fill="#6a4e32" stroke="${INK2}" stroke-width=".7"/>`);
+        parts.push(`<rect x="0" y="${GROUND - 6}" width="300" height="10" fill="#8a6a46" stroke="${INK3}"/>`);
+        for (let x = 10; x < 300; x += 28) parts.push(`<rect x="${x}" y="${GROUND + 4}" width="5" height="26" fill="#6a4e32" stroke="${INK3}" stroke-width=".7"/>`);
         parts.push(boat(380 + r() * 60, GROUND - 4, 1.2, true), boat(520 + r() * 80, GROUND - 10, 0.8, r() > 0.4));
-        if (kind === "lighthouse") parts.push(`<path d="M630 ${GROUND - 8} L644 30 L664 30 L678 ${GROUND - 8} Z" fill="#efe4cc" stroke="${INK2}" stroke-width="1.3"/><path d="M634 90 h40 M639 66 h30 M642 46 h24" stroke="#8e2b20" stroke-width="5"/><rect x="644" y="18" width="20" height="12" fill="${lit ? "#f3c766" : "#d9c49a"}" stroke="${INK2}"/>`);
+        if (kind === "lighthouse") parts.push(`<path d="M630 ${GROUND - 8} L644 30 L664 30 L678 ${GROUND - 8} Z" fill="#efe4cc" stroke="${INK3}" stroke-width="1.3"/><path d="M634 90 h40 M639 66 h30 M642 46 h24" stroke="#8e2b20" stroke-width="5"/><rect x="644" y="18" width="20" height="12" fill="${lit ? "#f3c766" : "#d9c49a"}" stroke="${INK3}"/>`);
         else parts.push(house(40, 60, 40, roofs[1], lit), house(140, 50, 34, roofs[0], lit));
-        if (loc === "marinePost") parts.push(`<path d="M240 ${GROUND - 6} L240 40" stroke="${INK2}" stroke-width="2"/><rect x="241" y="40" width="30" height="18" fill="#24425b" stroke="${INK2}"/><path d="M248 49 h16" stroke="#efe4cc" stroke-width="2"/>`);
+        if (loc === "marinePost") parts.push(`<path d="M240 ${GROUND - 6} L240 40" stroke="${INK3}" stroke-width="2"/><rect x="241" y="40" width="30" height="18" fill="#24425b" stroke="${INK3}"/><path d="M248 49 h16" stroke="#efe4cc" stroke-width="2"/>`);
         for (let i = 0; i < 3; i++) {
           const x = 300 + r() * 380, y = 30 + r() * 40;
-          parts.push(`<path d="M${x} ${y} q4 -4 8 0 q4 -4 8 0" fill="none" stroke="${INK2}" stroke-width="1"/>`);
+          parts.push(`<path d="M${x} ${y} q4 -4 8 0 q4 -4 8 0" fill="none" stroke="${INK3}" stroke-width="1"/>`);
         }
         break;
       }
@@ -16892,15 +17070,15 @@ ${e.stack ?? ""}` : String(e);
         parts.push(house(10, 70, 52, roofs[0], lit), house(600, 80, 56, roofs[2], lit));
         const cols = ["#8e2b20", "#24425b", "#a8772a", "#3d6334", "#7a4e2a"];
         for (let x = 110; x < 560; x += 70 + r() * 20) parts.push(stall(x, cols[Math.floor(r() * cols.length)]));
-        if (loc === "square") parts.push(`<ellipse cx="360" cy="${GROUND + 6}" rx="40" ry="8" fill="#9aa9a9" stroke="${INK2}"/><rect x="350" y="${GROUND - 30}" width="20" height="30" fill="#bdb09a" stroke="${INK2}"/>`);
+        if (loc === "square") parts.push(`<ellipse cx="360" cy="${GROUND + 6}" rx="40" ry="8" fill="#9aa9a9" stroke="${INK3}"/><rect x="350" y="${GROUND - 30}" width="20" height="30" fill="#bdb09a" stroke="${INK3}"/>`);
         if (!night) for (let i = 0; i < 6; i++) parts.push(person(100 + r() * 520, cols[Math.floor(r() * cols.length)], 0.9 + r() * 0.3));
         break;
       }
       case "tavern": {
         parts.push(`<rect y="${GROUND}" width="${W2}" height="${H - GROUND}" fill="#cbb48a"/>`, house(40, 60, 46, roofs[1], lit));
-        parts.push(`<rect x="220" y="${GROUND - 72}" width="260" height="72" fill="#d4bd93" stroke="${INK2}" stroke-width="1.4"/><path d="M210 ${GROUND - 72} L350 ${GROUND - 112} L490 ${GROUND - 72} Z" fill="${roofs[0]}" stroke="${INK2}" stroke-width="1.4"/>`);
-        for (const x of [240, 290, 400, 450]) parts.push(`<rect x="${x}" y="${GROUND - 56}" width="22" height="18" fill="${lit ? "#f3c766" : "#d9c49a"}" stroke="${INK2}"/>`);
-        parts.push(`<rect x="336" y="${GROUND - 34}" width="28" height="34" fill="#6a4e32" stroke="${INK2}"/><path d="M490 ${GROUND - 70} h30" stroke="${INK2}" stroke-width="2"/><rect x="500" y="${GROUND - 68}" width="34" height="22" fill="#a8772a" stroke="${INK2}"/><path d="M509 ${GROUND - 62} q8 10 16 0" stroke="${INK2}" fill="none"/>`);
+        parts.push(`<rect x="220" y="${GROUND - 72}" width="260" height="72" fill="#d4bd93" stroke="${INK3}" stroke-width="1.4"/><path d="M210 ${GROUND - 72} L350 ${GROUND - 112} L490 ${GROUND - 72} Z" fill="${roofs[0]}" stroke="${INK3}" stroke-width="1.4"/>`);
+        for (const x of [240, 290, 400, 450]) parts.push(`<rect x="${x}" y="${GROUND - 56}" width="22" height="18" fill="${lit ? "#f3c766" : "#d9c49a"}" stroke="${INK3}"/>`);
+        parts.push(`<rect x="336" y="${GROUND - 34}" width="28" height="34" fill="#6a4e32" stroke="${INK3}"/><path d="M490 ${GROUND - 70} h30" stroke="${INK3}" stroke-width="2"/><rect x="500" y="${GROUND - 68}" width="34" height="22" fill="#a8772a" stroke="${INK3}"/><path d="M509 ${GROUND - 62} q8 10 16 0" stroke="${INK3}" fill="none"/>`);
         parts.push(house(580, 70, 40, roofs[2], lit));
         if (lit) parts.push(person(300, "#5c3b2a"), person(420, "#24425b", 0.95));
         break;
@@ -16910,37 +17088,37 @@ ${e.stack ?? ""}` : String(e);
         parts.push(`<rect y="${GROUND}" width="${W2}" height="${H - GROUND}" fill="${dark ? "#9c8a6a" : "#cbb48a"}"/>`);
         for (let x = 0; x < W2; x += 54 + r() * 20) parts.push(house(x, 44 + r() * 10, 50 + r() * 30, roofs[Math.floor(r() * roofs.length)], lit && r() > 0.4));
         if (dark) parts.push(`<rect width="${W2}" height="${H}" fill="#2a1f16" opacity=".28"/>`);
-        if (loc === "blackMarket") for (const x of [180, 360, 540]) parts.push(`<path d="M${x} ${GROUND - 60} v14" stroke="${INK2}"/><circle cx="${x}" cy="${GROUND - 42}" r="5" fill="#f3c766" stroke="${INK2}"/>`);
+        if (loc === "blackMarket") for (const x of [180, 360, 540]) parts.push(`<path d="M${x} ${GROUND - 60} v14" stroke="${INK3}"/><circle cx="${x}" cy="${GROUND - 42}" r="5" fill="#f3c766" stroke="${INK3}"/>`);
         break;
       }
       case "hall": {
         parts.push(`<rect y="${GROUND}" width="${W2}" height="${H - GROUND}" fill="#cbb48a"/>`, house(30, 60, 44, roofs[0], lit), house(620, 70, 40, roofs[1], lit));
-        parts.push(`<rect x="220" y="${GROUND - 80}" width="280" height="80" fill="#e4d2ab" stroke="${INK2}" stroke-width="1.5"/><path d="M205 ${GROUND - 80} L360 ${GROUND - 120} L515 ${GROUND - 80} Z" fill="#bfae8e" stroke="${INK2}" stroke-width="1.5"/>`);
-        for (let x = 236; x < 500; x += 36) parts.push(`<rect x="${x}" y="${GROUND - 74}" width="10" height="74" fill="#f1e4c6" stroke="${INK2}"/>`);
-        parts.push(`<rect x="200" y="${GROUND - 6}" width="320" height="6" fill="#bdb09a" stroke="${INK2}"/>`);
+        parts.push(`<rect x="220" y="${GROUND - 80}" width="280" height="80" fill="#e4d2ab" stroke="${INK3}" stroke-width="1.5"/><path d="M205 ${GROUND - 80} L360 ${GROUND - 120} L515 ${GROUND - 80} Z" fill="#bfae8e" stroke="${INK3}" stroke-width="1.5"/>`);
+        for (let x = 236; x < 500; x += 36) parts.push(`<rect x="${x}" y="${GROUND - 74}" width="10" height="74" fill="#f1e4c6" stroke="${INK3}"/>`);
+        parts.push(`<rect x="200" y="${GROUND - 6}" width="320" height="6" fill="#bdb09a" stroke="${INK3}"/>`);
         break;
       }
       case "fields": {
         parts.push(`<rect y="${GROUND - 10}" width="${W2}" height="${H - GROUND + 10}" fill="#c7b46a"/>`);
         for (let y = GROUND - 4; y < H; y += 7) parts.push(`<path d="M0 ${y} Q360 ${y - 4} ${W2} ${y}" fill="none" stroke="#8a7a3a" stroke-width=".8"/>`);
         parts.push(house(60, 60, 40, roofs[0], lit));
-        if (loc === "mill") parts.push(`<path d="M480 ${GROUND - 4} L492 40 L516 40 L528 ${GROUND - 4} Z" fill="#e4d2ab" stroke="${INK2}" stroke-width="1.3"/><g transform="translate(504 44)">${[0, 90, 180, 270].map((a) => `<rect x="-3" y="-44" width="6" height="40" transform="rotate(${a + 20})" fill="#efe4cc" stroke="${INK2}"/>`).join("")}</g>`);
+        if (loc === "mill") parts.push(`<path d="M480 ${GROUND - 4} L492 40 L516 40 L528 ${GROUND - 4} Z" fill="#e4d2ab" stroke="${INK3}" stroke-width="1.3"/><g transform="translate(504 44)">${[0, 90, 180, 270].map((a) => `<rect x="-3" y="-44" width="6" height="40" transform="rotate(${a + 20})" fill="#efe4cc" stroke="${INK3}"/>`).join("")}</g>`);
         else if (loc === "orchard") for (let x = 220; x < 700; x += 50) parts.push(tree(x + r() * 10, 44 + r() * 14, "#6f8a4a"));
-        else parts.push(`<rect x="420" y="${GROUND - 50}" width="70" height="50" fill="#b08a5a" stroke="${INK2}"/><path d="M412 ${GROUND - 50} L455 ${GROUND - 80} L498 ${GROUND - 50} Z" fill="#8e4a32" stroke="${INK2}"/>`, tree(620, 60), tree(680, 50));
+        else parts.push(`<rect x="420" y="${GROUND - 50}" width="70" height="50" fill="#b08a5a" stroke="${INK3}"/><path d="M412 ${GROUND - 50} L455 ${GROUND - 80} L498 ${GROUND - 50} Z" fill="#8e4a32" stroke="${INK3}"/>`, tree(620, 60), tree(680, 50));
         break;
       }
       case "woods": {
         parts.push(`<rect y="${GROUND}" width="${W2}" height="${H - GROUND}" fill="#a9a074"/>`);
         for (let x = 0; x < W2; x += 30 + r() * 30) parts.push(tree(x, 50 + r() * 40, r() > 0.5 ? "#4f6a40" : "#5d7a4a"));
-        if (loc === "woodcutters") for (let i = 0; i < 4; i++) parts.push(`<ellipse cx="${300 + i * 22}" cy="${GROUND - 6}" rx="11" ry="6" fill="#a37a4a" stroke="${INK2}"/>`);
+        if (loc === "woodcutters") for (let i = 0; i < 4; i++) parts.push(`<ellipse cx="${300 + i * 22}" cy="${GROUND - 6}" rx="11" ry="6" fill="#a37a4a" stroke="${INK3}"/>`);
         if (loc === "shrine") parts.push(`<path d="M320 ${GROUND} V60 M400 ${GROUND} V60" stroke="#8e2b20" stroke-width="7"/><path d="M304 58 Q360 48 416 58" stroke="#8e2b20" stroke-width="8" fill="none"/><path d="M314 72 H406" stroke="#8e2b20" stroke-width="5"/>`);
         if (loc === "tannery") parts.push(house(300, 90, 46, roofs[2], lit));
         break;
       }
       case "yard": {
         parts.push(`<rect y="${GROUND}" width="${W2}" height="${H - GROUND}" fill="#bba67a"/>`);
-        for (let x = 0; x < W2; x += 12) parts.push(`<path d="M${x} ${GROUND} V${GROUND - 34} l4 -6 l4 6 V${GROUND}" fill="#9a7a50" stroke="${INK2}" stroke-width=".7"/>`);
-        for (const x of [220, 330, 440]) parts.push(`<path d="M${x} ${GROUND} V${GROUND - 44} M${x - 14} ${GROUND - 34} H${x + 14}" stroke="${INK2}" stroke-width="3"/><circle cx="${x}" cy="${GROUND - 50}" r="7" fill="#d9c49a" stroke="${INK2}"/>`);
+        for (let x = 0; x < W2; x += 12) parts.push(`<path d="M${x} ${GROUND} V${GROUND - 34} l4 -6 l4 6 V${GROUND}" fill="#9a7a50" stroke="${INK3}" stroke-width=".7"/>`);
+        for (const x of [220, 330, 440]) parts.push(`<path d="M${x} ${GROUND} V${GROUND - 44} M${x - 14} ${GROUND - 34} H${x + 14}" stroke="${INK3}" stroke-width="3"/><circle cx="${x}" cy="${GROUND - 50}" r="7" fill="#d9c49a" stroke="${INK3}"/>`);
         if (!night) parts.push(person(270, "#24425b"), person(390, "#6a2e28"));
         break;
       }
@@ -16948,20 +17126,20 @@ ${e.stack ?? ""}` : String(e);
         parts.push(`<rect y="${GROUND - 6}" width="${W2}" height="${H - GROUND + 6}" fill="#a9a074"/>`, tree(90, 80, "#4f5a40"), tree(640, 70, "#4f5a40"));
         for (let i = 0; i < 9; i++) {
           const x = 170 + i * 50 + r() * 10, h = 18 + r() * 14;
-          parts.push(`<path d="M${x} ${GROUND + 4} V${GROUND - h} q8 -10 16 0 V${GROUND + 4} Z" fill="#c9c2b0" stroke="${INK2}"/>`);
+          parts.push(`<path d="M${x} ${GROUND + 4} V${GROUND - h} q8 -10 16 0 V${GROUND + 4} Z" fill="#c9c2b0" stroke="${INK3}"/>`);
         }
         break;
       }
       case "mine": {
-        parts.push(`<path d="M0 ${GROUND} L180 30 L360 60 L520 20 L${W2} ${GROUND} Z" fill="#9c8a6a" stroke="${INK2}" stroke-width="1.3"/><rect y="${GROUND}" width="${W2}" height="${H - GROUND}" fill="#8a7a5a"/>`);
-        parts.push(`<path d="M320 ${GROUND} V${GROUND - 40} Q350 ${GROUND - 62} 380 ${GROUND - 40} V${GROUND} Z" fill="#2a1f16" stroke="${INK2}"/><path d="M312 ${GROUND - 42} H388" stroke="#6a4e32" stroke-width="6"/>`);
-        parts.push(`<path d="M420 ${GROUND + 10} L560 ${GROUND + 10}" stroke="${INK2}" stroke-width="2"/><rect x="450" y="${GROUND - 8}" width="34" height="18" fill="#6a4e32" stroke="${INK2}"/>`);
+        parts.push(`<path d="M0 ${GROUND} L180 30 L360 60 L520 20 L${W2} ${GROUND} Z" fill="#9c8a6a" stroke="${INK3}" stroke-width="1.3"/><rect y="${GROUND}" width="${W2}" height="${H - GROUND}" fill="#8a7a5a"/>`);
+        parts.push(`<path d="M320 ${GROUND} V${GROUND - 40} Q350 ${GROUND - 62} 380 ${GROUND - 40} V${GROUND} Z" fill="#2a1f16" stroke="${INK3}"/><path d="M312 ${GROUND - 42} H388" stroke="#6a4e32" stroke-width="6"/>`);
+        parts.push(`<path d="M420 ${GROUND + 10} L560 ${GROUND + 10}" stroke="${INK3}" stroke-width="2"/><rect x="450" y="${GROUND - 8}" width="34" height="18" fill="#6a4e32" stroke="${INK3}"/>`);
         break;
       }
       default: {
         parts.push(`<rect y="${GROUND}" width="${W2}" height="${H - GROUND}" fill="#cbb48a"/>`);
         for (let x = 10; x < W2; x += 90 + r() * 30) parts.push(house(x, 60 + r() * 20, 40 + r() * 24, roofs[Math.floor(r() * roofs.length)], lit));
-        if (loc === "smithy") parts.push(`<path d="M300 30 q-10 -10 0 -18 q10 -8 0 -16" fill="none" stroke="#6b5843" stroke-width="3" opacity=".5"/><path d="M330 ${GROUND} v-14 h-14 v-8 h40 v8 h-14 v14 z" fill="#4a4a5a" stroke="${INK2}"/>`);
+        if (loc === "smithy") parts.push(`<path d="M300 30 q-10 -10 0 -18 q10 -8 0 -16" fill="none" stroke="#6b5843" stroke-width="3" opacity=".5"/><path d="M330 ${GROUND} v-14 h-14 v-8 h40 v8 h-14 v14 z" fill="#4a4a5a" stroke="${INK3}"/>`);
         if (!night) for (let i = 0; i < 3; i++) parts.push(person(60 + r() * 600, "#5c3b2a"));
       }
     }
@@ -16972,7 +17150,7 @@ ${e.stack ?? ""}` : String(e);
     if (w === "Fog") parts.push(`<rect width="${W2}" height="${H}" fill="#efe9dc" opacity=".45"/>`);
     if (night) parts.push(`<rect width="${W2}" height="${H}" fill="#14141f" opacity=".35"/>`);
     return `<svg class="scene" viewBox="0 0 ${W2} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${parts.join("")}
-    <rect x="1" y="1" width="${W2 - 2}" height="${H - 2}" fill="none" stroke="${INK2}" stroke-width="2"/></svg>`;
+    <rect x="1" y="1" width="${W2 - 2}" height="${H - 2}" fill="none" stroke="${INK3}" stroke-width="2"/></svg>`;
   }
 
   // src/ui/people-panels.ts
@@ -18033,8 +18211,9 @@ ${e.stack ?? ""}` : String(e);
       ${peopleHtml}
       ${shop ? shopPanel(s2, p, shop, open) : ""}
       <section class="panel">
-        <h2>Go somewhere</h2>
-        ${travelList(s2)}
+        <h2>The village <span class="fine">click a building to walk there; the gate at the top leads out to the island</span></h2>
+        ${villageMap(s2, { height: 470 })}
+        <details class="fine"><summary>Places as a list</summary>${travelList(s2)}</details>
       </section>
     </div>`;
   }
@@ -18289,7 +18468,7 @@ ${e.stack ?? ""}` : String(e);
     root().innerHTML = `
     <main class="title">
       <h1>Grand Line</h1>
-      <p class="sub">A life at sea starts on a small island. v${esc("0.8.1")}</p>
+      <p class="sub">A life at sea starts on a small island. v${esc("0.8.2")}</p>
       ${hasGame ? `<button id="continue" class="primary">Continue: ${esc(app.state?.player ? `${app.state.player.name}, ` : "")}${esc(app.state?.village.name ?? "")}</button>` : ""}
       <button id="new" class="${hasGame ? "" : "primary"}">New village</button>
       <button id="import">Import save</button>

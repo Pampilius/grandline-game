@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.8.1, Milestone 9 "New look" in progress: part 1 of 5 done)_
+_Last updated: 2026-12-18 (v0.8.2, Milestone 9 "New look" in progress: parts 1–2 of 5 done)_
 
 ## Where things stand
 - **Milestones 1–8 are done (Phase 1 complete).** M8, leaving: vessels and the boat shed, crew,
@@ -27,8 +27,10 @@ _Last updated: 2026-12-18 (v0.8.1, Milestone 9 "New look" in progress: part 1 of
 `docs/design/sources/voice-and-answers/2026-12-19 map, time and UI feedback.md`). Nautical chart & logbook
 style, PC with mouse and keyboard, game rules untouched. Part 1 done (v0.8.1): `src/styles.css` rewritten,
 `src/ui/portrait.ts` (faces), `src/ui/scenes.ts` (scene cards), ship's log + hotkeys + clock dial in
-`main-screen.ts`, slower speeds in `app.ts`. Next: part 2, the village as a drawn map (click buildings,
-people as tokens); then context menus, the bigger island chart (canvas, zoom, drag), and map time pacing.
+`main-screen.ts`, slower speeds in `app.ts`. Part 2 (v0.8.2): `src/ui/village-map.ts` (the village chart:
+layout slots per district, lanes as a nearest-neighbour tree, tokens). Next: part 3, context menus on
+places and people instead of long button lists; then the bigger island chart (canvas, zoom, drag) and
+map time pacing.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch

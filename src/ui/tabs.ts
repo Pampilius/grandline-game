@@ -1,3 +1,4 @@
+import { villageMap } from "./village-map";
 // Tab contents for the main screen. Pure functions: state in, HTML out.
 import { AREA_TYPES } from "../data/areaTypes";
 import { CLASS_IDS, CLASS_INFO, NEED_IDS, NEEDS } from "../data/classes";
@@ -42,7 +43,9 @@ export function villageTab(s: GameState, canTravel = false): string {
   }).join("");
   const wild = AREA_TYPES[v.area].wildZones.map((z) =>
     `<div class="loc closed"><div class="loc-head"><b>${esc(z.name)}</b><span class="tag">${esc(z.danger)} danger</span></div><div class="fine">${esc(z.note)}</div></div>`).join("");
-  return `<div class="village-grid">${districts}
+  return `<section class="panel"><h2>${esc(v.name)} <span class="fine">${canTravel ? "click a building to walk there" : ""}</span></h2>${villageMap(s, { height: 640, interactive: canTravel })}</section>
+  <h2 class="mt">Directory</h2>
+  <div class="village-grid">${districts}
     <section class="district"><h2>The wilds</h2><p class="fine">Exploring the island comes in Milestone 4.</p>${wild}</section>
   </div>`;
 }
