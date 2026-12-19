@@ -34,6 +34,11 @@
 | 16 | [Open questions](16-open-questions.md) | What's still undecided |
 
 ## Decision log (most recent first)
+**2026-12-19 (Zohaib, after playing v0.8.0)** — the map is too small (the island and how it's drawn), time
+passes too fast, and the UI looks too much like his other game. Chosen: nautical chart & logbook style;
+much slower clock with auto-pause; PC (mouse + keyboard). Claude's plan, not objected to: village as a
+drawn map, context menus instead of button lists, hotkeys, scene cards, generated faces. → Milestone 9.
+
 **2026-12-18 (Milestone 8 build, Claude's calls — Zohaib can overrule)**
 - Ship prices follow the confirmed "300–500 days of work" target rather than the 12–25 g in design 15 §1 (which is more than a whole village's coin): rowboat ~900 b, sloop ~8,000 b, small ship ~36,000 b. Full M8 rules are in design 15 §5.
 - Leaving on a sloop counts as finishing Phase 1 (it can reach nearby islands); a rowboat can't leave.

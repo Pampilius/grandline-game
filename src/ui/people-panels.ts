@@ -1,3 +1,4 @@
+import { face } from "./portrait";
 import { crewPanel } from "./sea-ui";
 import { app } from "./app";
 import { dismiss, MAX_FOLLOWERS, type Order, payWages, seaHint, setOrder } from "../systems/people/followers";
@@ -55,6 +56,7 @@ export function peopleHere(state: GameState): string {
     <h2>People here <span class="fine">(${here.length})</span></h2>
     <div class="people-here">${here.map(({ npc, w }) => `
       <button class="person ${w.doing === "sleeping" ? "dim" : ""}" data-talk="${npc.id}">
+        ${face({ seed: `npc:${npc.id}:${state.seed}`, sex: npc.sex, age: ageOf(npc, toDate(state.time).dayIndex), size: 44, ring: npc.player.closeness >= 55 ? "brass" : undefined })}
         <b>${esc(displayName(state, npc))}</b>
         <span class="fine">${esc(doingText(w))}${npc.player.quest?.status === "offered" ? " · <span class=\"warn-text\">wants a favour</span>" : ""}</span>
         ${knows(npc) && npc.player.met ? levelTag(npc) : ""}
@@ -103,7 +105,8 @@ export function conversationPanel(state: GameState, view: TalkView): string {
   const gap = npcTier(n) - playerTier(p);
   return `<div class="modal-back"><section class="panel talk">
     <header class="talk-head">
-      <div><h2>${esc(displayName(state, n))}</h2>
+      ${face({ seed: `npc:${n.id}:${state.seed}`, sex: n.sex, age: ageOf(n, toDate(state.time).dayIndex), size: 84, ring: n.player.closeness >= 55 ? "brass" : "ink" })}
+      <div style="flex:1"><h2>${esc(displayName(state, n))}</h2>
         <p class="fine">${esc(jobName(n))} · ${ageOf(n, toDate(state.time).dayIndex)} years · ${esc(TIER_NAMES[npcTier(n)] ?? "")}${gap >= 1 ? ` <span class="warn-text">(${gap} tier${gap > 1 ? "s" : ""} above you)</span>` : ""} · ${w ? esc(doingText(w)) : ""}</p>
         ${n.player.met ? `<p>${levelTag(n)} ${bar((n.player.closeness + 100) / 200, `${n.player.closeness.toFixed(1)}`)} <span class="fine">${n.player.closeness.toFixed(1)}</span></p>` : ""}
         ${facts.length ? `<p class="fine">${esc(facts.join(" · "))}</p>` : ""}

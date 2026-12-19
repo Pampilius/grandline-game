@@ -32,6 +32,9 @@ def check(cond: bool, msg: str) -> None:
         raise AssertionError(msg)
 
 
+DEATHS = [0]
+
+
 def settle(page) -> None:
     """Deal with whatever the island threw at us (pop-ups, encounters, fights, capture, death)."""
     for _ in range(200):
@@ -52,6 +55,10 @@ def settle(page) -> None:
         elif page.locator("[data-captive]").count():
             page.click('[data-captive="work"]')
         elif page.locator("#death-load").count():
+            # Loading the last save can land you back in the same losing fight; don't loop on it.
+            DEATHS[0] += 1
+            if DEATHS[0] > 2:
+                break
             page.click("#death-load")
             page.wait_for_timeout(300)
         else:
@@ -339,6 +346,7 @@ with sync_playwright() as p:
         page.click("#debug")
         page.click("#dbg-follow")
         page.click("#dbg-gear")
+        page.click("#dbg-heal")
         page.click("#dbg-bandits")
         page.click("#debug")
         for _ in range(40):

@@ -14,8 +14,9 @@ import { showError, toast } from "./dom";
 
 export type Speed = 0 | 1 | 2 | 3;
 /** Game minutes per 100 ms tick at each speed. */
-const MINUTES_PER_TICK: Record<Speed, number> = { 0: 0, 1: 2, 2: 10, 3: 60 };
-export const SPEED_LABELS: Record<Speed, string> = { 0: "Paused", 1: "Slow", 2: "Normal", 3: "Fast" };
+/** Game minutes per real tick (a tick is 100 ms): slow 5 min/s, normal 20 min/s, fast 100 min/s. */
+const MINUTES_PER_TICK: Record<Speed, number> = { 0: 0, 1: 0.5, 2: 2, 3: 10 };
+export const SPEED_LABELS: Record<Speed, string> = { 0: "Paused (Space)", 1: "Slow: 5 minutes a second (1)", 2: "Normal: 20 minutes a second (2)", 3: "Fast: 100 minutes a second (3)" };
 
 export interface Screen {
   /** Full redraw. */
@@ -182,9 +183,15 @@ class App {
     this.screen?.render();
   }
 
+  private carry = 0;
+
   private tick(): void {
     try {
-      this.advanceBy(MINUTES_PER_TICK[this.speed]);
+      this.carry += MINUTES_PER_TICK[this.speed];
+      if (this.carry < 1) return;
+      const m = Math.floor(this.carry);
+      this.carry -= m;
+      this.advanceBy(m);
     } catch (e) {
       this.setSpeed(0);
       showError(e);

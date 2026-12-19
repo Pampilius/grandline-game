@@ -1,3 +1,5 @@
+import { face } from "./portrait";
+import { sceneSvg } from "./scenes";
 import { suspicionSigns } from "../systems/crime/crime";
 import { activeBuffs } from "../systems/growth/boosters";
 // Player-facing panels: the "You" sidebar, the Here tab (actions, shop, jobs), the Character
@@ -38,8 +40,8 @@ export function youSidebar(s: GameState): string {
   const hp = healthFraction(p, s.time);
   return `
     <aside class="you panel">
-      <h2>${esc(p.name)}</h2>
-      <p class="fine">${ageYears(p, s.time)} years old · ${esc(BACKGROUNDS[p.background].name)}</p>
+      <div class="captain">${face({ seed: `player:${p.name}:${s.seed}`, age: ageYears(p, s.time), ring: "brass", size: 64 })}
+        <div><h2>${esc(p.name)}</h2><p class="fine" style="margin:0">${ageYears(p, s.time)} years old · ${esc(BACKGROUNDS[p.background].name)}</p></div></div>
       <dl class="facts tight">
         <dt>Money</dt><dd><b>${money(p.money)}</b>${s.money?.deposit >= 1 ? ` <span class="fine">+${Math.floor(s.money.deposit)} saved</span>` : ""}${s.money?.loans.length ? ` <span class="fine bad">owes ${Math.ceil(s.money.loans.reduce((a, l) => a + l.owed, 0))}</span>` : ""}</dd>
         <dt>Where</dt><dd>${p.map ? `Out on the island (${esc(TERRAIN[terrainAt(s.island, p.map.x, p.map.y)].name.toLowerCase())})` : esc(locName(s, p.location))}</dd>
@@ -79,7 +81,8 @@ export function hereTab(s: GameState, lastMessages: string[], peopleHtml = "", r
   return `
     <div class="here">
       <section class="panel">
-        <h2>${esc(locName(s, p.location))} <span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></h2>
+        ${sceneSvg(s, p.location)}
+        <div class="place-head"><h2>${esc(locName(s, p.location))} <span class="tag ${open ? "good" : ""}">${open ? "Open" : "Closed"}</span></h2><span class="fine">${esc(def.district)}</span></div>
         <p class="fine">${esc(def.description)}</p>
         ${lastMessages.length ? `<div class="msgs">${lastMessages.map((m) => `<p>${esc(m)}</p>`).join("")}</div>` : ""}
         <p class="fine repeat">Do it: ${[1, 3, 6].map((n) => `<button class="mini ${repeat === n ? "primary" : ""}" data-repeat="${n}">${n === 1 ? "once" : `${n} times`}</button>`).join(" ")} <span>(stops by itself if you get hurt, hungry, exhausted, or something happens)</span></p>

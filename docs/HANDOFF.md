@@ -1,6 +1,6 @@
 # Handoff — current state
 
-_Last updated: 2026-12-18 (v0.8.0, Milestone 8 done: Phase 1 complete)_
+_Last updated: 2026-12-18 (v0.8.1, Milestone 9 "New look" in progress: part 1 of 5 done)_
 
 ## Where things stand
 - **Milestones 1–8 are done (Phase 1 complete).** M8, leaving: vessels and the boat shed, crew,
@@ -23,14 +23,12 @@ _Last updated: 2026-12-18 (v0.8.0, Milestone 8 done: Phase 1 complete)_
   kid in `tests/player.test.ts`, the explorer bot in `tests/island.test.ts`.
 
 ## Next step
-**Phase 1 is complete.** The roadmap has nothing after M8 yet. Ask Zohaib what's next. Likely options:
-- **Balance and polish of Phase 1** from his playtesting (ship prices, how hard each route is, crime and
-  building numbers).
-- **Phase 2, the sea** (design not written yet): sailing between islands, the world sim, bounties.
-  Saves already keep the departed state (`state.sea.departed`) for it.
-- Smaller Phase 1 gaps on the watch list below (gossip that lies, groups raiding the village).
-Design for M8 is in design 15 §5; code in `src/systems/sea/` (`ships.ts`, `rowing.ts`, `shipwright.ts`,
-`heist.ts`) and `src/ui/sea-ui.ts`.
+**Milestone 9 — New look** (`docs/ROADMAP.md`; Zohaib's words in
+`docs/design/sources/voice-and-answers/2026-12-19 map, time and UI feedback.md`). Nautical chart & logbook
+style, PC with mouse and keyboard, game rules untouched. Part 1 done (v0.8.1): `src/styles.css` rewritten,
+`src/ui/portrait.ts` (faces), `src/ui/scenes.ts` (scene cards), ship's log + hotkeys + clock dial in
+`main-screen.ts`, slower speeds in `app.ts`. Next: part 2, the village as a drawn map (click buildings,
+people as tokens); then context menus, the bigger island chart (canvas, zoom, drag), and map time pacing.
 
 ## Known issues / watch list
 - Balance is first-pass: the wilds are very deadly for a fresh kid at night (by design) — watch
@@ -42,9 +40,10 @@ Design for M8 is in design 15 §5; code in `src/systems/sea/` (`ships.ts`, `rowi
 - Followers only exist on the island map; they don't help in the village or in jail.
 - Ship prices are first-pass (design 15 §5): tune in `src/data/ships.ts`. Steal odds, pirate visit
   rates and the take-by-force fight are first-pass too (`src/systems/sea/heist.ts`).
-- The smoke test very occasionally failed or froze around the island walk (1 in ~10 runs; it never
-  happened in 22 traced runs, and a node fuzz of the same walk found nothing slow). It now has a 240 s
-  watchdog and saves `FAIL.png` plus the screen's text when it fails, so the next failure says where.
+- The smoke test's old flakiness was found (v0.8.1): when the kid died in the bandit fight, "load last
+  save" put them back into the same losing fight, and the script looped. It now heals before the
+  fight and stops after two deaths. It also has a 240 s watchdog and saves `FAIL.png` and the
+  screen's text when it fails.
 - The pirates who lose their ship don't come back for revenge yet; stolen-ship pursuit is a Phase 2 thing.
 - Crime is only in the village; you can't rob people you meet in the wilds (that's fighting).
 - M5 balance is first-pass: contract pay, NPC outing death rates, auction bidder budgets

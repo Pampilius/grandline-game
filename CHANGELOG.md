@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.8.1 — 2026-12-19 — Milestone 9, part 1: A new look (nautical chart & logbook)
+Zohaib's feedback after v0.8.0: the map is too small, time runs too fast, and the screens looked like his
+other game. Milestone 9 reworks the look and the way you interact, in steps. Game rules are untouched.
+- **Parchment, ink, brass and leather** everywhere: serif type and small caps, paper panels with ruled
+  borders, ink-stamp buttons, a leather top bar with a little brass clock face, and ledger-tab navigation.
+- **Your captain's card**, with a generated face (built from simple shapes, the same face every time).
+  People get faces too: in the "People here" list and in conversations.
+- **Scene cards:** every place opens with an ink-and-wash drawing of it (the harbour, the market, the
+  tavern, the fields, the woods, the graveyard, the mine...), darker at night and in the rain.
+- **The ship's log:** a running record of everything that happens to you, in the right-hand column.
+- **Keyboard:** Space pauses, 1–3 set the speed, + passes an hour, and a letter opens each tab
+  (H here, C character, P people, B board, A chart, V village, L ledger, M market, N news). Esc closes
+  windows and ? shows the keys.
+- **Time runs much slower:** slow is 5 game minutes a real second (was 20), normal is 20 (was 100),
+  fast is 100 (was 600).
+- Test fix: the browser smoke test could loop forever when the character died in its bandit fight
+  (loading the last save led back into the same fight). That was the occasional hang.
+
 ## v0.8.0 — 2026-12-18 — Milestone 8 complete: Leaving (part 4: Stealing, taking, joining). Phase 1 complete.
 Every route off the island is in: buy (v0.7.1–v0.7.2), build and raise a wreck (v0.7.3), and now
 steal, take by force, or join a pirate crew. Phase 1, the village, is complete.

@@ -68,6 +68,7 @@ function render(): void {
   if (s.player.captive) return renderCaptive();
   if (s.sea?.departed) return renderDeparted();
   if (s.crime?.jail) return renderJail();
+  captureLog(s);
   root().innerHTML = `
     <header class="bar" id="topbar">${topBar()}</header>
     <nav class="controls">
@@ -79,6 +80,7 @@ function render(): void {
       <div class="seg tabs">${TABS.map((t) =>
         `<button data-tab="${t}" class="${tab === t ? "active" : ""}">${tabLabel(t)}</button>`).join("")}</div>
       <span class="spacer"></span>
+      <button id="keys-btn" title="Keyboard shortcuts (?)">⌨</button>
       <button id="export">Export save</button>
       <button id="menu">Menu</button>
       <button id="debug">Debug</button>
@@ -86,11 +88,15 @@ function render(): void {
     <div class="with-side">
       <div id="side">${youSidebar(s)}</div>
       <main class="content" id="tab-content">${tabHtml()}</main>
+      <div id="logbook">${logbookHtml()}</div>
     </div>
+    ${keysOpen ? keysHelp() : ""}
     ${debugOpen ? debugPanel() : ""}
     <div id="overlay">${overlayHtml()}</div>`;
 
   onClickAll(root(), "[data-speed]", (el) => { app.setSpeed(Number(el.dataset.speed) as Speed); render(); });
+  byId("keys-btn").onclick = () => { keysOpen = !keysOpen; render(); };
+  installKeys();
   onClickAll(root(), "[data-tab]", (el) => { tab = el.dataset.tab as Tab; render(); });
   byId("plus-hour").onclick = () => app.advanceBy(60);
   byId("plus-day").onclick = () => app.advanceBy(24 * 60);
@@ -210,6 +216,11 @@ function trade(kind: "buy" | "sell", g: GoodId, q: string): void {
 
 function showMessages(msgs: string[], extra: string | null): void {
   lastMessages = extra ? [...msgs, extra] : msgs;
+  if (app.state?.player) {
+    captureLog(app.state);
+    const lb = maybeById("logbook");
+    if (lb) lb.innerHTML = logbookHtml();
+  }
   const c = maybeById("tab-content");
   if (c && tab === "here" && app.state?.player && !app.state.player.dead) {
     c.innerHTML = tabHtml();
@@ -288,6 +299,12 @@ function onTick(daysPassed: number, hourChanged: boolean): void {
   if (bar) bar.innerHTML = topBar();
   const side = maybeById("side");
   if (side && s?.player) side.innerHTML = youSidebar(s);
+  if (s?.player) {
+    const before = logbook.length;
+    captureLog(s);
+    const lb = maybeById("logbook");
+    if (lb && logbook.length !== before) lb.innerHTML = logbookHtml();
+  }
   if ((s?.people.events.length || s?.board.events.length) && !talk && !maybeById("event-ok") && !maybeById("overlay")?.querySelector("[data-story]")) refreshOverlay();
   // Redraw tab content when something it shows may have changed.
   const onMap = !!s?.player?.map && (tab === "here" || tab === "map");
@@ -317,8 +334,8 @@ function topBar(): string {
   const trader = s.world.trader ? `<span class="tag trade">Trader in port</span>` : "";
   return `
     <span class="village-title">${esc(s.village.name)}</span>
+    <span>${dial(d.hour, d.minute)} <span class="clock">${formatClock(s.time)}</span> <span class="fine">${d.phase}</span></span>
     <span>${esc(formatDate(s.time))}</span>
-    <span class="clock">${formatClock(s.time)} <span class="fine">${d.phase}</span></span>
     <span>${esc(describeWeather(s.weather))}</span>
     <span title="Next high tide in about ${nextHigh} h">Tide: ${tide}</span>
     ${market}${trader}`;
@@ -341,7 +358,89 @@ function tabHtml(): string {
 }
 
 function tabLabel(t: Tab): string {
-  return { here: "Here", you: "Character", people: "People", board: "Board", map: "Map", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
+  const label = { here: "Here", you: "Character", people: "People", board: "Board", map: "Chart", village: "Village", ledger: "Ledger", market: "Market", news: "News" }[t];
+  const k = TAB_KEYS[t];
+  const i = label.toLowerCase().indexOf(k);
+  return i < 0 ? label : `${esc(label.slice(0, i))}<u>${esc(label[i]!)}</u>${esc(label.slice(i + 1))}`;
+}
+
+// ---------- Hotkeys ----------
+const TAB_KEYS: Record<Tab, string> = { here: "h", you: "c", people: "p", board: "b", map: "a", village: "v", ledger: "l", market: "m", news: "n" };
+let keysOpen = false;
+let keysInstalled = false;
+
+function keysHelp(): string {
+  return `<aside class="panel keys-help"><h2>Keyboard</h2><dl class="facts tight">
+    <dt><kbd>Space</kbd></dt><dd>Pause / go</dd>
+    <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Slow, normal, fast</dd>
+    <dt><kbd>+</kbd></dt><dd>An hour passes</dd>
+    ${TABS.map((t) => `<dt><kbd>${TAB_KEYS[t].toUpperCase()}</kbd></dt><dd>${esc(tabLabel(t).replace(/<\/?u>/g, ""))}</dd>`).join("")}
+    <dt><kbd>Esc</kbd></dt><dd>Close a window</dd>
+    <dt><kbd>?</kbd></dt><dd>This help</dd></dl></aside>`;
+}
+
+function installKeys(): void {
+  if (keysInstalled) return;
+  keysInstalled = true;
+  document.addEventListener("keydown", (e) => {
+    const s = app.state;
+    if (!s?.player || s.player.dead || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA")) return;
+    if (!maybeById("tab-content")) return;
+    const k = e.key.toLowerCase();
+    if (k === "escape") {
+      if (talk) { talk = null; render(); } else if (keysOpen || debugOpen) { keysOpen = false; debugOpen = false; render(); }
+      return;
+    }
+    if (talk || maybeById("overlay")?.innerHTML.trim()) return;
+    if (k === " ") { e.preventDefault(); app.setSpeed(app.speed === 0 ? 1 : 0); render(); return; }
+    if (k === "1" || k === "2" || k === "3") { app.setSpeed(Number(k) as Speed); render(); return; }
+    if (k === "+" || k === "=") { app.advanceBy(60); return; }
+    if (k === "?") { keysOpen = !keysOpen; render(); return; }
+    const to = TABS.find((x) => TAB_KEYS[x] === k);
+    if (to) { tab = to; render(); }
+  });
+}
+
+// ---------- The ship's log ----------
+interface LogLine { t: number; text: string; fresh: boolean }
+const logbook: LogLine[] = [];
+let loggedMsgs: string[] | null = null;
+let loggedMapTail = "";
+const seenEvents = new WeakSet<object>();
+
+function logLine(t: number, text: string): void {
+  if (!text) return;
+  logbook.push({ t, text, fresh: true });
+  if (logbook.length > 150) logbook.splice(0, logbook.length - 150);
+}
+
+/** Everything that happens to you ends up in the log: action results, the map's messages, events. */
+function captureLog(s: NonNullable<typeof app.state>): void {
+  for (const l of logbook) l.fresh = false;
+  if (lastMessages !== loggedMsgs) { for (const m of lastMessages) logLine(s.time, m); loggedMsgs = lastMessages; }
+  const mm = app.mapMessages;
+  if (mm.length) {
+    const at = mm.lastIndexOf(loggedMapTail);
+    for (const m of mm.slice(at + 1)) logLine(s.time, m);
+    loggedMapTail = mm[mm.length - 1]!;
+  }
+  for (const e of s.people.events) if (!seenEvents.has(e)) { seenEvents.add(e); logLine(e.t ?? s.time, `${e.title}: ${e.text}`); }
+}
+
+function logbookHtml(): string {
+  const items = [...logbook].reverse().slice(0, 80);
+  return `<aside class="panel logbook"><h2>Ship's log <span class="fine">${logbook.length ? "" : "empty"}</span></h2>
+    <ol>${items.map((l) => `<li class="${l.fresh ? "fresh" : ""}"><span class="when">${esc(formatDate(l.t))}, ${formatClock(l.t)}</span>${esc(l.text)}</li>`).join("") || `<li class="fine">Whatever happens to you is written here.</li>`}</ol></aside>`;
+}
+
+/** A little brass clock face for the top bar. */
+function dial(hour: number, minute: number): string {
+  const a = ((hour % 12) + minute / 60) * 30, b = minute * 6;
+  const hand = (deg: number, len: number, w: number) => { const r = (deg - 90) * Math.PI / 180; return `<line x1="12" y1="12" x2="${12 + Math.cos(r) * len}" y2="${12 + Math.sin(r) * len}" stroke="#2a1f16" stroke-width="${w}" stroke-linecap="round"/>`; };
+  const night = hour >= 20 || hour < 6;
+  return `<svg class="dial" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="${night ? "#8a8aa0" : "#f1e4c6"}" stroke="#d6a64a" stroke-width="2"/>${hand(a, 6, 2)}${hand(b, 9, 1.2)}</svg>`;
 }
 
 function speedIcon(sp: Speed): string {
